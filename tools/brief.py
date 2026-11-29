@@ -186,7 +186,7 @@ def watch(events, verdict, today, now, countries, watched=frozenset()):
         return {"kind": "watch", "item_id": e["id"], "program": "verdict", "program_name": "Verdict",
                 "title": _short(re.sub(r"^(On|Scheduled) \d{4}-\d{2}-\d{2}: ", "", e.get("title") or "")), "date": e.get("date"),
                 "at": e.get("at"), "publishers": [host.removeprefix("www.")] if host else [],
-                "link": e.get("link") or "https://metacog-osint.github.io/verdict/", "note": e.get("note"),
+                "link": e.get("link") or "https://verdict.theintelligence.company/", "note": e.get("note"),
                 "countries": e.get("countries") or []}
     # Listed launches only: a closure with no listed launch (Launch, kind "closure") is not a launch to watch for.
     launches = ahead([e for e in (events or {}).get("events") or [] if (e.get("kind") or "launch") == "launch"],
