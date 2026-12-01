@@ -54,7 +54,7 @@
     <div class="panel-scroll">
       <div class="controls">
         <div class="presets" id="presets" role="group" aria-label="Show"></div>
-        <label class="toggle"><input type="checkbox" id="show-routine"> Show routine findings</label>
+        <label class="toggle" title="Routine findings: inside their usual range, or records not compared with one"><input type="checkbox" id="show-routine"> Show ordinary findings too</label>
       </div>
 
       <section class="card" id="card" hidden aria-live="polite"></section>
@@ -62,7 +62,7 @@
       <section class="today" aria-labelledby="today-h">
         <h1 id="today-h">Today</h1>
         <div id="direction-sec" hidden>
-          <h2 id="direction-h">Where concern is moving</h2>
+          <h2 id="direction-h" title="Direction of concern">Where concern is moving</h2>
           <p class="note" id="direction-note"></p>
           <p class="note">Each name opens its <a href="place.html">place page</a>: every layer there now, and over
             30 and 90 days.</p>
@@ -86,21 +86,21 @@
       </section>
 
       <section id="triage-sec" aria-labelledby="triage-h">
-        <h2 id="triage-h">Outage triage</h2>
+        <h2 id="triage-h" title="Outage triage">Outages: what else is happening there</h2>
         <p class="note" id="triage-note"></p>
         <ul class="list" id="triage"></ul>
         <div id="triage-foot"></div>
       </section>
 
       <section id="three-signal-sec" aria-labelledby="three-signal-h">
-        <h2 id="three-signal-h">Four signals: the Strait of Hormuz and the Gulf</h2>
+        <h2 id="three-signal-h" title="Three-signal join, now four signals">Strait of Hormuz and the Gulf: do four signals line up?</h2>
         <p class="note" id="three-signal-note"></p>
         <ul class="list" id="three-signal"></ul>
         <div id="three-signal-lane"></div>
       </section>
 
       <section id="hormuz-stream-sec" aria-labelledby="hormuz-stream-h" hidden>
-        <h2 id="hormuz-stream-h">Hormuz weekly stream</h2>
+        <h2 id="hormuz-stream-h" title="Hormuz weekly stream">Hormuz week by week: ship crossings and attack reports</h2>
         <p class="note" id="hormuz-stream-note"></p>
         <div class="stream-wrap" id="hormuz-stream" tabindex="0" role="region" aria-labelledby="hormuz-stream-h"></div>
         <div id="hormuz-stream-foot"></div>
@@ -130,36 +130,44 @@
           <li><strong>Measured and judged, kept apart.</strong> <span id="how-counts">Each finding is a measurement or
             a report from one program, or that program's own forecast or assessment, labelled as a judgment with a
             likelihood and a separate confidence.</span></li>
-          <li><strong>Today's picks</strong> are each program's strongest anomaly with a place, by that program's own
-            measure, taken one program at a time. Measures differ between programs, so the order is never a ranking
-            across them. Watchfloor and Context both read GDELT, so they count as one voice: they share one turn, a
-            zone gives at most one pick, and that pick names the other program's reading of the zone. A pick in a place
-            read as Rising under direction of concern is listed first and says so.</li>
+          <li><strong>Today's picks</strong> are each program's strongest <a href="https://theintelligence.company/glossary/#unusual" title="Anomaly: unusual against the program's own baseline">unusual</a>
+            finding with a place, by that program's own measure, taken one program at a time. Measures differ between
+            programs, so the order is never a ranking across them. Watchfloor and Context both count the same news
+            database (<a href="https://theintelligence.company/glossary/#gdelt" title="GDELT: a public database that counts news articles">GDELT</a>), so
+            they count as one voice: they share one turn, a zone gives at most one pick, and that pick names the other
+            program's reading of the zone. A pick in a place marked Rising under Where concern is moving is listed
+            first and says so.</li>
           <li><strong>Hollow</strong> marks are claims: one party or one source. <strong>Dashed</strong> outlines and
             <strong>rings</strong> are country-level (the place is the country, not an exact spot), and dashed areas
             are also legal or administrative areas, such as airspace notices. <strong>Grey</strong> means no current
             data.</li>
           <li><strong>Valid until.</strong> A finding past its own valid-until time no longer stands out. It shows
-            with routine findings, and its card says when it expired.</li>
+            with ordinary findings, and its card says when it expired.</li>
           <li><strong>A click on the map</strong> opens the top mark under the cursor, and its card lists anything
             else drawn at that spot.</li>
-          <li><strong>Outage triage</strong> is COP's own reading across layers: for each internet outage, whether a
-            new natural hazard, a fresh travel or embassy notice or unusual press attention sits under it, and for
-            each US state with more than 50,000 meters without power, whether a hazard that takes power lines down
-            began in or near that state. A reading is not a warning, a forecast or a finding of cause. It comes with
-            its base rate: how often an outage would have read that way whatever its cause.</li>
-          <li><strong>Four signals</strong> is COP's reading of the Strait of Hormuz and the Gulf: whether GPS
-            interference, a new notice (a navigation warning, an airspace bulletin that is not a scheduled renewal, or
+          <li><strong title="Outage triage">Outages: what else is happening there</strong> is COP's own reading
+            across <a href="https://theintelligence.company/glossary/#layer" title="Layer: one program's findings">layers</a>: for each internet
+            outage, whether a new natural hazard, a fresh travel or embassy notice or unusual press attention sits
+            under it, and for each US state with more than 50,000 meters without power, whether a hazard that takes
+            power lines down began in or near that state. A reading is not a warning, a forecast or a finding of
+            cause. Each comes with how often an outage there would read that way anyway, whatever its cause (its
+            <a href="https://theintelligence.company/glossary/#base-rate">base rate</a>).</li>
+          <li><strong title="Three-signal join, now four signals">Four signals</strong> is COP's reading of the Strait
+            of Hormuz and the Gulf: whether <a href="https://theintelligence.company/glossary/#gps-jamming" title="GPS interference: jamming or spoofing of satellite navigation">GPS
+            interference</a>, a new notice (a navigation warning, an airspace bulletin that is not a scheduled renewal, or
             a US embassy security alert), a confirmed internet outage and unusual press reporting of violence fall
             there within 48 hours of each other, each against how often it fires there anyway, with Vis's weather
             forecast beside them. It shows what lines up, not what it means.</li>
           <li>The <a href="brief/">daily brief</a> says what changed in five sentences, each linked to its item and
-            source, on one page and in an <a href="brief/feed.xml">Atom feed</a>.</li>
+            source, on one page and as a feed for news-reader apps (<a href="brief/feed.xml"
+            title="Atom feed">Atom</a>; <a href="https://theintelligence.company/glossary/#atom-feed">what is a feed?</a>).</li>
           <li><a href="place.html">Places</a>: each watched area's layers now and over 30 and 90 days.</li>
           <li><a href="refresh.html">Refresh times</a>: when each program and source is expected to update, when it
             last did, and whether it is late.</li>
-          <li><a href="scoring.html">How COP scores</a>: every rule and threshold behind the picks, the freshness
-            states, outage triage and the three-signal join (four signals), with their base rates.</li>
+          <li><a href="scoring.html">How COP scores</a>: every rule and threshold behind the picks, how fresh each
+            feed is, the outage check and the four-signal Hormuz check, each with how often it reads that way anyway.</li>
+          <li><a href="https://theintelligence.company/glossary/">Plain-language glossary</a>: the analyst terms used
+            here, in everyday words. Hover a term for its analyst name.</li>
           <li>Times show in your own time zone; the Time button changes it.</li>
         </ul>
       </section>

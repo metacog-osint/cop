@@ -620,8 +620,8 @@ class Card(unittest.TestCase):
                   " console.log(JSON.stringify([run(p, null, lane), run(p, { n: 1, reason: 'x' }, lane),"
                   " run(p, null, null), run({ id: 'x' }, null, lane)]));")
         out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(out), [["Size", "Lane record"], ["Why it's here", "Lane record"], ["Size"],
-                                           ["Lane record"]])
+        self.assertEqual(json.loads(out), [["Size", "Track record"], ["Why it's here", "Track record"], ["Size"],
+                                           ["Track record"]])
 
     def test_page_reads_valid_until(self):
         js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")

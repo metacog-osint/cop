@@ -342,7 +342,7 @@ LEDE = ("""  <p class="doc-lede">What changed across The Intelligence Company's 
     sentences: up to four measurements that are new or changed, each read against its own program's baseline, and one
     dated event ahead. One measurement per program, never ranked across programs; programs heard in the last brief
     wait their turn. Written at the first COP build after 12:00 UTC and never rewritten.
-    <a href="feed.xml">Atom feed</a>.</p>
+    Follow it in a news-reader app: <a href="feed.xml" title="Atom feed">feed</a>.</p>
 """)
 
 

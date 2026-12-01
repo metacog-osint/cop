@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>How COP scores · The Intelligence Company</title>
 <link rel="canonical" href="https://cop.theintelligence.company/scoring.html">
-<meta name="description" content="Every rule COP uses to choose, read and age what it shows: the picks, each program's strength rule, freshness and expiry, outage triage and the three-signal join, with every threshold and the base rates measured on COP's own archive.">
+<meta name="description" content="Every rule COP uses to choose, read and age what it shows: the picks, each program's strength rule, freshness and expiry, the outage check and the four-signal Hormuz check, with every threshold and how often each reading turns up anyway on COP's own archive.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="The Intelligence Company">
 <meta property="og:title" content="How COP scores: every rule and threshold">
-<meta property="og:description" content="The picks, strength rules, freshness and expiry, outage triage and the three-signal join, in plain words, with every threshold and base rate. Readings are descriptive, never warnings.">
+<meta property="og:description" content="The picks, strength rules, freshness and expiry, the outage check and the four-signal Hormuz check, in plain words, with every threshold and base rate. Readings are descriptive, never warnings.">
 <meta property="og:url" content="https://cop.theintelligence.company/scoring.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142235'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e3a83b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e3a83b'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -38,23 +38,24 @@
   <h1>How COP scores</h1>
   <p class="doc-lede">Every rule COP uses to choose what stands out, to read one layer against another and to say how
     old its data is, with every threshold. The figures marked <span class="live-tag">live</span> are read from the
-    picture this page sits beside, so they match the map.</p>
+    picture this page sits beside, so they match the map. Terms are explained in the
+    <a href="https://theintelligence.company/glossary/">plain-language glossary</a>.</p>
 
   <section class="doc-box" aria-labelledby="voice-h">
     <h2 id="voice-h">What a reading is, and what it is not</h2>
     <ul>
-      <li><strong>Descriptive, never a warning.</strong> A pick, a triage reading or a three-signal reading says what
+      <li><strong>Descriptive, never a warning.</strong> A pick, an outage reading or a four-signal reading says what
         the layers measured and how often that happens anyway. It never says what will happen, who did something or
         why. No reading carries a probability.</li>
-      <li><strong>Each program measures against its own normal.</strong> "Anomaly" means unusual against that program's
-        own baseline. Strength is never compared across programs.</li>
+      <li><strong>Each program measures against its own normal.</strong> "Anomaly" (shown as unusual) means unusual
+        against that program's own <a href="https://theintelligence.company/glossary/#baseline">baseline</a>, its usual level. Strength is never compared across programs.</li>
       <li><strong>Judgments are kept apart.</strong> Vis's forecasts and Blackout's assessments are the programs' own
         judgments, with a likelihood and a separate confidence. They are labelled so and are never picks.</li>
       <li><strong>Probabilities live in Verdict only.</strong> A probability appears only on a question registered in
         <a href="https://verdict.theintelligence.company/">Verdict</a>, the public forecast ledger, where it is scored.
         A question COP drafts beside a reading is marked "draft, not registered" and has no likelihood.</li>
-      <li><strong>Base rates come with every reading.</strong> COP replays its own daily archive to say how often
-        each reading happens on ordinary days. The windows below are first picks, marked provisional, and are looked at
+      <li><strong>Base rates come with every reading.</strong> A <a href="https://theintelligence.company/glossary/#base-rate">base rate</a> is how often a
+        reading turns up anyway: COP replays its own daily archive to say how often each reading happens on ordinary days. The windows below are first picks, marked provisional, and are looked at
         again as the archive grows.</li>
       <li><strong>"Nothing found" and "no current data" are different answers.</strong> A layer with no current data
         makes a reading "incomplete", never quiet.</li>
@@ -62,8 +63,8 @@
   </section>
 
   <nav class="doc-toc" aria-label="On this page">
-    <a href="#picks">Picks</a> · <a href="#direction">Direction of concern</a> · <a href="#strength">Strength rules</a> · <a href="#freshness">Freshness and expiry</a>
-    · <a href="#triage">Outage triage</a> · <a href="#three">Three signals</a> · <a href="#sources">Where the rules live</a>
+    <a href="#picks">Picks</a> · <a href="#direction" title="Direction of concern">Where concern is moving</a> · <a href="#strength">Strength rules</a> · <a href="#freshness">Freshness and expiry</a>
+    · <a href="#triage" title="Outage triage">Outages: what else is there</a> · <a href="#three" title="Three-signal join">Hormuz: four signals</a> · <a href="#sources">Where the rules live</a>
   </nav>
 
   <section id="picks" aria-labelledby="picks-h">
@@ -94,7 +95,7 @@
   </section>
 
   <section id="direction" aria-labelledby="direction-h">
-    <h2 id="direction-h">Direction of concern</h2>
+    <h2 id="direction-h" title="Direction of concern">Where concern is moving</h2>
     <p>For each warning problem and each Watchfloor zone, COP compares every layer's last 7 days with the 14 days
       before, in that place. Items that have left the picture still count: COP keeps a memory of every subject after it
       drops off, and each new item is compared with it.</p>
@@ -151,8 +152,8 @@
   </section>
 
   <section id="triage" aria-labelledby="triage-h">
-    <h2 id="triage-h">Outage triage</h2>
-    <p>For each internet outage Blackout reports (IODA country-level drops, Cloudflare Radar's verified anomalies and
+    <h2 id="triage-h" title="Outage triage">Outages: what else is happening there</h2>
+    <p>Outage <a href="https://theintelligence.company/glossary/#triage">triage</a>: for each internet outage Blackout reports (<a href="https://theintelligence.company/glossary/#ioda" title="IODA: Internet Outage Detection and Analysis">IODA</a> country-level drops, Cloudflare Radar's verified anomalies and
       its Outage Center entries that name a country), what three other layers showed for that country around the hour
       it began. A separate set of rules reads US state power outages.</p>
     <h3>Internet outages: the three layers</h3>
@@ -193,12 +194,12 @@
       hurricanes, storm surge, tornadoes, severe thunderstorms, extreme cold and heat, Red Flag and dust storms, plus
       anything Elements rates anomaly. A point hazard counts within <b>100 km</b> of an outage county. Otherwise open,
       or incomplete when Elements has no current data. Cordon and Watchfloor carry nothing at state level.</p>
-    <h3>Base rates <span class="live-tag">live</span></h3>
+    <h3 title="Base rates">How often each reading turns up anyway <span class="live-tag">live</span></h3>
     <div id="triage-rates" class="doc-live"><p>Reading triage.json…</p></div>
   </section>
 
   <section id="three" aria-labelledby="three-h">
-    <h2 id="three-h">Four signals: the Strait of Hormuz and the Gulf</h2>
+    <h2 id="three-h" title="Three-signal join, now four signals">Strait of Hormuz and the Gulf: do four signals line up?</h2>
     <p>Whether four signals, each routine alone, fall in one area within <b>48 hours</b> of each other (join 0.3,
       18 Nov 2026; the file keeps the name three-signal.json). The area is a circle of <b>900 km</b> around Bandar
       Abbas, with Iran, the UAE, Oman, Qatar, Bahrain and Kuwait for country-level items. A signal counts when it is
@@ -249,9 +250,9 @@
     <p><strong>Readings:</strong> <em>converged</em> (all four counted within 48 hours), <em>partial</em> (some
       present), <em>none</em>, or <em>incomplete</em> (a layer with no current data). Converged is the pattern the
       join looks for; it is not a warning, and the call is the analyst's.</p>
-    <h3>Base rate <span class="live-tag">live</span></h3>
+    <h3 title="Base rate">How often it reads this way anyway <span class="live-tag">live</span></h3>
     <div id="three-rates" class="doc-live"><p>Reading three-signal.json…</p></div>
-    <h3>Hormuz weekly stream</h3>
+    <h3 title="Hormuz weekly stream">Hormuz week by week</h3>
     <p>Each Monday-to-Sunday UTC week shows PortWatch's transits through the strait beside UKMTO's Attack reports in the
       same <b>900 km</b> circle, dated by incident, and the share within <b>150 km</b> of 26.55 N, 56.45 E. The two
       series are never divided: PortWatch does not count a ship crossing with AIS off. A week's Attack count is set
@@ -267,7 +268,8 @@
   <section class="doc-box" id="brief" aria-labelledby="brief-h">
     <h2 id="brief-h">The daily brief</h2>
     <p>The <a href="brief/">daily brief</a> is written once a UTC day, at the first build at or after 12:00 UTC, and
-      is never rewritten; every past brief stays on its page and in the <a href="brief/feed.xml">Atom feed</a>.</p>
+      is never rewritten; every past brief stays on its page and in the feed for news-reader apps
+      (<a href="brief/feed.xml" title="Atom feed">Atom</a>; <a href="https://theintelligence.company/glossary/#atom-feed">what is a feed?</a>).</p>
     <ul>
       <li><strong>What changed</strong>: up to 4 sentences, one program each. A program offers its strongest
         anomaly with a place, by its own strength rule, that is new or changed (not "unchanged since the last
@@ -360,7 +362,7 @@
   </section>
 
   <section class="doc-box" id="lanes" aria-labelledby="lanes-h">
-    <h2 id="lanes-h">Lane records</h2>
+    <h2 id="lanes-h" title="Lane records">Track records (lanes)</h2>
     <p>A lane is one kind of item from one program: Blackout's internet outages read through triage, COP's direction
       words, the four-signal join, Vis's forecasts, and one lane for each program with no outside check yet. A lane's
       record says how that kind of item has behaved. It is not a warning and gives no likelihood to any single item.

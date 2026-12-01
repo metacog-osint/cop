@@ -93,10 +93,10 @@ const laneById = (id) => ((lanes && lanes.lanes) || []).find((x) => x.id === id)
 // One record line, counts only. A lane record describes how a measurement has behaved; it is never a warning.
 function laneNote(lane, withReplay = true) {
   if (!lane) return null;
-  return h("p", { class: "note lane-line" }, h("strong", { text: "Lane record. " }), lane.text,
+  return h("p", { class: "note lane-line" }, h("strong", { text: "Track record. ", title: "Lane record: how one kind of item has behaved" }), lane.text,
     lane.scored_elsewhere ? [" ", h("a", { href: lane.scored_elsewhere.record }, lane.scored_elsewhere.label), "."] : null,
     withReplay && lane.replay ? ` ${lane.replay.text} Credit: ${lane.replay.attribution}.` : null,
-    ` ${lanes.not_a_warning} `, h("a", { href: "scoring.html#lanes" }, "How lanes are counted"));
+    ` ${lanes.not_a_warning} `, h("a", { href: "scoring.html#lanes" }, "How track records are counted"));
 }
 const CFG = health.config;
 const PROGS = {};
@@ -119,7 +119,9 @@ const PICK_OF = new Map(PICKS.map((p) => [p.id, p]));
 // carries every reading of it in `readings` (its own first), each still its own program's item. READING_OF maps the
 // other readings to their pick, so the panel lists them on the pick's row, not again under Also watching.
 const READING_OF = new Map(PICKS.flatMap((p) => (p.readings || []).filter((r) => r.id !== p.id).map((r) => [r.id, p])));
-const TIER_WORD = { anomaly: "unusual", routine: "routine", warning: "warning" };
+const TIER_WORD = { anomaly: "unusual", routine: "ordinary", warning: "warning" };
+// Hover text for the "How often anyway" lines: the analyst term and what it means.
+const BASE_RATE = "Base rate: how often this reading turns up anyway, whatever the cause";
 const otherReadings = (pick) => (pick && pick.readings ? pick.readings.filter((r) => r.id !== pick.id && BY_ID.has(r.id)) : []);
 const readingText = (r) => `${PROGS[r.program] ? PROGS[r.program].name : r.program}, ${TIER_WORD[r.tier] || r.tier}`
   + (r.stale ? ", no current data" : "");
@@ -498,8 +500,8 @@ function renderCard(f) {
   } else if (p.tier === "routine") {
     // Only an item measured against a baseline can be inside its usual range (18 Nov 2026): a notice, an appeal or a
     // UKMTO report is routine because its program marks nothing as unusual, not because it was compared with a normal.
-    badges.append(h("span", { class: "badge", text: p.baseline_ref ? "Routine: inside its usual range"
-      : "Routine: a record, not measured against a baseline" }));
+    badges.append(h("span", { class: "badge", title: "Routine", text: p.baseline_ref ? "Ordinary: inside its usual range"
+      : "Ordinary: a record, not compared with a usual level" }));
   }
   if (p.tier === "warning") badges.append(h("span", { class: "badge", text: `Warning: ${prog.name}'s judgment` }));
   if (p.cop_expired) badges.append(h("span", { class: "badge stale", text: "Expired: past its valid-until time" }));
@@ -518,13 +520,13 @@ function renderCard(f) {
   if (p.cop_rarity && p.cop_rarity.text) fact("Rarity", p.cop_rarity.text);
   const lane = laneFor(p.cop_program, p.id);
   // A lane scored in another program's record (Verdict's of Vis's forecasts) links it; COP restates none of its figures.
-  if (lane) fact("Lane record", [lane.replay ? `${lane.text} ${lane.replay.text} Credit: ${lane.replay.attribution}.` : lane.text,
+  if (lane) fact("Track record", [lane.replay ? `${lane.text} ${lane.replay.text} Credit: ${lane.replay.attribution}.` : lane.text,
     ...(lane.scored_elsewhere ? [" ", h("a", { href: lane.scored_elsewhere.record }, lane.scored_elsewhere.label), "."] : [])]);
   const voicePick = pick || READING_OF.get(p.id);
   const sameVoice = voicePick ? [voicePick.id, ...otherReadings(voicePick).map((r) => r.id)].filter((id) => id !== p.id) : [];
   if (sameVoice.length) {
     const progs = new Set([p.cop_program, ...sameVoice.map((id) => BY_ID.get(id).properties.cop_program)]);
-    fact("Same GDELT coverage", h("span", {}, ...sameVoice.map((id) => {
+    fact("Same news data (GDELT)", h("span", {}, ...sameVoice.map((id) => {
       const r = id === voicePick.id ? { id, program: voicePick.program, tier: BY_ID.get(id).properties.tier }
         : voicePick.readings.find((x) => x.id === id);
       return h("button", { type: "button", class: "chip", "data-id": id, onclick: () => select(id) },
@@ -615,7 +617,7 @@ function rowFor(f, cls = "row", fly = true) {
         p.status_class === "claimed" ? " · claimed" : null, claimWord(p), p.cop_expired ? " · expired" : null,
         p.cop_stale ? " · no current data" : null),
       pick && cls === "pick" && otherReadings(pick).length
-        ? h("span", { class: "pick-meta", text: `Same GDELT coverage: ${otherReadings(pick).map(readingText).join("; ")}` })
+        ? h("span", { class: "pick-meta", text: `Same news data (GDELT): ${otherReadings(pick).map(readingText).join("; ")}` })
         : null,
       pick && cls === "pick" && risingNote(pick) ? h("span", { class: "pick-meta", text: risingNote(pick) }) : null)));
 }
@@ -695,14 +697,14 @@ function renderPanel() {
       `Show ${placed.length - alsoShown.length} more`))] : []),
     ...(expired ? [h("li", { class: "more" }, `${count(expired, "finding")} in this view ${expired === 1 ? "has" : "have"} passed `
       + `${expired === 1 ? "its" : "their"} valid-until time and no longer ${expired === 1 ? "stands" : "stand"} out. `
-      + `${expired === 1 ? "It shows" : "They show"} with routine findings.`)] : []));
+      + `${expired === 1 ? "It shows" : "They show"} with ordinary findings.`)] : []));
 
   const offShown = state.showAllOff ? offAnom : offAnom.slice(0, 8);
   const routineCounts = CFG.programs.map((p) => [p, off.filter((f) => f.properties.cop_program === p.id && !standsOut(f.properties)).length]).filter(([, n]) => n);
   $("offmap").replaceChildren(...offShown.map((f) => rowFor(f)),
     ...(offAnom.length > offShown.length ? [h("li", {}, h("button", { type: "button", class: "chip", onclick: () => { state.showAllOff = true; renderPanel(); } },
       `Show ${offAnom.length - offShown.length} more`))] : []),
-    ...routineCounts.map(([p, n]) => h("li", { class: "more" }, `${p.name}: ${n} routine finding${n === 1 ? "" : "s"} with no place. `,
+    ...routineCounts.map(([p, n]) => h("li", { class: "more" }, `${p.name}: ${count(n, "ordinary finding")} with no place. `,
       h("a", { href: p.site, rel: "noopener" }, `Open ${p.name}`))),
     ...(!offAnom.length && !routineCounts.length ? [h("li", { class: "empty", text: "None for this view." })] : []));
 
@@ -782,7 +784,7 @@ function renderDirection() {
 }
 function recordLine(r) {
   const parts = [`Forecast record: ${r.registered} registered, ${r.resolved} resolved, ${r.on_called_side} of ${r.called} on the side called`
-    + (r.independent ? ` (${r.independent} independent questions; skill is held until 30).` : ".")];
+    + (r.independent ? ` (${r.independent} independent questions; no skill score until there are 30).` : ".")];
   if (r.last) parts.push(`Last scored: ${r.last.title}. Said ${Math.round(r.last.probability * 100)}%, and it ${r.last.outcome === 1 ? "happened" : "did not happen"}.`);
   if (r.next) parts.push(`Next to score: ${r.next.title}, from ${dirDay(r.next.check_after.slice(0, 10))}.`);
   return parts.join(" ");
@@ -800,18 +802,18 @@ function triageRecord(r) {
     BY_ID.has(r.outage.id)
       ? h("button", { type: "button", class: "tri-outage", "data-id": r.outage.id, onclick: () => select(r.outage.id) }, rowTitle(r.outage))
       : h("span", { class: "tri-outage", text: rowTitle(r.outage) }),
-    h("div", { class: "row-meta" }, r.outage_kind === "power" ? "ODIN reading at " : "Began ",
+    h("div", { class: "row-meta" }, r.outage_kind === "power" ? "Power count (ODIN) at " : "Began ",
       timeEl(r.outage.started_at || r.outage.data_as_of), r.outage.source ? ` · ${r.outage.source}` : null),
     h("div", { class: "badges" },
       h("span", { class: "badge" + (down ? " stale" : " measure"), text: `Reading: ${r.reading}` }),
       h("span", { class: "badge", text: "Not a warning or a forecast" })),
     h("p", { class: "tri-text", text: r.reading_text }),
     h("dl", { class: "tri-layers" }, ...layers),
-    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "Base rate. " }), r.base_rate.text) : null,
+    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "How often anyway. ", title: BASE_RATE }), r.base_rate.text) : null,
     ...triageReplay(r.replay_rate),
     r.eaglei ? h("p", { class: "tri-rate" }, h("strong", { text: "How often this state goes over the line. " }),
       `${r.eaglei.text} ${r.eaglei.caveat}`) : null,
-    r.ooni_now ? h("p", { class: "tri-rate" }, h("strong", { text: "OONI now. " }), r.ooni_now.title) : null,
+    r.ooni_now ? h("p", { class: "tri-rate" }, h("strong", { text: "Censorship tests (OONI) now. ", title: "OONI: Open Observatory of Network Interference" }), r.ooni_now.title) : null,
     ...(r.caveats || []).map((c) => h("p", { class: "tri-caveat", text: c })),
     triageQuestion(r.question_draft),
     triageQuestion(r.cause_question_draft, "Second question, on cause (a draft, not registered)"));
@@ -849,7 +851,7 @@ function renderTriage() {
   const foot = $("triage-foot");
   foot.replaceChildren();
   if (!triage) {
-    $("triage-note").textContent = "Outage triage is not available for this picture.";
+    $("triage-note").textContent = "The outage check (outage triage) is not available for this picture.";
     list.replaceChildren();
     return;
   }
@@ -943,7 +945,7 @@ function threeSignalRecord(r) {
       h("span", { class: "badge", text: "Not a warning or a forecast" })),
     h("p", { class: "tri-text", text: r.reading_text }),
     h("dl", { class: "tri-layers" }, ...signals),
-    span ? h("p", { class: "tri-rate" }, h("strong", { text: "Tightest span. " }),
+    span ? h("p", { class: "tri-rate" }, h("strong", { text: "Closest together. ", title: "Tightest span" }),
       `All four within ${span.hours} hours, `, timeEl(span.from), " to ", timeEl(span.to), ".") : null,
     h("p", { class: "tri-rate" }, h("strong", { text: "Weather (Vis, context only). " }), r.weather.text),
     ukmtoContext(c.ukmto),
@@ -952,7 +954,7 @@ function threeSignalRecord(r) {
       `${count((c.notices_renewal || []).length, "scheduled bulletin renewal")}, ` +
       `${count(c.single_source_dips.length, "single-source dip")}, ${count(c.embassy_alerts.length, "other embassy alert")}, ` +
       `${count((c.press_other || []).length, "other press item")}.`),
-    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "Base rate. " }), `${r.base_rate.text} ${r.base_rate.caution}`)
+    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "How often anyway. ", title: BASE_RATE }), `${r.base_rate.text} ${r.base_rate.caution}`)
       : h("p", { class: "tri-caveat", text: "No archive was read for this picture, so there is no base rate." }),
     ...(r.caveats || []).map((t) => h("p", { class: "tri-caveat", text: t })),
     triageQuestion(r.question_draft));
@@ -970,7 +972,7 @@ function ukmtoContext(uk) {
         : ", listed only: COP's UKMTO history is not yet long enough for a rate.");
   const rows = uk.reports.slice(0, 6).map((x) => h("span", { class: "tri-item" },
     triageItem(x), h("span", { class: "row-meta" }, " (published ", timeEl(x.published_at), ")")));
-  return h("p", { class: "tri-rate" }, h("strong", { text: "UKMTO reports (context). " }), said,
+  return h("p", { class: "tri-rate" }, h("strong", { text: "UKMTO reports (context). ", title: "UK Maritime Trade Operations, Royal Navy" }), said,
     rows.length ? h("span", { class: "tri-items" }, ...rows) : null, ` ${uk.note} Source: ${uk.credit}.`);
 }
 function renderThreeSignal() {
@@ -979,7 +981,7 @@ function renderThreeSignal() {
   if (sec.hidden) return;
   const list = $("three-signal");
   if (!threeSignal) {
-    $("three-signal-note").textContent = "The three-signal join is not available for this picture.";
+    $("three-signal-note").textContent = "The four-signal check (three-signal join) is not available for this picture.";
     list.replaceChildren();
     return;
   }
@@ -1016,9 +1018,9 @@ function renderHormuzStream() {
   if (sec.hidden) return;
   const d = hormuzStream.data_to || {};
   $("hormuz-stream-note").replaceChildren(`${hormuzStream.what} ${hormuzStream.not_a_warning} Built `,
-    timeEl(hormuzStream.generated_at), `. Transits to ${d.transits || "no data yet"} (a whole UTC day); latest report `,
+    timeEl(hormuzStream.generated_at), `. Ship crossings counted to ${d.transits || "no data yet"} (a whole UTC day); latest report `,
     timeEl(d.reports), `. ${hormuzStream.reports_coded} of ${hormuzStream.reports_held} reports coded.`);
-  const head = ["Week (UTC)", "Transits (PortWatch)", "Attack reports (UKMTO)", "Within 150 km of the strait", "Severity"];
+  const head = ["Week (UTC)", "Ship crossings (PortWatch)", "Attack reports (UKMTO)", "Within 150 km of the strait", "Severity"];
   $("hormuz-stream").replaceChildren(h("table", { class: "stream" },
     h("thead", {}, h("tr", {}, ...head.map((t) => h("th", { scope: "col", text: t })))),
     h("tbody", {}, ...hormuzStream.weeks.slice().reverse().map(streamRow))));
@@ -1037,16 +1039,16 @@ function renderHealth() {
     const live = today.features.filter((f) => f.properties.cop_program === hp.id && !f.properties.cop_expired);
     const unusual = live.filter((f) => f.properties.tier === "anomaly").length;
     const warned = live.filter((f) => f.properties.tier === "warning").length;
-    bits.push(` · ${count(hp.items, "finding")}, ${unusual} unusual against its own baseline`
+    bits.push(` · ${count(hp.items, "finding")}, ${unusual} unusual for that program`
       + (warned ? `, ${count(warned, "warning")}` : ""));
     if (hp.fetch.ok) bits.push(` · fetched in ${hp.fetch.seconds} s`);
     else bits.push(` · fetch failed${hp.from_previous ? ": showing the last good copy" : ""}`);
-    if (lint) bits.push(lint.errors ? ` · ${lint.errors} contract problems` : " · passes the contract checks");
+    if (lint) bits.push(lint.errors ? ` · ${count(lint.errors, "format problem")} (feed contract)` : " · passes the format checks (feed contract)");
     // A program that reports each source's health (config "source_health"): the sources its last run did not read well.
     const src = hp.sources;
     if (src && src.total) bits.push(src.not_read.length
       ? ` · ${src.not_read.length} of ${src.total} sources not current: ${src.not_read.map((s) => `${s.id} (${s.state || "not read"})`).join(", ")}`
-      : ` · all ${src.total} sources current`);
+      : src.total === 2 ? " · both sources current" : ` · all ${src.total} sources current`);
     const bad = hp.dropped ? hp.dropped.count : 0;  // items the build could not read, left out of the picture
     if (bad) bits.push(` · ${count(bad, "malformed item")} left out`);
     return h("div", { class: "hrow" },
@@ -1060,7 +1062,7 @@ function renderBar() {
   const live = health.programs.filter((p) => p.state !== "stale" && p.data_as_of);
   const oldest = live.sort((a, b) => a.data_as_of.localeCompare(b.data_as_of))[0];
   const bar = $("bar-times");
-  bar.replaceChildren("Assessed ", h("b", {}, timeEl(health.generated_at)),
+  bar.replaceChildren("Picture built ", h("b", {}, timeEl(health.generated_at)),
     ...(oldest ? [" · Data through ", timeEl(oldest.data_as_of), ` (oldest: ${PROGS[oldest.id].name})`] : [" · No current data"]));
 }
 function renderCredits() {
@@ -1082,7 +1084,7 @@ function renderHow() {
   let text = `Today's picture holds ${count(all.length, "finding")}. ${observed.toLocaleString("en-US")} `
     + `${observed === 1 ? "is a measurement or a report" : "are measurements or reports"}, each from one program, and `
     + `${anomalies ? anomalies.toLocaleString("en-US") : "none"} of them ${anomalies === 1 ? "stands" : "stand"} out against `
-    + `${anomalies === 1 ? "its" : "their"} program's own baseline. `;
+    + `${anomalies === 1 ? "its" : "their"} program's usual levels. `;
   if (forecasts + judgments) {
     const judged = [forecasts ? count(forecasts, "forecast") : null, judgments ? count(judgments, "assessment") : null].filter(Boolean);
     text += `${judged.join(" and ")} ${forecasts + judgments === 1 ? "is a judgment" : "are judgments"}, not `
