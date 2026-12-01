@@ -49,6 +49,14 @@
         why. No reading carries a probability.</li>
       <li><strong>Each program measures against its own normal.</strong> "Anomaly" (shown as unusual) means unusual
         against that program's own <a href="https://theintelligence.company/glossary/#baseline">baseline</a>, its usual level. Strength is never compared across programs.</li>
+      <li><strong>How far each item is checked.</strong> The card and the list give one plain label, from the item's
+        own fields: a claim (<code>status_class</code> claimed) is an <em>Unverified claim</em>; an event report follows
+        its <a href="#ladder">ladder step</a> (lead: <em>Unverified report</em>; confirmed: <em>Checked, one source</em>;
+        verified: <em>Verified</em>); a program's own measurement (assessed) is <em>Measured</em>; a reported item names
+        its source by the source's own type: <em>Measured by</em> for an official measurement, <em>Official record</em>
+        for another official notice, filing or report, <em>From data by</em> for a dataset, <em>Model output</em> when only
+        a model stands behind it, and <em>Reported by</em> otherwise. Forecasts and judgments say so. The analyst word
+        (<a href="https://theintelligence.company/glossary/#claimed-reported-assessed">claimed, reported, assessed</a>) stays on hover.</li>
       <li><strong>Judgments are kept apart.</strong> Vis's forecasts and Blackout's assessments are the programs' own
         judgments, with a likelihood and a separate confidence. They are labelled so and are never picks.</li>
       <li><strong>Probabilities live in Verdict only.</strong> A probability appears only on a question registered in
@@ -172,7 +180,7 @@
         scheduled event; each alert counts once, from the earliest date COP saw on it. UK, Canadian and New Zealand
         advice counts only when the level or the advice changed: an edit is listed, not counted.</dd>
       <dt>Unusual attention (Watchfloor)</dt>
-      <dd>A Watchfloor item naming the country, raised on its own z-score against the <b>28 complete days</b> before
+      <dd>A Watchfloor item naming the country, raised on its own <a href="https://theintelligence.company/glossary/#z-score" title="How far a value sits from its usual level, in units of its usual spread">z-score</a> against the <b>28 complete days</b> before
         the day it measures (never that day). Attention high only against the 90-day median is standing, listed and not
         counted. A Watchfloor day that begins after the outage is listed as after, not counted.</dd>
     </dl>
@@ -233,7 +241,7 @@
       <dd>Vis's 72-hour forecast at its points in the circle, worst stoplight shown. It never adds a signal and never
         removes one.</dd>
       <dt>UKMTO reports (via Wake), context, and a notice only on a surge</dt>
-      <dd>Every report UKMTO (UK Maritime Trade Operations, Royal Navy) published inside the circle in the 96 hours is
+      <dd>Every report <a href="https://theintelligence.company/glossary/#ukmto">UKMTO</a> (UK Maritime Trade Operations, Royal Navy) published inside the circle in the 96 hours is
         listed beside the reading, in UKMTO's own type and dated by when UKMTO published it, not the incident time
         (join 0.4, 18 Nov 2026). UKMTO's reports are not verified and name no one responsible. Its <em>Attack</em>
         reports count toward the notice only when their number in the 96 hours is above its own <b>90th percentile of
