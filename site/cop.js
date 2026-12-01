@@ -10,6 +10,7 @@ import { judgmentChips, asOfDateLabel, eventState } from "./vendor/tic-doctrine.
 import { withCountryNames } from "./country-names.js";
 import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
+import { reliability } from "./reliability.js";
 
 const T = window.TicTime;
 const $ = (id) => document.getElementById(id);
@@ -93,10 +94,10 @@ const laneById = (id) => ((lanes && lanes.lanes) || []).find((x) => x.id === id)
 // One record line, counts only. A lane record describes how a measurement has behaved; it is never a warning.
 function laneNote(lane, withReplay = true) {
   if (!lane) return null;
-  return h("p", { class: "note lane-line" }, h("strong", { text: "Lane record. " }), lane.text,
+  return h("p", { class: "note lane-line" }, h("strong", { text: "Track record. ", title: "Lane record: how one kind of item has behaved" }), lane.text,
     lane.scored_elsewhere ? [" ", h("a", { href: lane.scored_elsewhere.record }, lane.scored_elsewhere.label), "."] : null,
     withReplay && lane.replay ? ` ${lane.replay.text} Credit: ${lane.replay.attribution}.` : null,
-    ` ${lanes.not_a_warning} `, h("a", { href: "scoring.html#lanes" }, "How lanes are counted"));
+    ` ${lanes.not_a_warning} `, h("a", { href: "scoring.html#lanes" }, "How track records are counted"));
 }
 const CFG = health.config;
 const PROGS = {};
@@ -119,7 +120,9 @@ const PICK_OF = new Map(PICKS.map((p) => [p.id, p]));
 // carries every reading of it in `readings` (its own first), each still its own program's item. READING_OF maps the
 // other readings to their pick, so the panel lists them on the pick's row, not again under Also watching.
 const READING_OF = new Map(PICKS.flatMap((p) => (p.readings || []).filter((r) => r.id !== p.id).map((r) => [r.id, p])));
-const TIER_WORD = { anomaly: "unusual", routine: "routine", warning: "warning" };
+const TIER_WORD = { anomaly: "unusual", routine: "ordinary", warning: "warning" };
+// Hover text for the "How often anyway" lines: the analyst term and what it means.
+const BASE_RATE = "Base rate: how often this reading turns up anyway, whatever the cause";
 const otherReadings = (pick) => (pick && pick.readings ? pick.readings.filter((r) => r.id !== pick.id && BY_ID.has(r.id)) : []);
 const readingText = (r) => `${PROGS[r.program] ? PROGS[r.program].name : r.program}, ${TIER_WORD[r.tier] || r.tier}`
   + (r.stale ? ", no current data" : "");
@@ -428,17 +431,33 @@ function closeCard() {
 }
 // Terms explained where they appear (23 Nov 2026): programs write their own item text, so the card
 // looks for the terms it uses and explains each in a <details>, which a phone can open (no hover). The numbers stay.
+const GLOSSARY = "https://theintelligence.company/glossary/#";
 const TERMS = [
-  { re: /\bz\s?[-−]?\d/, term: "z", text: "A z-score says how far a value sits from its own usual level, in units of that measure's usual day-to-day spread. 0 is usual; above +2 or below −2 is unusual." },
+  { re: /\bz\s?[-−]?\d/, term: "z", id: "z-score", text: "A z-score says how far a value sits from its own usual level, in units of that measure's usual day-to-day spread. 0 is usual; above +2 or below −2 is unusual." },
   { re: /\b[A-Z]{2}-IND-\d+\b/, term: "Indicator code (for example BO-IND-4)", text: "The program's own label for one kind of measurement. The sentence beside it says what is counted." },
   { re: /\bGLIDE\b/, term: "GLIDE number", text: "An international disaster identifier: hazard type, year, serial number and country code." },
-  { re: /\b(NAVAREA|HYDROLANT|HYDROPAC)\b/, term: "NAVAREA, HYDROLANT, HYDROPAC", text: "Navigational warnings to mariners. NAVAREA numbers the world's sea areas; the number after it is that warning's serial and year." },
-  { re: /\bIMO number\b/, term: "IMO number", text: "A ship's permanent identifier, which stays with the hull when its name or flag changes." },
-  { re: /\bTFR\b/, term: "TFR", text: "Temporary flight restriction: airspace the FAA closes or limits for a set time." },
-  { re: /\bAIS\b/, term: "AIS", text: "Automatic Identification System: the position signal most ships broadcast." },
-  { re: /\bADS-B\b/, term: "ADS-B", text: "The position signal most aircraft broadcast, received by volunteer and public receivers." },
-  { re: /\bGDELT\b/, term: "GDELT", text: "A public database that counts news articles about events worldwide." },
-  { re: /\bBGP\b/, term: "BGP", text: "The routing system networks use to announce their addresses; a drop in announced routes can mean a network is cut off." },
+  { re: /\b(NAVAREA|HYDROLANT|HYDROPAC)\b/, term: "NAVAREA, HYDROLANT, HYDROPAC", id: "navigational-warning", text: "Navigational warnings to mariners. NAVAREA numbers the world's sea areas; the number after it is that warning's serial and year." },
+  { re: /\bIMO number\b/, term: "IMO number", id: "imo-number", text: "A ship's permanent identifier, which stays with the hull when its name or flag changes." },
+  { re: /\bMMSI\b/, term: "MMSI", id: "mmsi", text: "The nine-digit number a ship's radio and AIS transponder broadcast. It can change when a ship changes flag." },
+  { re: /\bTFR\b/, term: "TFR", id: "tfr", text: "Temporary flight restriction: airspace the FAA closes or limits for a set time." },
+  { re: /\bNOTAMs?\b/, term: "NOTAM", id: "notam", text: "Notice to air missions: an official notice to pilots about a hazard or a change in airspace." },
+  { re: /\bCZIB\b/, term: "CZIB", id: "easa-czib", text: "Conflict Zone Information Bulletin: EASA's notice to airlines about airspace near a conflict." },
+  { re: /\bAIS\b/, term: "AIS", id: "ais", text: "Automatic Identification System: the position signal most ships broadcast." },
+  { re: /\bADS-B\b/, term: "ADS-B", id: "ads-b", text: "The position signal most aircraft broadcast, received by volunteer and public receivers." },
+  { re: /\bNIC\b/, term: "NIC", id: "nic", text: "Navigation integrity category: how sure an aircraft's own GPS is of its position. A drop across many aircraft can point to interference." },
+  { re: /\b(GNSS|GPS)\b/, term: "GPS and GNSS", id: "gnss", text: "Satellite navigation. GPS is the US system; GNSS covers all of them (GPS, Galileo, GLONASS, BeiDou)." },
+  { re: /\bKp\s?[0-9]/, term: "Kp", id: "kp-index", text: "A 0 to 9 scale of disturbance to the Earth's magnetic field from space weather. 5 and above is a geomagnetic storm." },
+  { re: /\bTEC\b/, term: "TEC", id: "tec", text: "Total electron content: how many charged particles lie in the upper atmosphere along a signal's path. More of them delays satellite signals." },
+  { re: /\bUKMTO\b/, term: "UKMTO", id: "ukmto", text: "UK Maritime Trade Operations, run by the Royal Navy: it logs and publishes reports of incidents involving ships." },
+  { re: /\bCVE-\d{4}-\d+/, term: "CVE", id: "cve", text: "The public catalogue number of one known software flaw." },
+  { re: /\bKEV\b/, term: "KEV", id: "kev", text: "CISA's list of known exploited vulnerabilities: flaws attackers are known to use." },
+  { re: /\bEPSS\b/, term: "EPSS", id: "epss", text: "A score of how likely a flaw is to be exploited in the next 30 days." },
+  { re: /\bCVSS\b/, term: "CVSS", id: "cvss", text: "A 0 to 10 score of how severe a software flaw is, not how likely it is to be used." },
+  { re: /\bOFAC\b/, term: "OFAC", id: "ofac", text: "The US Treasury office that keeps the US sanctions lists." },
+  { re: /\bGDELT\b/, term: "GDELT", id: "gdelt", text: "A public database that counts news articles about events worldwide." },
+  { re: /\bOONI\b/, term: "OONI", id: "ooni", text: "Open Observatory of Network Interference: volunteers' tests of whether websites and apps are blocked." },
+  { re: /\bIODA\b/, term: "IODA", id: "ioda", text: "Internet Outage Detection and Analysis (Georgia Tech): measures when a country's or a network's internet drops." },
+  { re: /\bBGP\b/, term: "BGP", id: "bgp", text: "The routing system networks use to announce their addresses; a drop in announced routes can mean a network is cut off." },
 ];
 function termsFor(p) {
   const text = [p.title, p.summary, p.indicator_id, p.cop_strength_text, p.measure].filter((v) => typeof v === "string").join(" ");
@@ -449,12 +468,15 @@ function termsBlock(p) {
   if (p.likelihood_term) found.push({ term: p.likelihood_term, text: "A likelihood term from intelligence community standard ICD 203, each tied to a probability range. Confidence is stated separately." });
   if (!found.length) return null;
   return h("details", { class: "terms" }, h("summary", { text: "Terms in this item" }),
-    h("dl", {}, ...found.flatMap((t) => [h("dt", { text: t.term === "z" ? "z (z-score)" : t.term }), h("dd", { text: t.text })])));
+    h("dl", {}, ...found.flatMap((t) => [h("dt", { text: t.term === "z" ? "z (z-score)" : t.term }),
+      h("dd", {}, t.text, t.id ? [" ", h("a", { href: GLOSSARY + t.id, rel: "noopener" }, "Glossary")] : null)])));
 }
 // An event report's place on the kit's event ladder (docs/event-ladder.md): lead, confirmed or verified, each shown
 // with what it means, how it was verified, and the party-claim or state-media label when the item rests only on one.
 // An item without a corroboration member (a measurement, a judgment) is outside the ladder and shows nothing here.
-const claimWord = (p) => { const es = eventState(p); return es && es.claim ? ` · ${es.claim_label.toLowerCase()}` : null; };
+// How far an item is checked, in plain words (reliability.js); the contract's own word stays on hover.
+const relOf = (p) => reliability(p, eventState(p), PROGS[p.cop_program] ? PROGS[p.cop_program].name : p.cop_program);
+const relWord = (p) => { const r = relOf(p); return r ? [" · ", h("span", { title: r.title, text: r.short })] : null; };
 function ladderBlock(p) {
   const es = eventState(p);
   if (!es) return null;
@@ -498,17 +520,22 @@ function renderCard(f) {
   } else if (p.tier === "routine") {
     // Only an item measured against a baseline can be inside its usual range (18 Nov 2026): a notice, an appeal or a
     // UKMTO report is routine because its program marks nothing as unusual, not because it was compared with a normal.
-    badges.append(h("span", { class: "badge", text: p.baseline_ref ? "Routine: inside its usual range"
-      : "Routine: a record, not measured against a baseline" }));
+    badges.append(h("span", { class: "badge", title: "Routine", text: p.baseline_ref ? "Ordinary: inside its usual range"
+      : "Ordinary: a record, not compared with a usual level" }));
   }
   if (p.tier === "warning") badges.append(h("span", { class: "badge", text: `Warning: ${prog.name}'s judgment` }));
   if (p.cop_expired) badges.append(h("span", { class: "badge stale", text: "Expired: past its valid-until time" }));
-  if (p.status_class) badges.append(h("span", { class: "badge", text: STATUS[p.status_class] || p.status_class }));
+  // The plain label leads for a measurement or a report; a forecast or a judgment already says so in its first badge.
+  const rel = p.kind === "forecast" || p.kind === "assessment" ? null : relOf(p);
+  if (rel) {
+    const words = [...new Set([rel.title, STATUS[p.status_class]].filter(Boolean))].join("; ");
+    badges.prepend(h("span", { class: "badge rel", title: words, text: rel.text }));
+  } else if (p.status_class) badges.append(h("span", { class: "badge", text: STATUS[p.status_class] || p.status_class }));
   if (p.cop_stale) badges.append(h("span", { class: "badge stale", text: p.cop_source_stale
     ? `No current data from this ${prog.name} source: its last run could not read it well` : `No current data from ${prog.name}` }));
   for (const c of judgmentChips(p)) badges.append(h("span", { class: "badge", text: c.text }));
   const es = eventState(p);
-  if (es && es.claim) badges.append(h("span", { class: "badge claim", text: es.claim_label }));
+  if (es && es.claim && !rel) badges.append(h("span", { class: "badge claim", text: es.claim_label }));
   card.append(badges);
   const facts = h("dl", { class: "facts" });
   const fact = (k, v) => facts.append(h("dt", { text: k }), h("dd", {}, v));
@@ -518,13 +545,13 @@ function renderCard(f) {
   if (p.cop_rarity && p.cop_rarity.text) fact("Rarity", p.cop_rarity.text);
   const lane = laneFor(p.cop_program, p.id);
   // A lane scored in another program's record (Verdict's of Vis's forecasts) links it; COP restates none of its figures.
-  if (lane) fact("Lane record", [lane.replay ? `${lane.text} ${lane.replay.text} Credit: ${lane.replay.attribution}.` : lane.text,
+  if (lane) fact("Track record", [lane.replay ? `${lane.text} ${lane.replay.text} Credit: ${lane.replay.attribution}.` : lane.text,
     ...(lane.scored_elsewhere ? [" ", h("a", { href: lane.scored_elsewhere.record }, lane.scored_elsewhere.label), "."] : [])]);
   const voicePick = pick || READING_OF.get(p.id);
   const sameVoice = voicePick ? [voicePick.id, ...otherReadings(voicePick).map((r) => r.id)].filter((id) => id !== p.id) : [];
   if (sameVoice.length) {
     const progs = new Set([p.cop_program, ...sameVoice.map((id) => BY_ID.get(id).properties.cop_program)]);
-    fact("Same GDELT coverage", h("span", {}, ...sameVoice.map((id) => {
+    fact("Same news data (GDELT)", h("span", {}, ...sameVoice.map((id) => {
       const r = id === voicePick.id ? { id, program: voicePick.program, tier: BY_ID.get(id).properties.tier }
         : voicePick.readings.find((x) => x.id === id);
       return h("button", { type: "button", class: "chip", "data-id": id, onclick: () => select(id) },
@@ -545,7 +572,9 @@ function renderCard(f) {
   const a = p.activity;
   if (a && typeof a === "object") {
     badges.append(h("span", { class: "badge", text: "Reported activity: a researcher's report, not a takedown" }));
-    if (a.reporter_name) fact("Reported by", a.grade ? `${a.reporter_name} (grade ${a.grade})` : a.reporter_name);
+    if (a.reporter_name) fact("Reported by", a.grade ? [`${a.reporter_name} (`, h("a", { href: `${GLOSSARY}source-grade`, rel: "noopener",
+      title: "Source grade: the letter rates the source's reliability (A best), the number how credible the report is (1 best)" },
+      `grade ${a.grade}`), ")"] : a.reporter_name);
     if (typeof a.first_report === "string") fact("First report", timeEl(a.first_report));
     if (typeof a.last_report === "string") fact("Last report", timeEl(a.last_report));
     if (Number.isFinite(a.reports)) fact("Reports", String(a.reports));
@@ -612,10 +641,10 @@ function rowFor(f, cls = "row", fly = true) {
       h("span", { class: cls === "pick" ? "pick-title" : "row-title", text: p.title }),
       h("span", { class: cls === "pick" ? "pick-meta" : "row-meta" },
         cls === "pick" ? dotFor(p.cop_program, p) : null, prog.name, " · ", asOfEl(p, "date"),
-        p.status_class === "claimed" ? " · claimed" : null, claimWord(p), p.cop_expired ? " · expired" : null,
+        relWord(p), p.cop_expired ? " · expired" : null,
         p.cop_stale ? " · no current data" : null),
       pick && cls === "pick" && otherReadings(pick).length
-        ? h("span", { class: "pick-meta", text: `Same GDELT coverage: ${otherReadings(pick).map(readingText).join("; ")}` })
+        ? h("span", { class: "pick-meta", text: `Same news data (GDELT): ${otherReadings(pick).map(readingText).join("; ")}` })
         : null,
       pick && cls === "pick" && risingNote(pick) ? h("span", { class: "pick-meta", text: risingNote(pick) }) : null)));
 }
@@ -695,14 +724,14 @@ function renderPanel() {
       `Show ${placed.length - alsoShown.length} more`))] : []),
     ...(expired ? [h("li", { class: "more" }, `${count(expired, "finding")} in this view ${expired === 1 ? "has" : "have"} passed `
       + `${expired === 1 ? "its" : "their"} valid-until time and no longer ${expired === 1 ? "stands" : "stand"} out. `
-      + `${expired === 1 ? "It shows" : "They show"} with routine findings.`)] : []));
+      + `${expired === 1 ? "It shows" : "They show"} with ordinary findings.`)] : []));
 
   const offShown = state.showAllOff ? offAnom : offAnom.slice(0, 8);
   const routineCounts = CFG.programs.map((p) => [p, off.filter((f) => f.properties.cop_program === p.id && !standsOut(f.properties)).length]).filter(([, n]) => n);
   $("offmap").replaceChildren(...offShown.map((f) => rowFor(f)),
     ...(offAnom.length > offShown.length ? [h("li", {}, h("button", { type: "button", class: "chip", onclick: () => { state.showAllOff = true; renderPanel(); } },
       `Show ${offAnom.length - offShown.length} more`))] : []),
-    ...routineCounts.map(([p, n]) => h("li", { class: "more" }, `${p.name}: ${n} routine finding${n === 1 ? "" : "s"} with no place. `,
+    ...routineCounts.map(([p, n]) => h("li", { class: "more" }, `${p.name}: ${count(n, "ordinary finding")} with no place. `,
       h("a", { href: p.site, rel: "noopener" }, `Open ${p.name}`))),
     ...(!offAnom.length && !routineCounts.length ? [h("li", { class: "empty", text: "None for this view." })] : []));
 
@@ -782,7 +811,7 @@ function renderDirection() {
 }
 function recordLine(r) {
   const parts = [`Forecast record: ${r.registered} registered, ${r.resolved} resolved, ${r.on_called_side} of ${r.called} on the side called`
-    + (r.independent ? ` (${r.independent} independent questions; skill is held until 30).` : ".")];
+    + (r.independent ? ` (${r.independent} independent questions; no skill score until there are 30).` : ".")];
   if (r.last) parts.push(`Last scored: ${r.last.title}. Said ${Math.round(r.last.probability * 100)}%, and it ${r.last.outcome === 1 ? "happened" : "did not happen"}.`);
   if (r.next) parts.push(`Next to score: ${r.next.title}, from ${dirDay(r.next.check_after.slice(0, 10))}.`);
   return parts.join(" ");
@@ -800,18 +829,18 @@ function triageRecord(r) {
     BY_ID.has(r.outage.id)
       ? h("button", { type: "button", class: "tri-outage", "data-id": r.outage.id, onclick: () => select(r.outage.id) }, rowTitle(r.outage))
       : h("span", { class: "tri-outage", text: rowTitle(r.outage) }),
-    h("div", { class: "row-meta" }, r.outage_kind === "power" ? "ODIN reading at " : "Began ",
+    h("div", { class: "row-meta" }, r.outage_kind === "power" ? "Power count (ODIN) at " : "Began ",
       timeEl(r.outage.started_at || r.outage.data_as_of), r.outage.source ? ` · ${r.outage.source}` : null),
     h("div", { class: "badges" },
       h("span", { class: "badge" + (down ? " stale" : " measure"), text: `Reading: ${r.reading}` }),
       h("span", { class: "badge", text: "Not a warning or a forecast" })),
     h("p", { class: "tri-text", text: r.reading_text }),
     h("dl", { class: "tri-layers" }, ...layers),
-    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "Base rate. " }), r.base_rate.text) : null,
+    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "How often anyway. ", title: BASE_RATE }), r.base_rate.text) : null,
     ...triageReplay(r.replay_rate),
     r.eaglei ? h("p", { class: "tri-rate" }, h("strong", { text: "How often this state goes over the line. " }),
       `${r.eaglei.text} ${r.eaglei.caveat}`) : null,
-    r.ooni_now ? h("p", { class: "tri-rate" }, h("strong", { text: "OONI now. " }), r.ooni_now.title) : null,
+    r.ooni_now ? h("p", { class: "tri-rate" }, h("strong", {}, "Censorship tests (", h("a", { href: `${GLOSSARY}ooni`, rel: "noopener", title: "Open Observatory of Network Interference" }, "OONI"), ") now. "), r.ooni_now.title) : null,
     ...(r.caveats || []).map((c) => h("p", { class: "tri-caveat", text: c })),
     triageQuestion(r.question_draft),
     triageQuestion(r.cause_question_draft, "Second question, on cause (a draft, not registered)"));
@@ -849,7 +878,7 @@ function renderTriage() {
   const foot = $("triage-foot");
   foot.replaceChildren();
   if (!triage) {
-    $("triage-note").textContent = "Outage triage is not available for this picture.";
+    $("triage-note").textContent = "The outage check (outage triage) is not available for this picture.";
     list.replaceChildren();
     return;
   }
@@ -943,7 +972,7 @@ function threeSignalRecord(r) {
       h("span", { class: "badge", text: "Not a warning or a forecast" })),
     h("p", { class: "tri-text", text: r.reading_text }),
     h("dl", { class: "tri-layers" }, ...signals),
-    span ? h("p", { class: "tri-rate" }, h("strong", { text: "Tightest span. " }),
+    span ? h("p", { class: "tri-rate" }, h("strong", { text: "Closest together. ", title: "Tightest span" }),
       `All four within ${span.hours} hours, `, timeEl(span.from), " to ", timeEl(span.to), ".") : null,
     h("p", { class: "tri-rate" }, h("strong", { text: "Weather (Vis, context only). " }), r.weather.text),
     ukmtoContext(c.ukmto),
@@ -952,7 +981,7 @@ function threeSignalRecord(r) {
       `${count((c.notices_renewal || []).length, "scheduled bulletin renewal")}, ` +
       `${count(c.single_source_dips.length, "single-source dip")}, ${count(c.embassy_alerts.length, "other embassy alert")}, ` +
       `${count((c.press_other || []).length, "other press item")}.`),
-    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "Base rate. " }), `${r.base_rate.text} ${r.base_rate.caution}`)
+    r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "How often anyway. ", title: BASE_RATE }), `${r.base_rate.text} ${r.base_rate.caution}`)
       : h("p", { class: "tri-caveat", text: "No archive was read for this picture, so there is no base rate." }),
     ...(r.caveats || []).map((t) => h("p", { class: "tri-caveat", text: t })),
     triageQuestion(r.question_draft));
@@ -970,7 +999,8 @@ function ukmtoContext(uk) {
         : ", listed only: COP's UKMTO history is not yet long enough for a rate.");
   const rows = uk.reports.slice(0, 6).map((x) => h("span", { class: "tri-item" },
     triageItem(x), h("span", { class: "row-meta" }, " (published ", timeEl(x.published_at), ")")));
-  return h("p", { class: "tri-rate" }, h("strong", { text: "UKMTO reports (context). " }), said,
+  return h("p", { class: "tri-rate" }, h("strong", {}, h("a", { href: `${GLOSSARY}ukmto`, rel: "noopener", title: "UK Maritime Trade Operations, Royal Navy" }, "UKMTO"),
+    " reports (context). "), said,
     rows.length ? h("span", { class: "tri-items" }, ...rows) : null, ` ${uk.note} Source: ${uk.credit}.`);
 }
 function renderThreeSignal() {
@@ -979,7 +1009,7 @@ function renderThreeSignal() {
   if (sec.hidden) return;
   const list = $("three-signal");
   if (!threeSignal) {
-    $("three-signal-note").textContent = "The three-signal join is not available for this picture.";
+    $("three-signal-note").textContent = "The four-signal check (three-signal join) is not available for this picture.";
     list.replaceChildren();
     return;
   }
@@ -1016,9 +1046,9 @@ function renderHormuzStream() {
   if (sec.hidden) return;
   const d = hormuzStream.data_to || {};
   $("hormuz-stream-note").replaceChildren(`${hormuzStream.what} ${hormuzStream.not_a_warning} Built `,
-    timeEl(hormuzStream.generated_at), `. Transits to ${d.transits || "no data yet"} (a whole UTC day); latest report `,
+    timeEl(hormuzStream.generated_at), `. Ship crossings counted to ${d.transits || "no data yet"} (a whole UTC day); latest report `,
     timeEl(d.reports), `. ${hormuzStream.reports_coded} of ${hormuzStream.reports_held} reports coded.`);
-  const head = ["Week (UTC)", "Transits (PortWatch)", "Attack reports (UKMTO)", "Within 150 km of the strait", "Severity"];
+  const head = ["Week (UTC)", "Ship crossings (PortWatch)", "Attack reports (UKMTO)", "Within 150 km of the strait", "Severity"];
   $("hormuz-stream").replaceChildren(h("table", { class: "stream" },
     h("thead", {}, h("tr", {}, ...head.map((t) => h("th", { scope: "col", text: t })))),
     h("tbody", {}, ...hormuzStream.weeks.slice().reverse().map(streamRow))));
@@ -1037,16 +1067,16 @@ function renderHealth() {
     const live = today.features.filter((f) => f.properties.cop_program === hp.id && !f.properties.cop_expired);
     const unusual = live.filter((f) => f.properties.tier === "anomaly").length;
     const warned = live.filter((f) => f.properties.tier === "warning").length;
-    bits.push(` · ${count(hp.items, "finding")}, ${unusual} unusual against its own baseline`
+    bits.push(` · ${count(hp.items, "finding")}, ${unusual} unusual for that program`
       + (warned ? `, ${count(warned, "warning")}` : ""));
     if (hp.fetch.ok) bits.push(` · fetched in ${hp.fetch.seconds} s`);
     else bits.push(` · fetch failed${hp.from_previous ? ": showing the last good copy" : ""}`);
-    if (lint) bits.push(lint.errors ? ` · ${lint.errors} contract problems` : " · passes the contract checks");
+    if (lint) bits.push(lint.errors ? ` · ${count(lint.errors, "format problem")} (feed contract)` : " · passes the format checks (feed contract)");
     // A program that reports each source's health (config "source_health"): the sources its last run did not read well.
     const src = hp.sources;
     if (src && src.total) bits.push(src.not_read.length
       ? ` · ${src.not_read.length} of ${src.total} sources not current: ${src.not_read.map((s) => `${s.id} (${s.state || "not read"})`).join(", ")}`
-      : ` · all ${src.total} sources current`);
+      : src.total === 2 ? " · both sources current" : ` · all ${src.total} sources current`);
     const bad = hp.dropped ? hp.dropped.count : 0;  // items the build could not read, left out of the picture
     if (bad) bits.push(` · ${count(bad, "malformed item")} left out`);
     return h("div", { class: "hrow" },
@@ -1060,7 +1090,7 @@ function renderBar() {
   const live = health.programs.filter((p) => p.state !== "stale" && p.data_as_of);
   const oldest = live.sort((a, b) => a.data_as_of.localeCompare(b.data_as_of))[0];
   const bar = $("bar-times");
-  bar.replaceChildren("Assessed ", h("b", {}, timeEl(health.generated_at)),
+  bar.replaceChildren("Picture built ", h("b", {}, timeEl(health.generated_at)),
     ...(oldest ? [" · Data through ", timeEl(oldest.data_as_of), ` (oldest: ${PROGS[oldest.id].name})`] : [" · No current data"]));
 }
 function renderCredits() {
@@ -1082,7 +1112,7 @@ function renderHow() {
   let text = `Today's picture holds ${count(all.length, "finding")}. ${observed.toLocaleString("en-US")} `
     + `${observed === 1 ? "is a measurement or a report" : "are measurements or reports"}, each from one program, and `
     + `${anomalies ? anomalies.toLocaleString("en-US") : "none"} of them ${anomalies === 1 ? "stands" : "stand"} out against `
-    + `${anomalies === 1 ? "its" : "their"} program's own baseline. `;
+    + `${anomalies === 1 ? "its" : "their"} program's usual levels. `;
   if (forecasts + judgments) {
     const judged = [forecasts ? count(forecasts, "forecast") : null, judgments ? count(judgments, "assessment") : null].filter(Boolean);
     text += `${judged.join(" and ")} ${forecasts + judgments === 1 ? "is a judgment" : "are judgments"}, not `

@@ -51,7 +51,7 @@ function shareList(shares) {
 
 function triageRates(t) {
   const box = $("triage-rates");
-  if (!t) return box.replaceChildren(h("p", { text: "Outage triage was not built in this picture, so its base rates are not shown." }));
+  if (!t) return box.replaceChildren(h("p", { text: "The outage check (outage triage) was not built in this picture, so its base rates are not shown." }));
   const out = [];
   const b = t.base_rates;
   if (b && b.would_read) {
@@ -84,7 +84,7 @@ function triageRates(t) {
 function threeRates(s) {
   const box = $("three-rates");
   const rec = s && s.records && s.records[0];
-  if (!rec) return box.replaceChildren(h("p", { text: "The three-signal join was not built in this picture, so its base rate is not shown." }));
+  if (!rec) return box.replaceChildren(h("p", { text: "The four-signal check (three-signal join) was not built in this picture, so its base rate is not shown." }));
   const b = rec.base_rate;
   box.replaceChildren(
     h("p", { text: b ? b.text : "No archive was given, so there is no base rate yet." }),
