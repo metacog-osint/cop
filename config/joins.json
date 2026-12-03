@@ -1,0 +1,193 @@
+{
+ "format": "cop-joins/1",
+ "note": "COP's named joins. Each entry states what a join reads (inputs), how it places items (place_key), its windows, which inputs are signals and which are context (rules), how many signals a reading needs (needs: all of them, or first for readings tested in order), its base-rate window, the wording of each reading and its publish switch. The module named carries the join's detailed rules and reads these values from here; tools/joins.py runs a join by id and writes through tools/gate.py.",
+ "joins": [
+  {
+   "id": "three-signal",
+   "version": "0.4",
+   "published": true,
+   "inputs": [
+    "noisefloor",
+    "vis",
+    "blackout",
+    "cordon:navwarn",
+    "cordon:czib",
+    "cordon:alert",
+    "cordon:advisory",
+    "watchfloor",
+    "wake:ukmto"
+   ],
+   "module": "three_signal",
+   "public_name": "three-signal.json",
+   "mcp": {
+    "tool": "three_signal",
+    "place_arg": "area"
+   },
+   "place_key": "area",
+   "places": {
+    "hormuz": {
+     "name": "Strait of Hormuz and the Gulf",
+     "center": [
+      56.378,
+      27.218
+     ],
+     "radius_km": 900,
+     "center_name": "Bandar Abbas",
+     "countries": [
+      "IR",
+      "AE",
+      "OM",
+      "QA",
+      "BH",
+      "KW"
+     ]
+    }
+   },
+   "window_hours": 48,
+   "lookback_hours": 96,
+   "rules": {
+    "interference": {
+     "input": "noisefloor",
+     "rule": "signal"
+    },
+    "notice": {
+     "input": "cordon",
+     "rule": "signal"
+    },
+    "connectivity": {
+     "input": "blackout",
+     "rule": "signal"
+    },
+    "press": {
+     "input": "watchfloor",
+     "rule": "signal"
+    },
+    "weather": {
+     "input": "vis",
+     "rule": "context"
+    },
+    "ukmto": {
+     "input": "wake:ukmto",
+     "rule": "context"
+    }
+   },
+   "needs": "all",
+   "base_rate_days": 30,
+   "reading": {
+    "incomplete": "A layer has no current data, so this area cannot be read. Silence is not quiet.",
+    "none": "None of the four signals is present in this area.",
+    "partial": "Some of the four signals are present, not all counted within the window. Each has an innocent explanation alone.",
+    "converged": "All four signals fall in this area within the window, each above its own usual rate where the archive gives one. That is the pattern this join looks for; it is not a warning, and the call is the analyst's."
+   }
+  },
+  {
+   "id": "outage-triage",
+   "version": "0.9",
+   "published": true,
+   "inputs": [
+    "blackout",
+    "elements",
+    "watchfloor",
+    "cordon:advisory",
+    "cordon:alert",
+    "cordon:posture",
+    "cordon:fcdo",
+    "cordon:canada",
+    "cordon:safetravel"
+   ],
+   "module": "triage",
+   "public_name": "triage.json",
+   "mcp": {
+    "tool": "outage_triage",
+    "place_arg": "country"
+   },
+   "place_key": "country",
+   "window_hours": {
+    "hazard_before": 72,
+    "hazard_after": 6,
+    "notice_recent": 48,
+    "episodic_lag": 48
+   },
+   "rules": {
+    "outage": {
+     "input": "blackout",
+     "rule": "subject"
+    },
+    "hazard": {
+     "input": "elements",
+     "rule": "signal"
+    },
+    "notice": {
+     "input": "cordon",
+     "rule": "signal"
+    },
+    "attention": {
+     "input": "watchfloor",
+     "rule": "signal"
+    }
+   },
+   "needs": "first",
+   "base_rate_days": null,
+   "reading": {
+    "incomplete": "A layer has no current data, so this outage cannot be triaged yet. Silence is not quiet.",
+    "unconfirmed": "Blackout calls this a single-source dip, not a confirmed outage. Context is listed, no reading.",
+    "natural": "A significant natural hazard was active in or near this country around the outage's hour. The base rate below says how often that is so anyway.",
+    "tension context": "No active hazard, and a security or demonstration notice was issued or raised in the two days before the outage, or press attention was unusual for this country against its own last 28 days. That is the context the outage sits in, not its cause; the base rate below says how often it is there anyway.",
+    "open": "No active hazard, no fresh notice and no unusual attention. These layers show none of the context this triage looks for. The replay rates below say how often that is so on shutdown days and on ordinary days."
+   }
+  },
+  {
+   "id": "undertow-sanctions",
+   "version": "0.2",
+   "published": false,
+   "inputs": [
+    "undertow",
+    "headwind:sanctions"
+   ],
+   "module": "undertow_sanctions",
+   "public_name": "undertow-sanctions.json",
+   "mcp": null,
+   "place_key": "entity",
+   "rule": "exact name match (entry id on the EU list), organisations only, against a hand-kept table; nothing inferred",
+   "rules": {
+    "operation": {
+     "input": "undertow",
+     "rule": "subject"
+    },
+    "listing": {
+     "input": "headwind:sanctions",
+     "rule": "signal"
+    }
+   },
+   "needs": "all",
+   "base_rate_days": null
+  },
+  {
+   "id": "undertow-elections",
+   "version": "0.1",
+   "published": false,
+   "inputs": [
+    "undertow",
+    "verdict:calendar"
+   ],
+   "module": "undertow_elections",
+   "public_name": "undertow-elections.json",
+   "mcp": null,
+   "place_key": "country",
+   "window_hours": 2160,
+   "rule": "an Undertow item's activity or disclosure period overlaps the 90 days before a national vote in a country it states as a target; nothing inferred",
+   "rules": {
+    "operation": {
+     "input": "undertow",
+     "rule": "subject"
+    },
+    "vote": {
+     "input": "verdict:calendar",
+     "rule": "signal"
+    }
+   },
+   "needs": "all",
+   "base_rate_days": null
+  }
+ ]
+}

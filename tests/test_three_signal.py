@@ -465,8 +465,8 @@ class Published(unittest.TestCase):
 
     def test_the_build_the_page_and_the_mcp_server_read_it(self):
         build = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
-        self.assertIn("python tools/three_signal.py --snapshot site/data/today.geojson", build)
-        self.assertLess(build.index("tools/three_signal.py"), build.index("python tools/gate.py --check"))
+        self.assertIn("python tools/joins.py run three-signal -- --snapshot site/data/today.geojson", build)
+        self.assertLess(build.index("tools/joins.py run three-signal"), build.index("python tools/gate.py --check"))
         self.assertIn("data/three-signal.json", (ROOT / "site/cop.js").read_text(encoding="utf-8"))
         self.assertIn("three-signal-sec", (ROOT / "site/index.html").read_text(encoding="utf-8"))
         self.assertIn("/data/three-signal.json", (ROOT / "mcp/data.js").read_text(encoding="utf-8"))

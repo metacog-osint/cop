@@ -47,6 +47,7 @@ SCRIPTS = [
     "test_country_names.py",
     "test_rarity.py",
     "test_meet.py",
+    "test_joins.py",
     "test_release_manifest.py",
 ]
 

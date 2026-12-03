@@ -135,7 +135,7 @@ jobs:
           cp out/archive/*.geojson.gz out/rates-archive/
           cp out/archive/*-ended.json.gz out/rates-archive/ 2>/dev/null || true
           python tools/triage_rates.py --archive out/rates-archive || echo "::warning::base rates failed; triage runs without them"
-          python tools/triage.py --snapshot site/data/today.geojson --ended out/ended/elements.geojson --publish site/data \
+          python tools/joins.py run outage-triage -- --snapshot site/data/today.geojson --ended out/ended/elements.geojson --publish site/data \
             || { rm -f site/data/triage.json; echo "::warning::outage triage failed; the page and the MCP server say it is unavailable"; }
       # The triage log (cop-purpose step 3, shape A): every reading triage has given, one item per outage and place with
       # its history of readings, kept after the outage ends (tools/triage_log.py, the kit's tic-history/1). Assets of
@@ -173,7 +173,7 @@ jobs:
       # build: without three-signal.json the page and the MCP server say the join is unavailable.
       - name: Three-signal join (site/data/three-signal.json)
         run: |
-          python tools/three_signal.py --snapshot site/data/today.geojson --archive out/rates-archive --publish site/data \
+          python tools/joins.py run three-signal -- --snapshot site/data/today.geojson --archive out/rates-archive --publish site/data \
             || { rm -f site/data/three-signal.json; echo "::warning::three-signal join failed; the page and the MCP server say it is unavailable"; }
       # The co-occurrence diagnostic (tools/meet.py): per place, the layers that departed from their own normal in the
       # last 72 hours, independent source groups counted once, against the archived days downloaded above. Written to

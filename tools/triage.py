@@ -50,6 +50,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "doctrine" / "kit" / "python"))
 import gate  # noqa: E402
+import joins  # noqa: E402
+import meet  # noqa: E402
 import triage_replay as replay_mod  # noqa: E402
 from tic_doctrine import contract  # noqa: E402
 
@@ -63,9 +65,9 @@ UA = "tic-cop/0.1 (+https://cop.theintelligence.company)"
 
 # The gate decides the review class from these inputs. "published" was turned on in step 5 (13 Nov 2026) on the
 # convergence branch; it reaches the site only when that branch is merged to main.
-JOIN = {"id": "outage-triage", "version": "0.9", "published": True,
-        "inputs": ["blackout", "elements", "watchfloor", "cordon:advisory", "cordon:alert", "cordon:posture",
-                   "cordon:fcdo", "cordon:canada", "cordon:safetravel"]}
+# The join's identity, windows and wording are stated once, in config/joins.json (tools/joins.py).
+ENTRY = joins.entry("outage-triage")
+JOIN = joins.join_block("outage-triage")
 # The Cordon kinds triage reads, all on the gate's open list. CDC (kind cdc) is open there too but not read here.
 NOTICE_KINDS = {"advisory", "alert", "posture", "fcdo", "canada", "safetravel"}
 # Travel advice that is re-dated for every edit (contacts, a natural-disaster section, an air-traffic note): it
@@ -84,17 +86,17 @@ SAFETRAVEL_LEVELS = ("normal", "low", "medium", "high", "avoid")
 LAYERS = ("elements", "cordon", "watchfloor")
 # Windows, all measured from the outage's own time (its data_as_of). PROVISIONAL (12 Nov 2026): first picks, not
 # validated; look at them again when the base rates are rerun on a deeper archive (about 28 Nov 2026).
-HAZARD_BEFORE_H = 72     # a hazard that BEGAN this long before the outage counts; one already running is standing
+HAZARD_BEFORE_H = ENTRY["window_hours"]["hazard_before"]  # a hazard that BEGAN this long before the outage counts; one already running is standing
                          # context (a volcano alert in Hawaii says nothing about an outage in the US)
-HAZARD_AFTER_H = 6       # reports of a hazard trail the event a little
+HAZARD_AFTER_H = ENTRY["window_hours"]["hazard_after"]  # reports of a hazard trail the event a little
 HAZARD_NEAR_KM = 300     # a hazard with no country (an offshore earthquake) counts within this of the country
 # Episodic hazards (D8, 15 Nov 2026; cop-joins.md M2): a cyclone or flood counts while it is active, from its
 # GDACS "from" to its "to" plus this lag, not only when it began in the 72 hours. GDACS dates a cyclone from its
 # formation: MURASU-26 (red, India) formed 1 Nov, last advisory 3 Nov 06:00, and read "standing" on 4 and 5 Nov.
 # Standing kinds (drought, volcano status) keep the "began in the window" rule.
 EPISODIC_GDACS = {"TC": "tropical cyclone", "FL": "flood"}
-EPISODIC_LAG_H = 48      # an episodic hazard still counts this long after its last advisory (damage outlasts it)
-NOTICE_RECENT_H = 48     # a notice dated this long before the outage counts; older ones are standing context
+EPISODIC_LAG_H = ENTRY["window_hours"]["episodic_lag"]  # an episodic hazard still counts this long after its last advisory (damage outlasts it)
+NOTICE_RECENT_H = ENTRY["window_hours"]["notice_recent"]  # a notice dated this long before the outage counts; older ones are standing context
 # Embassy alerts are sorted by the type their own titles give (D8; cop-joins.md M1). Security and demonstration
 # alerts count. Weather, natural-disaster and health alerts, routine messages, and security alerts about a holiday
 # or a scheduled event are listed and not counted.
@@ -148,20 +150,7 @@ VOLCANO_COLOUR = {"GREEN": 0, "YELLOW": 1, "ORANGE": 2, "RED": 3}
 # The reading once called "deliberate" is "tension context" (D8, 15 Nov 2026; cop-joins.md M1): it names what
 # the layers showed, not a cause. "Deliberate" stays Blackout's own word, for its likely-shutdown judgment (BO-H-1A).
 TENSION = "tension context"
-READINGS = {
-    "incomplete": "A layer has no current data, so this outage cannot be triaged yet. Silence is not quiet.",
-    "unconfirmed": "Blackout calls this a single-source dip, not a confirmed outage. Context is listed, no reading.",
-    "natural": "A significant natural hazard was active in or near this country around the outage's hour. The base "
-               "rate below says how often that is so anyway.",
-    TENSION: "No active hazard, and a security or demonstration notice was issued or raised in the two days before "
-             "the outage, or press attention was unusual for this country against its own last 28 days. That is the "
-             "context the outage sits in, not its cause; the base rate below says how often it is there anyway.",
-    # Reworded 18 Nov 2026: the STOP replay found open less often on shutdown days (62%) than on
-    # ordinary days (84%), so "nothing that tells one kind of outage from another" said more than the layers know.
-    "open": "No active hazard, no fresh notice and no unusual attention. These layers show none of the context this "
-            "triage looks for. The replay rates below say how often that is so on shutdown days and on ordinary "
-            "days.",
-}
+READINGS = ENTRY["reading"]  # keys: incomplete, unconfirmed, natural, TENSION, open
 # A US state power outage: Cordon and Watchfloor don't cover US states, so these three are the only readings.
 POWER_READINGS = {
     "incomplete": "Elements has no current data, so this outage cannot be triaged yet. Silence is not quiet.",
@@ -360,7 +349,7 @@ VOLCANO_STATED = {"raised": "raised", "lowered": "lowered", "changed": "unchange
 def place_countries(p):
     """The countries a join by place reads: the item's countries, unless it says they are only named
     (place_basis "named": a victim's country, a network's home, an operator's origin), which a join by place skips."""
-    return [] if p.get("place_basis") == "named" else (p.get("countries") or [])
+    return meet.places_of(p, "country")
 
 
 def item_rate(p):
