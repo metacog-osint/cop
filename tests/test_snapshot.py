@@ -70,6 +70,18 @@ class Build(unittest.TestCase):
             self.assertTrue(h["attribution"], pid)
         self.assertEqual(len(today["features"]), sum(health_of(health, p)["items"] for p in IDS))
 
+    def test_orbit_ranks_breakups_first_then_counts_by_distance_from_expected(self):
+        orbit = next(p for p in snap.CONFIG["programs"] if p["id"] == "orbit")["strength"]
+        def count(value, expected):
+            return snap.strength({"id": "orbit:baseline:s:k", "signal": {"value": value, "expected": expected}}, orbit)
+        breakup = snap.strength({"id": "orbit:breakup:123"}, orbit)
+        self.assertEqual((breakup[2], count(3, 1.0)[2]), (0, 1))
+        self.assertEqual((count(3, 1.0)[0], count(3, 1.0)[3]), (3, 2.0))
+        self.assertEqual(count(0, 4)[3], 1.0, "a fall counts by its size")
+        self.assertEqual(count(2, 0)[3], 2.0, "an expected 0 divides by 1")
+        self.assertGreater(count(3, 1)[3], count(30, 20)[3], "relative, not raw")
+        self.assertEqual(snap.strength({"id": "orbit:launch:x"}, orbit), (None, None, None, None))
+
     def test_strength_can_rank_a_signed_measure_by_its_size(self):
         rules = [{"path": "measures.z", "abs": True, "label": "z-score {v} against its own range"}]
         fall, rise = {"measures": {"z": -3.1}}, {"measures": {"z": 2.4}}
