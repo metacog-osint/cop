@@ -434,6 +434,7 @@ jobs:
         run: python tools/site_files.py site
       - name: Deploy site/ and functions/ (the MCP server at /mcp) to Cloudflare Pages
         id: deploy
+        timeout-minutes: 5
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
