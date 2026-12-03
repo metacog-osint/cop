@@ -55,6 +55,7 @@ UPLOADS = {
         ("run", "out/manifest/manifest.json"), ("run", "out/manifest/SHA256SUMS")],
     "out/triage-log/*.gz": [("run", "out/triage-log/state.json.gz"), ("run", f"out/triage-log/{DAY}.jsonl.gz")],
     "out/hormuz-stream/state.json.gz": [("run", "out/hormuz-stream/state.json.gz")],
+    "out/cooccurrence/*.json.gz": [("run", f"out/cooccurrence/{DAY}.json.gz"), ("run", "out/cooccurrence/latest.json.gz")],
     '"$NEW"': [("run", f"out/briefs/{DAY}.json")],
     "out/history.tar.gz": [("site", "site/data/history/manifest.json")],
     "out/ledger/state-before-subject-id.json.gz": [("run", "out/ledger/state-before-subject-id.json.gz")],

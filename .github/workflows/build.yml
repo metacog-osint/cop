@@ -175,6 +175,20 @@ jobs:
         run: |
           python tools/three_signal.py --snapshot site/data/today.geojson --archive out/rates-archive --publish site/data \
             || { rm -f site/data/three-signal.json; echo "::warning::three-signal join failed; the page and the MCP server say it is unavailable"; }
+      # The co-occurrence diagnostic (tools/meet.py): per place, the layers that departed from their own normal in the
+      # last 72 hours, independent source groups counted once, against the archived days downloaded above. Written to
+      # out/cooccurrence/ and kept in the release "cooccurrence", one file per UTC day; never on the site (its publish
+      # switch is off, so tools/gate.py refuses it there). A failure never fails the build.
+      - name: Co-occurrence diagnostic (out/cooccurrence/; release "cooccurrence", not on the site)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          skip() { echo "::warning::co-occurrence diagnostic: $1"; exit 0; }
+          python tools/meet.py --snapshot site/data/today.geojson --archive out/rates-archive --out out/cooccurrence             || skip "the tool failed"
+          DAY=$(python tools/ledger.py --day site/data/today.geojson) || skip "the snapshot has no day"
+          gzip -nf "out/cooccurrence/$DAY.json" out/cooccurrence/latest.json || skip "the files could not be packed"
+          gh release view cooccurrence >/dev/null 2>&1 || gh release create cooccurrence --title "COP co-occurrence diagnostic"             --notes "A diagnostic, not a finding: per place, the COP layers whose items departed from their own normal in the same 72 hours, with independent source groups counted once, and how often as many did on the archived days before (tools/meet.py states the rule). One file per UTC day (the last build of the day wins) and latest.json.gz. Not a warning, not a forecast, not a finding of cause; not shown on the site."             || skip "the release could not be created"
+          gh release upload cooccurrence out/cooccurrence/*.json.gz --clobber || skip "the upload failed; the next build writes the day again"
       # The Red River Valley view: what this snapshot holds for North Dakota and Minnesota, by layer. It adds
       # no source. A failure never fails the build: without red-river.json the page says the view was not built.
       - name: Red River Valley view (site/data/red-river.json)
