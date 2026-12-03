@@ -10,6 +10,7 @@ import { judgmentChips, asOfDateLabel, eventState } from "./vendor/tic-doctrine.
 import { withCountryNames } from "./country-names.js";
 import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
+import { tagLines, tagString, hasTag, tagChoices, sameTopic, TAG_NOTE, SAME_TOPIC_NOTE, TAG_LABEL } from "./tags.js";
 
 const T = window.TicTime;
 const $ = (id) => document.getElementById(id);
@@ -56,6 +57,9 @@ async function getJSON(url) {
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r.json();
 }
+// The kit's words for the framework tags (site/vendor/vocab/). Without them the card shows each tag's own key.
+const vocabP = Promise.all(["vendor/vocab/frameworks.json", "vendor/vocab/infrastructure.json"].map(getJSON))
+  .then(([frameworks, infrastructure]) => ({ frameworks, infrastructure })).catch(() => null);
 let today, picksDoc, health, countries;
 try {
   [today, picksDoc, health, countries] = await Promise.all(
@@ -129,9 +133,13 @@ const LOADED = Date.now();
 for (const f of today.features) {
   const until = typeof f.properties.valid_until === "string" ? Date.parse(f.properties.valid_until) : NaN;
   f.properties.cop_expired = until < LOADED;  // no valid_until, or one that cannot be read, is not expired
+  f.properties.cop_tags = tagString(f.properties);  // ",pmesii_pt:political,ncf:provide_pnt,": the map keeps flat values
 }
+const VOCAB = await vocabP;
+const TAG_CHOICES = tagChoices(today.features, VOCAB);
+const TAG_KEYS = new Set(TAG_CHOICES.flatMap((g) => g.values.map((v) => v.key)));
 
-const state = { preset: "all", routine: false, selected: null, showAllAlso: false, showAllOff: false, showAllWarn: false,
+const state = { preset: "all", tag: null, routine: false, selected: null, showAllAlso: false, showAllOff: false, showAllWarn: false,
   here: null, hereAll: false };
 readHash();
 
@@ -155,7 +163,10 @@ function dotFor(pid, props = {}) {
 }
 
 // ---------------------------------------------------------------- filters
-const visibleProgram = (pid) => state.preset === "all" || PROGS[pid].preset === state.preset;
+const presetProgram = (pid) => state.preset === "all" || PROGS[pid].preset === state.preset;
+// One framework tag chosen under "Filed under" narrows the view further: only items that carry it.
+const tagOk = (p) => hasTag(p, state.tag);
+const visibleProgram = presetProgram;
 // Standing notices are routine by nature: show them whenever their own preset is chosen.
 const routineShown = (pid) => state.routine || (state.preset !== "all" && PROGS[pid].routine_in_preset && visibleProgram(pid));
 // Shown in every view: measured anomalies, and warnings (Vis's Amber or Red forecasts, Blackout's judged shutdowns
@@ -166,8 +177,8 @@ const NOT_EXPIRED = ["!=", ["get", "cop_expired"], true];  // the same test for 
 const OUT = ["all", ["in", ["get", "tier"], ["literal", STANDS_OUT]], NOT_EXPIRED];
 // A program's items tagged for another preset (config also_in, cop_also ",spectrum,") show there too, routine or not.
 const alsoHere = (p) => state.preset !== "all" && typeof p.cop_also === "string" && p.cop_also.includes(`,${state.preset},`);
-const visibleItem = (p) => (visibleProgram(p.cop_program) && (standsOut(p) || routineShown(p.cop_program)))
-  || alsoHere(p);
+const visibleItem = (p) => ((visibleProgram(p.cop_program) && (standsOut(p) || routineShown(p.cop_program)))
+  || alsoHere(p)) && tagOk(p);
 function baseFilter() {
   const ids = CFG.programs.filter((p) => visibleProgram(p.id)).map((p) => p.id);
   const f = ["all", ["in", ["get", "cop_program"], ["literal", ids]]];
@@ -175,8 +186,8 @@ function baseFilter() {
     const keep = CFG.programs.filter((p) => routineShown(p.id)).map((p) => p.id);
     f.push(["any", OUT, ["in", ["get", "cop_program"], ["literal", keep]]]);
   }
-  if (state.preset === "all") return f;
-  return ["any", f, ["in", `,${state.preset},`, ["coalesce", ["get", "cop_also"], ""]]];
+  const view = state.preset === "all" ? f : ["any", f, ["in", `,${state.preset},`, ["coalesce", ["get", "cop_also"], ""]]];
+  return state.tag ? ["all", view, ["in", `,${state.tag},`, ["coalesce", ["get", "cop_tags"], ""]]] : view;
 }
 const POLY = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]];
 const POINT = ["in", ["geometry-type"], ["literal", ["Point", "MultiPoint"]]];
@@ -280,7 +291,7 @@ dark.addEventListener("change", () => { applyStyle(map); renderLegend(); renderP
 // The map gets only what it draws from; cards read the full item from BY_ID. Keeps the worker's work small.
 // A GeometryCollection (an NGA warning with both an area and a trackline) becomes one feature per part, each with
 // the item's id, so every part is filtered, drawn and clicked as its own geometry type.
-const MAP_KEYS = ["id", "cop_program", "cop_stale", "tier", "status_class", "precision_class", "cop_also", "cop_expired"];
+const MAP_KEYS = ["id", "cop_program", "cop_stale", "tier", "status_class", "precision_class", "cop_also", "cop_expired", "cop_tags"];
 const parts = (g) => (g && g.type === "GeometryCollection" ? (g.geometries || []).flatMap(parts) : g ? [g] : []);
 const MAP_ITEMS = { type: "FeatureCollection", features: today.features.flatMap((f) => parts(f.geometry).map((g) => ({
   type: "Feature", geometry: g, properties: Object.fromEntries(MAP_KEYS.map((k) => [k, f.properties[k]])) }))) };
@@ -381,7 +392,7 @@ function drawPins() {
   for (const p of PICKS) {
     const f = BY_ID.get(p.id);
     const at = placeOf(f);
-    if (!at || !visibleProgram(p.program) || !standsOut(f.properties)) continue;  // a pick that has expired loses its pin
+    if (!at || !visibleProgram(p.program) || !standsOut(f.properties) || !tagOk(f.properties)) continue;  // a pick that has expired loses its pin
     const el = h("button", { type: "button", class: "pin", "data-id": p.id, "aria-label": `Pick ${p.n}: ${f.properties.title}`,
       onclick: (e) => { e.stopPropagation(); select(p.id); } }, String(p.n));
     if (state.selected === p.id) el.setAttribute("aria-current", "true");
@@ -393,7 +404,8 @@ function padding() {
     : { top: 40, right: 40, bottom: 40, left: PANEL_W + 24 };
 }
 function fitPicks() {
-  const pts = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && standsOut(BY_ID.get(p.id).properties))
+  const pts = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && standsOut(BY_ID.get(p.id).properties)
+    && tagOk(BY_ID.get(p.id).properties))
     .map((p) => placeOf(BY_ID.get(p.id))).filter(Boolean);
   if (!pts.length) return;
   const b = new ml.LngLatBounds(pts[0], pts[0]);
@@ -557,6 +569,10 @@ function renderCard(f) {
     }
   }
   card.append(facts);
+  const tg = tagsBlock(p);
+  if (tg) card.append(tg);
+  const st = sameTopicBlock(p);
+  if (st) card.append(st);
   const lb = ladderBlock(p);
   if (lb) card.append(lb);
   const tb = termsBlock(p);
@@ -577,6 +593,33 @@ function renderCard(f) {
   card.append(shareBlock(p, prog, [...badges.children].map((e) => e.textContent), pubs));
   card.append(h("a", { class: "card-open", href, rel: "noopener" }, `Open in ${prog.name} →`));
   renderTimes(card);
+}
+
+// "Filed under": the item's framework tags in plain words, each framework named and explained where it stands.
+function tagsBlock(p) {
+  const lines = tagLines(p, VOCAB);
+  if (!lines.length) return null;
+  const dl = h("dl", { class: "facts" });
+  for (const l of lines) {
+    dl.append(h("dt", { text: l.name, title: l.explain }),
+      h("dd", { text: l.values.map((v) => (v.note ? `${v.name} (${v.note.charAt(0).toLowerCase()}${v.note.slice(1)})` : v.name)).join(", ") }));
+  }
+  return h("div", { class: "here tags" },
+    h("p", { class: "here-h", text: "Filed under" }), dl,
+    h("details", { class: "tag-how" }, h("summary", { text: "What these are" }),
+      h("p", { class: "note", text: TAG_NOTE }),
+      ...lines.map((l) => h("p", { class: "note" }, h("strong", { text: `${l.name}: ` }), l.explain))));
+}
+// Other programs' items filed under one of this item's topics: a shared filing, never a link, cause or prediction.
+function sameTopicBlock(p) {
+  const st = sameTopic(today.features, p);
+  if (!st.matched) return null;
+  const names = st.ncf.map((v) => tagLines({ ncf: [v] }, VOCAB)[0].values[0].name);
+  return h("div", { class: "here same-topic" },
+    h("p", { class: "here-h", text: `Same topic in another layer: ${count(st.matched, "item")}` }),
+    h("p", { class: "note", text: `${TAG_LABEL.ncf.name}: ${names.join(", ")}. ${SAME_TOPIC_NOTE}` }),
+    h("ul", { class: "list" }, ...st.items.map((x) => rowFor(x.f, "row", true)),
+      ...(st.more ? [h("li", { class: "more", text: `${count(st.more, "more item")} on this topic in other layers.` })] : [])));
 }
 
 // A PNG of this item in two sizes (site/share-card.js): its status words as the card shows them, its data time with
@@ -641,8 +684,9 @@ function renderPanel() {
     h("button", { type: "button", class: "chip", "aria-pressed": String(state.preset === k),
       onclick: () => { state.preset = k; state.showAllAlso = state.showAllOff = state.showAllWarn = false; refreshLayers(); renderPanel(); writeHash(); } }, label)));
   $("show-routine").checked = state.routine;
+  $("tag-filter").value = state.tag || "";
 
-  const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program));
+  const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program) && tagOk(f.properties));
   const out = inView.filter((f) => standsOut(f.properties));
 
   // Warnings first, with or without a place: the only judgments in the picture. They used to be marks with no row.
@@ -653,7 +697,8 @@ function renderPanel() {
     ...(warnings.length > warnShown.length ? [h("li", {}, h("button", { type: "button", class: "chip", onclick: () => { state.showAllWarn = true; renderPanel(); } },
       `Show ${warnings.length - warnShown.length} more`))] : []));
 
-  const pickShown = (pk) => pk && visibleProgram(pk.program) && BY_ID.has(pk.id) && standsOut(BY_ID.get(pk.id).properties);
+  const pickShown = (pk) => pk && visibleProgram(pk.program) && BY_ID.has(pk.id) && standsOut(BY_ID.get(pk.id).properties)
+    && tagOk(BY_ID.get(pk.id).properties);
   const placed = out.filter((f) => f.geometry && f.properties.tier === "anomaly" && !PICK_OF.has(f.properties.id)
     && !pickShown(READING_OF.get(f.properties.id)));
   placed.sort((a, b) => programOrder(a, b) || (b.properties.cop_strength ?? -1e9) - (a.properties.cop_strength ?? -1e9));
@@ -661,7 +706,7 @@ function renderPanel() {
   const offAnom = off.filter((f) => f.properties.tier === "anomaly" && standsOut(f.properties));
 
   // Picks are chosen when the picture is built; one that has since passed its valid-until time is named, not listed.
-  const picksInView = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id));
+  const picksInView = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && tagOk(BY_ID.get(p.id).properties));
   const picks = picksInView.filter((p) => standsOut(BY_ID.get(p.id).properties)).map((p) => BY_ID.get(p.id));
   const lapsed = picksInView.filter((p) => !standsOut(BY_ID.get(p.id).properties)).map((p) => p.n);
   const standing = CFG.programs.filter((p) => routineShown(p.id) && p.routine_in_preset)
@@ -1113,6 +1158,7 @@ function renderLegend() {
 function readHash() {
   const q = new URLSearchParams(location.hash.slice(1));
   if (q.get("p") && CFG.presets[q.get("p")]) state.preset = q.get("p");
+  state.tag = TAG_KEYS.has(q.get("t")) ? q.get("t") : null;
   state.routine = q.get("r") === "1";
   if (q.get("i")) state.selected = q.get("i");
   const m = /^(-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)$/.exec(q.get("map") || "");
@@ -1136,6 +1182,7 @@ function writeHash() {
     const q = new URLSearchParams();
     if (!map.noMap) q.set("map", `${map.getZoom().toFixed(2)}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}`);
     if (state.preset !== "all") q.set("p", state.preset);
+    if (state.tag) q.set("t", state.tag);
     if (state.routine) q.set("r", "1");
     if (state.selected) q.set("i", state.selected);
     history.replaceState(null, "", "#" + q.toString());
@@ -1166,6 +1213,15 @@ $("sheet-handle").addEventListener("click", () => {
   setSheet(SHEETS[(SHEETS.indexOf(cur) + 1) % SHEETS.length]);
 });
 $("show-routine").addEventListener("change", (e) => { state.routine = e.target.checked; refreshLayers(); renderPanel(); writeHash(); });
+// "Filed under": every tag value carried today, grouped by framework, with how many items carry it.
+$("tag-filter").replaceChildren(h("option", { value: "", text: "Any framework tag" }),
+  ...TAG_CHOICES.map((g) => h("optgroup", { label: g.name },
+    ...g.values.map((v) => h("option", { value: v.key, text: `${v.name} (${v.count.toLocaleString("en-US")})` })))));
+$("tag-filter").value = state.tag || "";
+$("tag-filter").addEventListener("change", (e) => {
+  state.tag = e.target.value || null; state.showAllAlso = state.showAllOff = state.showAllWarn = false;
+  refreshLayers(); renderPanel(); writeHash();
+});
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.selected) closeCard(); });
 if (T) { T.mountSettings($("time-settings")); T.onChange(() => renderTimes(document)); }
 

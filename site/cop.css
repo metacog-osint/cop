@@ -71,6 +71,11 @@ a { color: var(--acc); }
   font: 500 13px var(--sans); cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
 .toggle { font-size: 13px; color: var(--mut); display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+/* "Filed under": one framework tag narrows the view */
+.tag-pick select { min-height: 32px; max-width: 100%; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--rule);
+  background: var(--chip); color: var(--ink); font: 500 13px var(--sans); }
+.tag-how summary { font-size: 13px; color: var(--mut); cursor: pointer; margin-top: 6px; }
+.tag-how .note { margin-top: 6px; }
 
 /* program dots */
 .dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid transparent; vertical-align: 0; }
