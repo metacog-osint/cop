@@ -106,16 +106,27 @@ def strength(props, rules):
     """(value, label, rule index, rank) from the first rule whose 'when' matches and whose path holds a number.
     Rules rank in the order listed, so a lower index outranks any value under a higher one. Within a rule, rank is
     the value, or its size when the rule says "abs": true (14 Nov 2026, for signed measures such as Headwind's z, where
-    a fall and a rise of the same size are equally unusual). The label always shows the signed value."""
+    a fall and a rise of the same size are equally unusual). With "relative_to", rank is how far the value sits from the
+    number at that path, either side, as a share of it (at least 1, so an expected 0 divides). A rule may also be kept
+    to ids under "id_prefix"; one with a fixed "value" needs no path. The label always shows the signed value."""
     for i, rule in enumerate(rules):
         if any(dig(props, k) != v for k, v in (rule.get("when") or {}).items()):
             continue
+        if "id_prefix" in rule and not str(props.get("id") or "").startswith(rule["id_prefix"]):
+            continue
+        if "path" not in rule and "title_has" not in rule:
+            return rule["value"], rule["label"], i, rule["value"]
         if "title_has" in rule:     # a feed with no measure for its scope (Blackout): the scope its title states
             if rule["title_has"].lower() in str(props.get("title") or "").lower():
                 return rule["value"], rule["label"], i, rule["value"]
             continue
         v = dig(props, rule["path"])
         if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if "relative_to" in rule:
+                e = dig(props, rule["relative_to"])
+                if not isinstance(e, (int, float)) or isinstance(e, bool):
+                    continue
+                return v, strength_label(props, rule), i, abs(v - e) / max(abs(e), 1)
             return v, strength_label(props, rule), i, abs(v) if rule.get("abs") else v
     return None, None, None, None
 
