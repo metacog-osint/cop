@@ -41,12 +41,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "doctrine" / "kit" / "python"))
 import gate  # noqa: E402
+import joins  # noqa: E402
 from tic_doctrine import contract  # noqa: E402
 
-JOIN = {"id": "undertow-elections", "version": "0.1", "published": False,
-        "inputs": ["undertow", "verdict:calendar"],
-        "rule": ("an Undertow item's activity or disclosure period overlaps the 90 days before a national vote in a "
-                 "country it states as a target; nothing inferred")}
+JOIN = joins.join_block("undertow-elections")  # stated in config/joins.json
 SCOPE = ROOT / "config" / "undertow-elections.json"
 VERDICT_CALENDAR = "https://metacog-osint.github.io/verdict/data/calendar.geojson"
 WINDOW_DAYS = 90          # provisional (16 Nov 2026)

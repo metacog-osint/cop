@@ -1,4 +1,4 @@
-// COP's MCP server: twelve read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, served by
+// COP's MCP server: thirteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, served by
 // functions/mcp.js at https://cop.theintelligence.company/mcp.
 //
 // Built on the official MCP TypeScript SDK v2 (@modelcontextprotocol/server). Its createMcpHandler serves
@@ -30,6 +30,7 @@ How to use these tools well:
 12. direction is COP's direction of concern: for each warning problem and each of Watchfloor's conflict zones, whether each layer (GPS interference, security notices, confirmed internet outages, press reports of violence, UKMTO's attack reports) moved in the last 7 days against its own 14 days before, and a word that counts the layers moving (Rising, Easing, Mixed, Edging up, Edging down, Steady, Building a baseline). Measurements are never added together. Quote the word with the layers it names and each layer's own text; it is not a warning, a forecast or a finding of cause, and it carries no probability. Ship transits are a condition beside the reading, never counted. top_picks lists a pick in a place read as Rising first and says so in its reason.
 13. lane_record gives each lane's record: a lane is one kind of item from one program (Blackout's internet outages read through triage, COP's direction words, the three-signal join, Vis's forecasts, which Verdict scores against METAR observations in its own record, linked as scored_elsewhere and never added to a lane's counts, and one lane per program with no outside check yet). It counts what the lane flagged since its logging began and, once Verdict scores them, how many a second source confirmed, how many were withdrawn and how many stayed unconfirmed. Counts only: there is no rate or skill figure before 30 independently scored items, and the record never changes the pick order. get_item and top_picks carry the line of the item's own lane as lane_record. A replay figure comes from a labelled past set (Access Now's documented 2025 shutdowns, #KeepItOn STOP; credit "Access Now, #KeepItOn STOP") and is always called replay. A record describes how a measurement has behaved; it is not a warning and gives no likelihood to any single item.
 14. history gives what every layer showed for one place (an ISO country code or a direction-board area key) over up to 31 days: each program's readings as runs of days with the same reading, and its new, changed and ended items, from COP's daily snapshots (since 31 Oct 2026), its ledger and the programs' own logs. days_read says on how many of those days the program was read: a day read with nothing for the place is an absence, a day not read is not. Rows with a note are not comparable with rows outside their period (a change of scope or a named break); compare rows within one method_version. Id churn is left out by default. The full set is Parquet, listed in files.
+15. named_join reads one of COP's named joins by its id (three-signal or outage-triage; the Undertow joins are built but not published), optionally for one place: an area key for three-signal, an ISO country code for outage-triage. It returns what three_signal or outage_triage return, with the same rules for reporting them; those two tools stay as aliases until the next version of this server.
 Start with suite_status to see what each program covers and how fresh it is, then search_items or top_picks.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -128,6 +129,17 @@ const TriageInput = z.object({
 
 const ThreeSignalInput = z.object({
   area: z.string().regex(/^[a-z0-9-]{1,40}$/).optional().describe("An area key (hormuz). Default: every area."),
+});
+
+const NamedJoinInput = z.object({
+  id: z
+    .enum(Object.keys(T.NAMED_JOINS))
+    .describe("A join's id: three-signal or outage-triage (the Undertow joins are not published)."),
+  place: z
+    .string()
+    .regex(/^[A-Za-z0-9-]{1,40}$/)
+    .optional()
+    .describe("An area key (hormuz) for three-signal, an ISO country code for outage-triage. Default: every place."),
 });
 
 const DirectionInput = z.object({
@@ -320,6 +332,23 @@ export function buildServer(data, clock = Date.now) {
       return T.history(await data.index(), manifest, docs, a, now);
     },
   );
+  tool(
+    "named_join",
+    "Named join",
+    "One of COP's named joins by its id (three-signal: the Strait of Hormuz and the Gulf; outage-triage: each " +
+      "internet or US power outage Blackout reports), for every place or one: each layer's measurement side by " +
+      "side with base rates and a descriptive reading. The same documents as three_signal and outage_triage. A " +
+      "reading is not a warning, a forecast or a finding of cause.",
+    NamedJoinInput,
+    async (a, now) => {
+      const id = a.id;
+      const docs = {
+        threeSignal: id === "three-signal" ? await data.threeSignal() : null,
+        triage: id === "outage-triage" ? await data.triage() : null,
+      };
+      return T.namedJoin(await data.index(), docs, a, now);
+    },
+  );
   return server;
 }
 
@@ -340,7 +369,7 @@ const HELP = `This is COP's MCP server, for AI agents (Model Context Protocol, S
 Add it to an MCP client with this address: ${SITE}/mcp
 Claude Code: claude mcp add --transport http cop ${SITE}/mcp
 
-Twelve read-only tools over COP's current snapshot, its history and Verdict's forecast ledger. Public information only; no sign-in.
+Thirteen read-only tools over COP's current snapshot, its history and Verdict's forecast ledger. Public information only; no sign-in.
 The map itself is at ${SITE}/
 `;
 
