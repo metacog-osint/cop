@@ -81,6 +81,7 @@ jobs:
       # the last build's memory (release "memory"). Read only here; the memory step below adds this build. Without it
       # the snapshot still builds and each item says COP's history was not read.
       - name: Last build's memory, for comparable rarity (read only)
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -112,6 +113,7 @@ jobs:
       - name: Share card (link-preview image; falls back to site/card-fallback.png, never fails the build)
         run: python tools/card.py --stamp-page
       - name: Keep today's snapshot
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -124,6 +126,7 @@ jobs:
       # folder (out/archive is what the step above uploads from), plus today's. A failure here never fails the build:
       # without base rates the readings say so, and without triage.json the page and the server say that.
       - name: Outage triage (base rates from the archive, then site/data/triage.json)
+        timeout-minutes: 4
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -143,6 +146,7 @@ jobs:
       # days downloaded above (one reading a day, marked backfill) before logging this build. A failure never fails the
       # build; that build is just not logged.
       - name: Triage log (public release assets, not on the site)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -180,6 +184,7 @@ jobs:
       # out/cooccurrence/ and kept in the release "cooccurrence", one file per UTC day; never on the site (its publish
       # switch is off, so tools/gate.py refuses it there). A failure never fails the build.
       - name: Co-occurrence diagnostic (out/cooccurrence/; release "cooccurrence", not on the site)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -198,6 +203,7 @@ jobs:
       # items. Every report is kept in the release "hormuz-stream". A state that is listed but cannot be downloaded is
       # never started over. A failure never fails the build: without the file the page leaves the section out.
       - name: Hormuz weekly stream (site/data/hormuz-stream.json)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -226,6 +232,7 @@ jobs:
       # downloaded above. A memory that is listed but cannot be downloaded is never started over. A failure here never
       # fails the build: without direction.json the page leaves the section out.
       - name: Memory and direction of concern (site/data/direction.json)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -249,6 +256,7 @@ jobs:
       # only, for the page and the MCP server. The direction log is read, never written, here. Verdict scores the
       # outcomes. A failure never fails the build: without lanes.json the page and the server leave the line out.
       - name: Lane records (branch lane-log, then site/data/lanes.json)
+        timeout-minutes: 3
         env:
           GIT_AUTHOR_NAME: github-actions[bot]
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
@@ -312,6 +320,7 @@ jobs:
       # be read the page is drawn from the live briefs.json and nothing new is written; a failed upload drops the new
       # brief and the next build tries again. Never fails the build.
       - name: Daily brief (site/brief/; kept in the releases briefs-YYYY)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -350,6 +359,7 @@ jobs:
       # The set is derived and is kept in the release history as one history.tar.gz, replaced at each rebuild; every
       # other build serves that copy. Never fails the build: without it the page and the tool say it is absent.
       - name: History across programs (site/data/history; rebuilt once a UTC day, kept in the release history)
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -404,6 +414,7 @@ jobs:
       # copy can be one build behind the branch: it only ever holds a beginning of the branch's log, never other lines.
       # When the branch cannot be read the live site's copy is kept. A failure never fails the build.
       - name: Direction log on the site (site/data/direction-log.jsonl, from the branch direction-log)
+        timeout-minutes: 2
         run: |
           rc=0
           git ls-remote --exit-code --heads origin direction-log >/dev/null || rc=$?
