@@ -1,6 +1,6 @@
 name: build
 # Rebuilds COP every two hours and on every push to main: the tests, a fresh snapshot of the program feeds, a daily
-# archive copy (release snapshots-YYYY-MM, last snapshot of each UTC day, plus the first build of each 6-hour slot),
+# archive copy (release snapshots-YYYY-MM, last snapshot of each UTC day; the 6-hourly copies go to the private archive),
 # outage triage (COP's own reading of each
 # Blackout outage, with base rates from the archived days), the three-signal join (the Strait of Hormuz and the
 # Gulf), then a deploy of site/ to Cloudflare Pages
@@ -8,9 +8,9 @@ name: build
 # them everything runs except the deploy. A program feed that fails never fails the build (snapshot.py keeps its last
 # good copy, drawn grey). The deploy also carries functions/mcp.js, COP's MCP server at /mcp, which reads the
 # small files tools/agent_index.py writes to site/data/agent/ (wrangler.toml; packages pinned in package-lock.json).
-# After the deploy, three archive steps that fail loudly but never hold the site back: the 6-hourly snapshots, the suite
-# ledger (release ledger, then ledger-YYYY from 2027: what is new, changed or ended since the last build) and the
-# dropped-items log (what sift() left out as malformed, with reasons).
+# After the deploy, archive steps that fail loudly but never hold the site back: the snapshot release's checksums, the
+# suite ledger (release ledger, then ledger-YYYY from 2027: what is new, changed or ended since the last build) and
+# the dropped-items log (what sift() left out as malformed, with reasons).
 #
 # Private archive (three steps: the snapshot copies straight after the snapshot, the site straight after the deploy,
 # the rest last): every build's snapshot copies, its outputs in out/, the deployed site/ and history/
@@ -476,33 +476,9 @@ jobs:
       # failed (the `if:`), but only after the deploy step itself succeeded. Each has its own time limit: a `gh` call
       # that hangs fails its step at that limit instead of running the job out, so the archive steps still run.
       #
-      # One snapshot per 6-hour slot of the UTC day (00, 06, 12, 18), besides the daily copy above: the first build in
-      # each slot, named <day>T<HH>Z.snap.json.gz in the month's snapshots release. A slot's file is never replaced:
-      # it is uploaded only when the release does not hold it yet (no --clobber), so the first build of the slot wins.
-      - name: Keep the 6-hourly snapshots (first build of each slot)
-        id: slots
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
-        timeout-minutes: 3
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          TAG="snapshots-$(date -u +%Y-%m)"
-          ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name')
-          for f in out/archive/*.snap.json.gz; do
-            [ -e "$f" ] || { echo "::error::no 6-hourly snapshot file was written"; exit 1; }
-            name=$(basename "$f")
-            if echo "$ASSETS" | grep -qx "$name"; then
-              echo "$name is already kept"
-              continue
-            fi
-            ok=""
-            for i in 1 2 3; do
-              if gh release upload "$TAG" "$f"; then ok=1; break; fi
-              sleep $((i * 10))
-            done
-            [ -n "$ok" ] || { echo "::error::6-hourly snapshot $name could not be uploaded to $TAG"; exit 1; }
-          done
+      # The 6-hourly snapshot copies (<day>T<HH>Z.snap.json.gz, one per 6-hour slot of the UTC day) go to the private
+      # archive only, with every other snapshot copy of each build (the snapshots lane above). Nothing in COP reads
+      # them, so the public release keeps the daily copies alone; slot files it already holds stay there.
       # manifest.json and SHA256SUMS in the month's snapshots release: every file's name, size and SHA-256
       # (tools/release_manifest.py). This run's daily copies are hashed here and must match what GitHub holds; for
       # the rest GitHub's own digest is listed. Only these two files are replaced.
