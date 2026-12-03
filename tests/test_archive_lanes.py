@@ -407,6 +407,22 @@ class TestArchiveBeforeReplace(unittest.TestCase):
         self.assertIsNotNone(timeout(STEPS[SNAPSHOTS_STEP]))
         self.assertLessEqual(timeout(STEPS[SNAPSHOTS_STEP]), 3)
 
+    def test_every_network_step_before_the_deploy_has_its_own_limit(self):
+        """A gh or git call that hangs before the deploy fails in minutes, not at the job limit. Limits: measured
+        over 120 builds, these steps took 41 s at most."""
+        names = list(STEPS)
+        deploy = names.index(next(n for n in names if n.startswith("Deploy site/")))
+        job = int(re.search(r"(?m)^  build:\n(?:    .*\n)*?    timeout-minutes: (\d+)$", WF).group(1))
+        network = [n for n in names[:deploy]
+                   if any(re.search(r"\bgh (release|api)\b|\bgit (push|fetch)\b", ln) for ln in shell_lines(STEPS[n]))]
+        self.assertGreaterEqual(len(network), 11)
+        always = sum(timeout(STEPS[n]) or 0 for n in names if "!cancelled() }}" in STEPS[n])
+        for name in network:
+            limit = timeout(STEPS[name])
+            self.assertIsNotNone(limit, f"{name} has no timeout-minutes")
+            self.assertLessEqual(limit, 5, name)
+            self.assertGreaterEqual(job, PRE_DEPLOY_MINUTES + limit + always, f"job limit too low after {name} hangs")
+
 
 class TestDirectionLogOnTheSite(unittest.TestCase):
     """The branch direction-log's file is published on the site, so it can be read without this repository."""
