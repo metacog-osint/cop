@@ -49,6 +49,7 @@ SCRIPTS = [
     "test_meet.py",
     "test_joins.py",
     "test_release_manifest.py",
+    "test_site_files.py",
 ]
 
 

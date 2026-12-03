@@ -419,6 +419,8 @@ jobs:
           fi
       - name: Join check (stops the deploy if a refused or unpublished join sits in site/, functions/ or mcp/)
         run: python tools/gate.py --check
+      - name: Site file count (warns past 15,000 files; Cloudflare Pages takes 20,000 on the Free plan)
+        run: python tools/site_files.py site
       - name: Deploy site/ and functions/ (the MCP server at /mcp) to Cloudflare Pages
         id: deploy
         env:
