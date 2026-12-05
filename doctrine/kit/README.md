@@ -184,6 +184,11 @@ the changed fields and the content hashes before and after (`docs/history-log.md
 one. `valid_until` and `data_as_of` join `published_at` as fields that change on every run, so `updates` counts
 content edits, not runs. Without the option a program's log is unchanged.
 
+**0.6.24 (4 Dec 2026): contract revision 2.2.** A feed that states `contract_rev: "2.2"` must carry
+`subject_id`, `last_change` and `precision_class` on every item and `kit` and `health` in its header; their absence
+is an error. All 14 live feeds already send the three item fields on every item. Feeds that state 2.1 are checked as
+before. `docs/feed-contract-v2.md` has the revision; `tests/fixtures/good-2.2.geojson` is the worked example.
+
 **0.6.23 (3 Dec 2026): Wake's and Noisefloor's registry rows say what each runs now.** Wake's `owns` names
 vessels (identities, AIS tracks, port calls), port calls at 59 ports, AIS gaps and slow spells near Baltic cables and
 pipelines, sanctions-listed IMO broadcasts and UKMTO incidents, with their terms; IMB stays planned. Noisefloor's
