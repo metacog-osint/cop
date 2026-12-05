@@ -226,7 +226,7 @@ class Build(unittest.TestCase):
         self.assertEqual(h["sources"], {"total": len(lanes), "not_read": [
             {"id": "ecb-eurofxref", "state": "failing", "detail": "29 currencies", "failures": None}]})
         self.assertEqual(today["cop_programs"]["headwind"]["sources"]["total"], len(lanes))
-        # A program whose feed has no health block (Launch) has no sources summary.
+        # A feed with no health block has no sources summary.
         self.assertNotIn("sources", health_of(health, "launch"))
 
     def test_a_prefix_key_registers_every_source_id_that_starts_with_it(self):
@@ -236,10 +236,16 @@ class Build(unittest.TestCase):
         self.assertFalse(snap.registered("no-such-source"))
 
     def test_source_health_on_for_every_program_but_those_without_a_health_block(self):
-        # Every program whose feed carries a per-source health block reads it. Watchfloor and Launch
-        # publish none today; turn it on for them when they do.
+        # Every program whose feed carries a per-source health block reads it. Watchfloor publishes
+        # none today; turn it on when it does.
         off = {p["id"] for p in snap.CONFIG["programs"] if not p.get("source_health")}
-        self.assertEqual(off, {"watchfloor", "launch"})
+        self.assertEqual(off, {"watchfloor"})
+        # Launch's health is keyed by lane, its items by source id.
+        launch = next(p for p in snap.CONFIG["programs"] if p["id"] == "launch")
+        lane_of = snap.history.mapped_lane(launch["lane_map"])
+        for source, lane in (("faa-tfr", "tfr"), ("faa-nms", "nms"), ("ll2-thespacedevs", "schedule"),
+                             ("rocketlaunch-live", "rll"), ("cordon-feed", "cordon")):
+            self.assertEqual(lane_of({"properties": {"sources": [{"id": source}]}}), lane)
 
     def test_dead_feed_keeps_last_good_copy_and_goes_grey(self):
         prev, _, _, _ = build()
