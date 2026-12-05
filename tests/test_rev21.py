@@ -219,6 +219,14 @@ class ShapesThatWouldRaise(unittest.TestCase):
         _, problems, _ = snap.sift([f], "blackout", rev="2.1")
         self.assertTrue(any(sev == "error" for _, (std, sev, msg) in problems), problems)
 
+    def test_a_22_feed_needs_last_change_but_keeps_the_item(self):
+        f = self.feature(subject_id="x")
+        kept, problems, dropped = snap.sift([f], "blackout", rev="2.2")
+        self.assertEqual((len(kept), dropped), (1, []))
+        self.assertTrue(any(sev == "error" and "last_change" in msg for _, (std, sev, msg) in problems), problems)
+        _, problems_21, _ = snap.sift([f], "blackout", rev="2.1")
+        self.assertFalse(any("last_change" in msg and sev == "error" for _, (std, sev, msg) in problems_21))
+
 
 def item(iid, subject=None, tier="routine"):
     p = {"id": iid, "title": iid, "tier": tier, "program": "blackout", "cop_program": "blackout", "cop_stale": False,

@@ -374,7 +374,8 @@ def sift(features, pid=None, rev=None):
     A feature goes through when unsound() finds nothing and the kit's contract check can read it; the check's
     findings come back as (item id, problem) pairs for lint_feed. A row is {"id", "program", "index", "reason"}:
     the id when it could be read (else None), and the feature's place in its feed, counted from 0. rev is the feed
-    header's contract_rev: a feed that states "2.1" is checked strictly, as its own linter checks it (kit 0.6.0)."""
+    header's contract_rev: a feed that states "2.1" or "2.2" is checked strictly, as its own linter checks it (kit 0.6.0;
+    2.2 since kit 0.6.24)."""
     kept, problems, dropped = [], [], []
     for n, f in enumerate(features):
         why, found = unsound(f), []
