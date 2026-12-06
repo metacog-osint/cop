@@ -7,6 +7,7 @@
     "vigil-feed":       { "name": "Vigil", "licence": "Vigil terms of use", "commercial_ok": true, "basis": "The suite's own program." },
     "noisefloor-feed":  { "name": "Noisefloor", "licence": "ODbL 1.0 for derived data; text CC BY 4.0", "commercial_ok": true, "basis": "The suite's own program; ODbL allows commercial use with attribution and share-alike on derived databases." },
 
+    "vdem":            { "name": "V-Dem Dataset (Varieties of Democracy Institute)", "licence": "CC BY-SA 4.0", "commercial_ok": true, "basis": "CC BY-SA 4.0 allows commercial use with attribution; derived values must carry the same licence (share-alike). Read on v-dem.net, 5 Dec 2026." },
     "gdelt-events":     { "name": "The GDELT Project (Events)", "licence": "GDELT terms: free for any use with a citation and a link", "commercial_ok": true, "basis": "GDELT's terms as quoted in the Watchfloor and Context feeds; recheck gdeltproject.org before a sale." },
     "gdelt-gkg":        { "name": "The GDELT Project (GKG)", "licence": "GDELT terms: free for any use with a citation and a link", "commercial_ok": true, "basis": "As gdelt-events." },
     "vertex-gemini":    { "name": "Context summaries (Vertex AI Gemini)", "licence": "Generated for Context", "commercial_ok": "unknown", "basis": "Machine-written summaries from Context's own Google Cloud project; check Google's generative AI terms for resale before a paid tier." },
