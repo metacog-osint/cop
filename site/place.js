@@ -1,7 +1,7 @@
 // Place pages: draws site/data/places/<area>.json (tools/place.py). Text goes in as text, never as HTML.
 import * as ml from "./vendor/maplibre-gl/maplibre-gl.mjs";
 import { coverageClass } from "./vendor/tic-doctrine.js";
-import { withCountryNames } from "./country-names.js";
+import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 
 const T = window.TicTime;
 const $ = (id) => document.getElementById(id);
@@ -131,6 +131,13 @@ function trendBlock(w, name, share) {
     h("p", { class: "rr-meta", text: `${day(w.start)} to ${day(w.end)} (UTC dates) · read on ${w.read_days} of ${w.days} days · median ${w.median} a day${noted.length ? ` · shaded days carry a note: ${[...new Set(noted)].join("; ")}` : ""}` }),
     chart(w, name), table(w));
 }
+// "Structural fragility: Name" for each of an item's first three countries (V-Dem's yearly indices, fragility.html).
+function fragilityLinks(countries) {
+  return (Array.isArray(countries) ? countries : []).slice(0, 3).flatMap((cc) => {
+    const href = fragilityHref(cc);
+    return href ? [" · ", h("a", { href, text: `Structural fragility: ${countryName(cc)}` })] : [];
+  });
+}
 function layerBox(prog, now, hist, share) {
   const name = now.name || prog;
   const kids = [h("h3", { text: name }),
@@ -139,7 +146,8 @@ function layerBox(prog, now, hist, share) {
   if (now.top.length) {
     kids.push(h("ul", { class: "rr-items" }, now.top.map((it) => h("li", {}, h("span", { text: withCountryNames(it.title, it.countries) }),
       h("span", { class: "rr-item-meta" }, `${it.tier} · data `, timeEl(it.data_as_of, true), it.stale ? " · last good copy" : null, " · ",
-        h("a", { href: `./#r=1&i=${encodeURIComponent(it.id)}`, text: "On the map" }))))));
+        h("a", { href: `./#r=1&i=${encodeURIComponent(it.id)}`, text: "On the map" }),
+        ...fragilityLinks(it.countries))))));
   }
   if (hist) {
     hist.windows.forEach((w) => kids.push(trendBlock(w, name, share)));

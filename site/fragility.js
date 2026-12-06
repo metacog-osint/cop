@@ -22,8 +22,11 @@ async function main() {
     h("dt", { text: `${d.indices[k].label} (${d.indices[k].direction})` }),
     h("dd", { text: d.indices[k].meaning }),
   ])));
-  let sortKey = "name", dir = 1, q = "";
+  // A link from a place page or the map card arrives as fragility.html?c=<part of the country name>.
+  const wanted = (new URLSearchParams(location.search).get("c") || "").trim().slice(0, 60);
+  let sortKey = "name", dir = 1, q = wanted.toLowerCase();
   const input = h("input", { type: "search", id: "fr-q", placeholder: "Filter by country", "aria-label": "Filter by country" });
+  input.value = wanted;
   const body = h("tbody");
   const head = h("tr");
   const sortBy = (k) => { dir = sortKey === k ? -dir : 1; sortKey = k; draw(); };
@@ -45,7 +48,8 @@ async function main() {
         const i = c.indices[k];
         return h("td", { class: "fr-n" }, i ? fmt(i.value) : "\u2013", i && i.change != null ? h("span", { class: "fr-ch", text: chg(i.change) }) : null);
       }))));
-    $("count").textContent = `${rows.length} of ${d.countries.length} countries`;
+    $("count").textContent = rows.length || !q ? `${rows.length} of ${d.countries.length} countries`
+      : `No row for "${input.value.trim()}": V-Dem does not code every country or territory (${d.countries.length} are coded).`;
   }
   input.addEventListener("input", () => { q = input.value.trim().toLowerCase(); draw(); });
   $("body").replaceChildren(
