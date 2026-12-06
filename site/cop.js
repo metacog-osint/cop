@@ -1109,8 +1109,11 @@ function renderBar() {
   const live = health.programs.filter((p) => p.state !== "stale" && through(p));
   const oldest = live.sort((a, b) => through(a).localeCompare(through(b)))[0];
   const bar = $("bar-times");
-  bar.replaceChildren("Assessed ", h("b", {}, timeEl(health.generated_at)),
-    ...(oldest ? [" · Data through ", timeEl(through(oldest)), ` (oldest: ${PROGS[oldest.id].name})`] : [" · No current data"]));
+  // Each reading sits in its own span, so a narrow header can wrap between readings, never inside one.
+  bar.replaceChildren(h("span", { class: "bt" }, "Assessed ", h("b", {}, timeEl(health.generated_at))),
+    h("span", { class: "bt-sep" }, " · "),
+    ...(oldest ? [h("span", { class: "bt" }, "Data ", h("span", { class: "bt-long" }, "through"), h("span", { class: "bt-short" }, "to"), " ", timeEl(through(oldest))), " ",
+      h("span", { class: "bt" }, `(oldest: ${PROGS[oldest.id].name})`)] : [h("span", { class: "bt" }, "No current data")]));
 }
 function renderCredits() {
   const box = $("credits");
