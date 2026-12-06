@@ -1076,7 +1076,8 @@ function renderHealth() {
     const prog = PROGS[hp.id];
     const lint = hp.lint;
     const bits = [];
-    bits.push(hp.data_as_of ? ["Data through ", timeEl(hp.data_as_of)] : ["No data"]);
+    const through = hp.data_through || hp.data_as_of;  // a whole-day item counts to the end of its day
+    bits.push(through ? ["Data through ", timeEl(through)] : ["No data"]);
     // Counted from the picture as the page reads it (15 Nov 2026): an anomaly is unusual against its program's own
     // baseline, a warning is a program's own judgment, and an item past its valid-until time no longer stands out.
     const live = today.features.filter((f) => f.properties.cop_program === hp.id && !f.properties.cop_expired);
@@ -1102,11 +1103,14 @@ function renderHealth() {
   }));
 }
 function renderBar() {
-  const live = health.programs.filter((p) => p.state !== "stale" && p.data_as_of);
-  const oldest = live.sort((a, b) => a.data_as_of.localeCompare(b.data_as_of))[0];
+  // Programs compared by what their data covers to (data_through), so a whole-UTC-day item stamped at the day's start
+  // is not read as a day older than a moment stamped at the day's end.
+  const through = (p) => p.data_through || p.data_as_of;
+  const live = health.programs.filter((p) => p.state !== "stale" && through(p));
+  const oldest = live.sort((a, b) => through(a).localeCompare(through(b)))[0];
   const bar = $("bar-times");
   bar.replaceChildren("Assessed ", h("b", {}, timeEl(health.generated_at)),
-    ...(oldest ? [" · Data through ", timeEl(oldest.data_as_of), ` (oldest: ${PROGS[oldest.id].name})`] : [" · No current data"]));
+    ...(oldest ? [" · Data through ", timeEl(through(oldest)), ` (oldest: ${PROGS[oldest.id].name})`] : [" · No current data"]));
 }
 function renderCredits() {
   const box = $("credits");

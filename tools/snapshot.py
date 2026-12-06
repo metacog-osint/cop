@@ -582,6 +582,9 @@ def build(feeds, reports, previous, now):
             "items": len(items), "anomalies": sum(1 for i in items if i.get("properties", {}).get("tier") == "anomaly"),
             "placed": sum(1 for i in items if i.get("geometry")),
             "data_as_of": iso(newest) if newest else None, "age_hours": age,
+            # What the data covers to: a whole-day or whole-month item counts to the end of its period (covered_until),
+            # so "Data through" compares programs on the same footing (6 Dec 2026: Watchfloor read a day early).
+            "data_through": iso(covered) if covered else None,
             "fresh_hours": prog["fresh_hours"], "stale_hours": prog["stale_hours"],
             "lint": lint, "unregistered_sources": unregistered, "attribution": attribution, "licence": licence,
             "site": prog["site"], "feed": prog["feed"],
