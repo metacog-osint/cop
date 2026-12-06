@@ -27,3 +27,14 @@ export function withCountryNames(text, countries) {
     return `(${name})`;
   });
 }
+
+// V-Dem's own spellings where they differ from the list above, so a link to the fragility page finds the row
+// (fragility.html filters by a piece of the country's name; V-Dem has "Burma/Myanmar", "Türkiye", "Cape Verde").
+const FRAGILITY_TERM = { MM: "Burma", TR: "rkiye", CV: "Cape Verde", GM: "Gambia", PS: "Palestine" };
+
+/** The link to a country's row on the structural-fragility page, or null when the list has no name for the code. */
+export function fragilityHref(cc) {
+  const name = countryName(cc);
+  if (!name) return null;
+  return `fragility.html?c=${encodeURIComponent(FRAGILITY_TERM[cc] || name)}`;
+}

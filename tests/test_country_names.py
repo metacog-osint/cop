@@ -129,7 +129,7 @@ class Page(unittest.TestCase):
 
     def test_the_page_applies_it_to_titles_summaries_and_rows(self):
         cop = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
-        self.assertIn('import { withCountryNames } from "./country-names.js";', cop)
+        self.assertIn('import { withCountryNames, countryName, fragilityHref } from "./country-names.js";', cop)
         self.assertIn("p.title = withCountryNames(p.title, p.countries);", cop)
         self.assertIn("p.summary = withCountryNames(p.summary, p.countries);", cop)
         self.assertLess(cop.index("p.title = withCountryNames"), cop.index("const BY_ID = new Map"),

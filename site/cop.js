@@ -7,7 +7,7 @@
 // rest; and the sentences that count or describe findings are written from the snapshot, not fixed in the page.
 import * as ml from "./vendor/maplibre-gl/maplibre-gl.mjs";
 import { judgmentChips, asOfDateLabel, eventState } from "./vendor/tic-doctrine.js";
-import { withCountryNames } from "./country-names.js";
+import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
 import { tagLines, tagString, hasTag, tagChoices, sameTopic, TAG_NOTE, SAME_TOPIC_NOTE, TAG_LABEL } from "./tags.js";
@@ -522,6 +522,11 @@ function renderCard(f) {
   const es = eventState(p);
   if (es && es.claim) badges.append(h("span", { class: "badge claim", text: es.claim_label }));
   card.append(badges);
+  const frag = (p.countries || []).slice(0, 3).filter((cc) => fragilityHref(cc));
+  if (frag.length) {
+    card.append(h("p", { class: "card-frag" }, "Structural fragility (V-Dem, yearly): ",
+      ...frag.flatMap((cc, i) => [i ? ", " : null, h("a", { href: fragilityHref(cc), text: countryName(cc) })])));
+  }
   const facts = h("dl", { class: "facts" });
   const fact = (k, v) => facts.append(h("dt", { text: k }), h("dd", {}, v));
   if (pick) fact("Why it's here", `Pick ${pick.n}: ${pick.reason}.`);

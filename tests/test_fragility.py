@@ -44,6 +44,18 @@ class T(unittest.TestCase):
             self.assertIn(k, fragility.INDICES)
         self.assertNotIn("style=", html)
 
+    def test_pages_link_countries_to_their_row(self):
+        """Place pages and the map card link a country to fragility.html?c=<part of V-Dem's name for it>."""
+        names = " ".join(c["name"] for c in json.loads(
+            (ROOT / "site" / "fragility" / "vdem.json").read_text(encoding="utf-8"))["countries"])
+        js = (ROOT / "site" / "country-names.js").read_text(encoding="utf-8")
+        for term in ("Burma", "rkiye", "Cape Verde", "Gambia", "Palestine"):
+            self.assertIn(term, names, f"V-Dem has a row for {term}")
+            self.assertIn(f'"{term}"', js)
+        self.assertIn("fragilityLinks(it.countries)", (ROOT / "site" / "place.js").read_text(encoding="utf-8"))
+        self.assertIn("fragilityHref(cc)", (ROOT / "site" / "cop.js").read_text(encoding="utf-8"))
+        self.assertIn('get("c")', (ROOT / "site" / "fragility.js").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
