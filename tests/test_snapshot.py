@@ -692,6 +692,11 @@ class Card(unittest.TestCase):
         self.assertEqual(plain["age_hours"], 44.5)          # 30 Oct 00:00 to 31 Oct 20:30
         self.assertEqual(day["age_hours"], 20.5)            # the day ended 31 Oct 00:00
         self.assertEqual(day["data_as_of"], "2026-10-30T00:00:00Z", "health still reports the source's own time")
+        self.assertEqual(day["data_through"], "2026-10-31T00:00:00Z", "a day item's data runs through the end of its day")
+        self.assertEqual(plain["data_through"], "2026-10-30T00:00:00Z", "a moment is its own data_through")
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        self.assertIn("const through = (p) => p.data_through || p.data_as_of;", js, "the header compares data_through")
+        self.assertIn("timeEl(through(oldest))", js)
         future = health_of(build(mutate=lambda f: [i["properties"].update(
             {"data_as_of": "2026-10-31T00:00:00Z", "data_as_of_precision": "day"}) for i in f["watchfloor"]["features"]])[2],
             "watchfloor")
