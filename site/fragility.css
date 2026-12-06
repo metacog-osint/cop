@@ -1,0 +1,12 @@
+/* Structural fragility page (fragility.html). Builds on cop.css, scoring.css and place.css. */
+.fr-terms { margin: 14px 0; }
+.fr-terms dt { font-weight: 600; margin-top: 8px; }
+.fr-terms dd { margin: 2px 0 0; color: var(--mut); font-size: 14px; }
+.fr-filter { margin: 14px 0 6px; }
+.fr-filter input { font: inherit; padding: 6px 10px; min-width: 240px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.fr-wrap { overflow-x: auto; }
+.doc-table.fr-grid th, .doc-table.fr-grid td { padding: 4px 8px; font-size: 13px; white-space: nowrap; }
+.doc-table.fr-grid td.fr-n { font-variant-numeric: tabular-nums; text-align: right; }
+.fr-grid button { font: inherit; font-weight: 600; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
+.fr-grid button:hover, .fr-grid button:focus-visible { text-decoration: underline; }
+.fr-ch { color: var(--mut); font-size: 12px; margin-left: 4px; }
