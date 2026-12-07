@@ -31,10 +31,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "doctrine" / "kit" / "python"))
 sys.path.insert(0, str(ROOT / "tools"))
+import cells as celltool  # noqa: E402
+import refresh as refreshtool  # noqa: E402
 from tic_doctrine import contract  # noqa: E402
 from tic_doctrine import history  # noqa: E402
+from tic_doctrine import ladder  # noqa: E402
 from tic_doctrine import lint as kitlint  # noqa: E402
 from tic_doctrine import tips as kittips  # noqa: E402
+import memory as mem_tool  # noqa: E402
+import rarity as rarity_tool  # noqa: E402
 
 CONFIG = json.loads((ROOT / "config" / "programs.json").read_text(encoding="utf-8"))
 # Each program's name, family, feed, site and freshness windows come from the suite registry in the doctrine kit
@@ -101,16 +106,27 @@ def strength(props, rules):
     """(value, label, rule index, rank) from the first rule whose 'when' matches and whose path holds a number.
     Rules rank in the order listed, so a lower index outranks any value under a higher one. Within a rule, rank is
     the value, or its size when the rule says "abs": true (14 Nov 2026, for signed measures such as Headwind's z, where
-    a fall and a rise of the same size are equally unusual). The label always shows the signed value."""
+    a fall and a rise of the same size are equally unusual). With "relative_to", rank is how far the value sits from the
+    number at that path, either side, as a share of it (at least 1, so an expected 0 divides). A rule may also be kept
+    to ids under "id_prefix"; one with a fixed "value" needs no path. The label always shows the signed value."""
     for i, rule in enumerate(rules):
         if any(dig(props, k) != v for k, v in (rule.get("when") or {}).items()):
             continue
+        if "id_prefix" in rule and not str(props.get("id") or "").startswith(rule["id_prefix"]):
+            continue
+        if "path" not in rule and "title_has" not in rule:
+            return rule["value"], rule["label"], i, rule["value"]
         if "title_has" in rule:     # a feed with no measure for its scope (Blackout): the scope its title states
             if rule["title_has"].lower() in str(props.get("title") or "").lower():
                 return rule["value"], rule["label"], i, rule["value"]
             continue
         v = dig(props, rule["path"])
         if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if "relative_to" in rule:
+                e = dig(props, rule["relative_to"])
+                if not isinstance(e, (int, float)) or isinstance(e, bool):
+                    continue
+                return v, strength_label(props, rule), i, abs(v - e) / max(abs(e), 1)
             return v, strength_label(props, rule), i, abs(v) if rule.get("abs") else v
     return None, None, None, None
 
@@ -132,8 +148,6 @@ def strength_label(props, rule):
 # layers, so COP gives them one seat in the picks and joins their readings of one zone on one pick. Each item keeps
 # its own id, sources, licence and attribution: joined, never merged.
 SHARED_GROUPS = ("gdelt",)
-# Context's Z17 (Horn of Africa: DJ, ER, ET, SO) is Watchfloor's Z18 (Ethiopia and Eritrea) plus Z19 (Somalia).
-ZONE_ALIASES = {"CX-WP-Z17": ("Z18", "Z19")}
 _WP = re.compile(r"^([A-Z]+-WP-)([ZT])(\d+)$")
 
 
@@ -144,17 +158,15 @@ def shared_group(props):
 
 
 def voice_keys(props):
-    """The shared voices an item speaks for: ["gdelt:Z07"] for a zone (Context's Z17 gives ["gdelt:Z18",
-    "gdelt:Z19"]), ["gdelt:T3"] for a Watch Topic, ["gdelt:<country>"] for a GDELT item outside every zone, [] for an
-    item of no shared group. Two items are one voice when their keys meet."""
+    """The shared voices an item speaks for: ["gdelt:Z07"] for a zone, ["gdelt:T3"] for a Watch Topic,
+    ["gdelt:<country>"] for a GDELT item outside every zone, [] for an item of no shared group. Two items are one
+    voice when their keys meet."""
     group = shared_group(props)
     if not group:
         return []
     wp = props.get("warning_problem_id")
     m = _WP.match(wp) if isinstance(wp, str) else None
     if m:
-        if wp in ZONE_ALIASES:
-            return [f"{group}:{z}" for z in ZONE_ALIASES[wp]]
         letter, n = m.group(2), int(m.group(3))
         return [f"{group}:{letter}{n:02d}" if letter == "Z" else f"{group}:{letter}{n}"]
     return sorted({f"{group}:{c}" for c in (props.get("countries") or []) if isinstance(c, str)})
@@ -174,7 +186,7 @@ def reading(props):
 
 def no_longer_current(props, now=None):
     """The program itself says this has ended (Elements' GDACS items, measures.current false), or the item is past its
-    own valid_until (ideas#164: 21 items were on 23 Nov, 4 Wake anomalies among them): never a pick. Stored and shown
+    own valid_until (21 items were on 23 Nov, 4 Wake anomalies among them): never a pick. Stored and shown
     as before; only the picks skip it."""
     if dig(props, "measures.current") is False:
         return True
@@ -183,10 +195,10 @@ def no_longer_current(props, now=None):
 
 
 def not_admitted(props, prog, now=None):
-    """Why this program's own pick rules leave the item out, or None (ideas#164: like with like). Each rule in the
+    """Why this program's own pick rules leave the item out, or None (like with like). Each rule in the
     program's "pick_admits" names the ids it covers by prefix and either the last_change values it admits (Cordon:
     FCDO, Canada and SafeTravel advice only when its level moved, the rule COP's outage reading uses) or how many hours from
-    the item's own date it stays a candidate (Cordon: a CDC notice for 72 hours, Tom 23 Nov 2026). Stored and shown
+    the item's own date it stays a candidate (Cordon: a CDC notice for 72 hours, 23 Nov 2026). Stored and shown
     as before; only the picks skip it."""
     pid = str(props.get("id") or "")
     for rule in prog.get("pick_admits") or []:
@@ -199,6 +211,13 @@ def not_admitted(props, prog, now=None):
             if not at or (now - at).total_seconds() > rule["within_hours"] * 3600:
                 return rule["why"]
     return None
+
+
+def rests_on_claim(props):
+    """The item rests only on a party's claim or on state media (kit event ladder, docs/event-ladder.md): it is
+    labelled, raises nothing on its own and is never a pick, whatever tier its feed gives it, until it is verified on
+    an origin outside the party and outside state media. Stored and shown as before; only the picks skip it."""
+    return ladder.rests_on_claim(props)
 
 
 def standing(props):
@@ -355,7 +374,8 @@ def sift(features, pid=None, rev=None):
     A feature goes through when unsound() finds nothing and the kit's contract check can read it; the check's
     findings come back as (item id, problem) pairs for lint_feed. A row is {"id", "program", "index", "reason"}:
     the id when it could be read (else None), and the feature's place in its feed, counted from 0. rev is the feed
-    header's contract_rev: a feed that states "2.1" is checked strictly, as its own linter checks it (kit 0.6.0)."""
+    header's contract_rev: a feed that states "2.1" or "2.2" is checked strictly, as its own linter checks it (kit 0.6.0;
+    2.2 since kit 0.6.24)."""
     kept, problems, dropped = [], [], []
     for n, f in enumerate(features):
         why, found = unsound(f), []
@@ -546,11 +566,13 @@ def build(feeds, reports, previous, now):
             also = also_in(p, prog)
             if also:
                 p["cop_also"] = "," + ",".join(also) + ","   # a string, so MapLibre can test it
+            # COP's grid cell, computed here and never read from a feed (contract 2.1: the grid cell is COP's).
+            p[celltool.FIELD] = celltool.cells_for(item.get("geometry"), p.get("precision_class"))
             feature = {"type": "Feature", "geometry": item.get("geometry"), "properties": p}
             features.append(feature)
             if p.get("tier") == "anomaly" and item.get("geometry") and state != "stale" and not src_off \
-                    and not no_longer_current(p, now) and not not_admitted(p, prog, now):
-                # What changed comes before what is merely still there (Tom, 21 Nov 2026).
+                    and not no_longer_current(p, now) and not not_admitted(p, prog, now) and not rests_on_claim(p):
+                # What changed comes before what is merely still there (21 Nov 2026).
                 ranked.append((standing(p), 99 if rule is None else rule, -(rank or 0), order, feature))
         candidates[pid] = [f for *_, f in sorted(ranked, key=lambda r: r[:4])]
         if attribution:
@@ -560,6 +582,9 @@ def build(feeds, reports, previous, now):
             "items": len(items), "anomalies": sum(1 for i in items if i.get("properties", {}).get("tier") == "anomaly"),
             "placed": sum(1 for i in items if i.get("geometry")),
             "data_as_of": iso(newest) if newest else None, "age_hours": age,
+            # What the data covers to: a whole-day or whole-month item counts to the end of its period (covered_until),
+            # so "Data through" compares programs on the same footing (6 Dec 2026: Watchfloor read a day early).
+            "data_through": iso(covered) if covered else None,
             "fresh_hours": prog["fresh_hours"], "stale_hours": prog["stale_hours"],
             "lint": lint, "unregistered_sources": unregistered, "attribution": attribution, "licence": licence,
             "site": prog["site"], "feed": prog["feed"],
@@ -569,6 +594,8 @@ def build(feeds, reports, previous, now):
                 f"{d['id'] or 'item ' + str(d['index'] + 1) + ' of the feed'}: {d['reason']}" for d in dropped[:3]]},
             # Contract revision 2.1 (kit 0.6.0): items carrying each new field, and what the feed's header states.
             "coverage": coverage(items), "revision": rev,
+            # When it is expected to update, when it last did, and whether it is late (tools/refresh.py).
+            "refresh": refreshtool.clock(pid, feed, now, covered),
         })
 
     # Picks: each program's strongest placed anomaly first, one program at a time, at most max_picks. Watchfloor and
@@ -624,7 +651,8 @@ def build(feeds, reports, previous, now):
                "pick_admits": [r["why"] for r in p.get("pick_admits") or []]} for p in CONFIG["programs"]]
     health_doc = {"generated_at": iso(now), "programs": health, "config": {
         "programs": public, "presets": CONFIG["presets"], "basemaps": CONFIG["basemaps"],
-        "stale_color": CONFIG["stale_color"], "max_picks": CONFIG["max_picks"]}}
+        "stale_color": CONFIG["stale_color"], "max_picks": CONFIG["max_picks"]},
+        "refresh": {"cop": refreshtool.cop_clock(now), "method": refreshtool.method()}}
     return today, {"generated_at": iso(now), "picks": picks}, health_doc, countries
 
 
@@ -671,8 +699,25 @@ def world_shapes(step=0.1):
 def place_points(geometry):
     """One (lon, lat) per separate place in a geometry: each part of a Multi- shape stands alone, so two places far
     apart never average to a spot between them. A part's point is the mean of its vertices, with longitude averaged
-    around the circle so a shape across the antimeridian stays there."""
-    kind, c = geometry["type"], geometry["coordinates"]
+    around the circle so a shape across the antimeridian stays there. A GeometryCollection gives the points of its
+    outlines and lines, its own points only when it has neither (beside an outline they are label points). A shape
+    this cannot read gives no point, never an error: one item must not stop the build."""
+    if not isinstance(geometry, dict):
+        return []
+    kind, c = geometry.get("type"), geometry.get("coordinates")
+    if kind == "GeometryCollection":
+        subs = [g for g in geometry.get("geometries") or [] if isinstance(g, dict)]
+        shapes = [g for g in subs if g.get("type") not in ("Point", "MultiPoint")]
+        return [pt for g in (shapes or subs) for pt in place_points(g)]
+    try:
+        return _part_points(kind, c)
+    except (TypeError, ValueError, IndexError, KeyError):
+        return []
+
+
+def _part_points(kind, c):
+    if not isinstance(c, list):
+        return []
     if kind == "Point":
         parts = [[c]]
     elif kind == "MultiPoint":
@@ -721,6 +766,16 @@ def write_json(path, obj, compact=True):
     tmp.replace(path)
 
 
+def write_gz_json(path, obj):
+    """A gzip copy of obj with a fixed header (no file name, time 0), so the same object gives the same bytes under
+    any name and at any time: the day's copy and the slot's copy of one build are one file to an archive that stores
+    files by content."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    with open(path, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as fh:
+        fh.write(data)
+
+
 def slot_name(now):
     """The archive name of the 6-hour slot `now` falls in: <day>T<00|06|12|18>Z.snap.json.gz. Not .geojson.gz, so the
     readers that glob the daily copies (<day>.geojson.gz) never see it."""
@@ -767,12 +822,23 @@ def fetch_ended(now, out, fixtures=None, archive=None, dropped=None):
         data["cop_fetched_at"] = iso(now)
         write_json(dest, data)
         if archive:
-            archive.mkdir(parents=True, exist_ok=True)
-            with gzip.open(archive / f"{now:%Y-%m-%d}.{pid}-ended.json.gz", "wt", encoding="utf-8") as fh:
-                json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+            write_gz_json(archive / f"{now:%Y-%m-%d}.{pid}-ended.json.gz", data)
         lines.append(f"{pid} ended items: {len(data['features'])}, generated {data.get('generated_at')}"
                      + (f"; {len(left_out)} malformed left out" if left_out else ""))
     return lines
+
+
+def read_memory(path):
+    """COP's memory from the last build, or None when none was given or it cannot be read (never fails the build)."""
+    if not path:
+        return None
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            mem = json.load(fh)
+        return mem if isinstance(mem, dict) and isinstance(mem.get("subjects"), dict) else None
+    except (OSError, ValueError, EOFError) as e:
+        print(f"::warning::memory {path} unreadable ({e}); comparable rarity says COP's history was not read")
+        return None
 
 
 def main(argv=None):
@@ -782,11 +848,13 @@ def main(argv=None):
     ap.add_argument("--previous", default=None, help=f"last published snapshot, URL or file (live default: {PREVIOUS})")
     ap.add_argument("--archive", help="also write a gzip copy of today's snapshot here, named by its UTC day")
     ap.add_argument("--ended-out", default=str(ROOT / "out" / "ended"),
-                    help="where each program's ended-items file goes (<program>.geojson; not published, not drawn)")
+                    help="where each program's ended-items file goes (<program>.geojson; not drawn, not served from the site)")
     ap.add_argument("--dropped-out", help="write the malformed items this build left out, with reasons, as JSON lines "
                                           "(tools/dropped.py keeps them with the ledger); removed when there are none")
     ap.add_argument("--now", help="pretend the time is this ISO UTC instant (tests)")
     ap.add_argument("--dead", action="append", default=[], help="treat this program's feed as failed (tests)")
+    ap.add_argument("--memory", help="COP's memory from the last build (memory.json.gz), read only, for each item's "
+                                     "comparable rarity; without it, items say COP's history was not read")
     a = ap.parse_args(argv)
 
     now = utc(a.now) if a.now else datetime.now(timezone.utc).replace(microsecond=0)
@@ -803,6 +871,10 @@ def main(argv=None):
         if any(f is None for f in feeds.values()) else None
 
     today, picks, health, countries = build(feeds, reports, previous, now)
+    mem = read_memory(a.memory)
+    counts = rarity_tool.add(today["features"], mem, {p["id"]: p["name"] for p in CONFIG["programs"]}, mem_tool.key)
+    print(f"rarity: {counts['cop']} from COP's history, {counts['program']} the program's own, {counts['none']} none"
+          + ("" if mem is not None else " (COP's memory was not read)"))
     out = Path(a.out)
     write_json(out / "today.geojson", today)
     write_json(out / "picks.json", picks, compact=False)
@@ -812,11 +884,8 @@ def main(argv=None):
     write_json(out / "home-points.json", home_points(today, now))
     if a.archive:
         arch = Path(a.archive)
-        arch.mkdir(parents=True, exist_ok=True)
-        with gzip.open(arch / f"{now:%Y-%m-%d}.geojson.gz", "wt", encoding="utf-8") as fh:
-            json.dump(today, fh, ensure_ascii=False, separators=(",", ":"))
-        with gzip.open(arch / slot_name(now), "wt", encoding="utf-8") as fh:  # first run of each slot is kept by the workflow
-            json.dump(today, fh, ensure_ascii=False, separators=(",", ":"))
+        write_gz_json(arch / f"{now:%Y-%m-%d}.geojson.gz", today)
+        write_gz_json(arch / slot_name(now), today)  # first run of each slot is kept by the workflow
     ended_dropped = []
     for line in fetch_ended(now, Path(a.ended_out), a.fixtures, Path(a.archive) if a.archive else None, ended_dropped):
         print(line)

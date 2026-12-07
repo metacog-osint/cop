@@ -22,6 +22,8 @@ const ORDER = [
   "three_signal",
   "direction",
   "lane_record",
+  "history",
+  "named_join",
 ];
 
 async function client() {
@@ -35,7 +37,7 @@ async function client() {
 
 const body = (r) => r.structuredContent ?? JSON.parse(r.content[0].text);
 
-test("a 2026-07-28 client lists the eleven tools in a fixed order, all read-only", async () => {
+test("a 2026-07-28 client lists the thirteen tools in a fixed order, all read-only", async () => {
   const c = await client();
   const { tools } = await c.listTools();
   assert.deepEqual(tools.map((t) => t.name), ORDER);
@@ -186,4 +188,35 @@ test("the Cloudflare wrapper adds CORS, answers preflight and shows people a hel
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("access-control-allow-origin"), "*");
   assert.equal(res.headers.get("x-robots-tag"), "noindex");
+});
+
+test("named_join serves the published joins by id, as their own tools do, and refuses the rest", async () => {
+  const c = await client();
+  const ts = body(await c.callTool({ name: "three_signal", arguments: {} }));
+  const viaId = body(await c.callTool({ name: "named_join", arguments: { id: "three-signal" } }));
+  assert.equal(viaId.named_join, "three-signal");
+  const { named_join: _n, ...rest } = viaId;
+  assert.deepEqual(rest, ts);
+  const tri = body(await c.callTool({ name: "outage_triage", arguments: { country: "tn" } }));
+  const triId = body(await c.callTool({ name: "named_join", arguments: { id: "outage-triage", place: "tn" } }));
+  const { named_join: _m, ...triRest } = triId;
+  assert.deepEqual(triRest, tri);
+  const off = await c.callTool({ name: "named_join", arguments: { id: "undertow-sanctions" } });
+  assert.equal(off.isError, true);
+  assert.match(off.content[0].text, /not published/);
+  await c.close();
+});
+
+test("named_join's list of joins matches config/joins.json", async () => {
+  const { readFileSync } = await import("node:fs");
+  const reg = JSON.parse(readFileSync(new URL("../config/joins.json", import.meta.url), "utf8"));
+  const { NAMED_JOINS } = await import("./tools.js");
+  assert.deepEqual(Object.keys(NAMED_JOINS).sort(), reg.joins.map((j) => j.id).sort());
+  for (const j of reg.joins) {
+    assert.equal(NAMED_JOINS[j.id].published, j.published, j.id);
+    if (j.published) {
+      assert.equal(NAMED_JOINS[j.id].place_arg, j.mcp.place_arg, j.id);
+      assert.equal(NAMED_JOINS[j.id].alias, j.mcp.tool, j.id);
+    }
+  }
 });

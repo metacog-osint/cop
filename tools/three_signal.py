@@ -24,7 +24,7 @@ holds RATE_MIN_DAYS such days, each signal counts as it fires and the record say
 Vis is context, not a signal: its 72-hour weather forecast for the area is listed beside the reading (the worst
 stoplight among its points there). It never adds to the count and never removes a signal.
 
-Published since 15 Nov 2026, when Tom retired the mosaic gate (COP's CLAUDE.md). The voice rule that replaced it
+Published since 15 Nov 2026, when the mosaic gate was retired (COP's CLAUDE.md). The voice rule that replaced it
 applies here: the record shows each layer's items, how close they fall in time and how often each fires anyway
 (the archive replay), and never states what the pattern means. The build runs it after outage triage and writes
 site/data/three-signal.json for the page and the MCP server's three_signal tool.
@@ -44,31 +44,32 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate  # noqa: E402
+import joins  # noqa: E402
 import triage as tri  # noqa: E402
 
-JOIN = {"id": "three-signal", "version": "0.4", "published": True,
-        "inputs": ["noisefloor", "vis", "blackout", "cordon:navwarn", "cordon:czib", "cordon:alert",
-                   "cordon:advisory", "watchfloor", "wake:ukmto"]}
+# The join's identity, windows, places and wording are stated once, in config/joins.json (tools/joins.py).
+ENTRY = joins.entry("three-signal")
+JOIN = joins.join_block("three-signal")
 LAYERS = ("noisefloor", "cordon", "blackout", "vis", "watchfloor")
-SIGNALS = ("interference", "notice", "connectivity", "press")
-SIGNAL_PROGRAM = {"interference": "noisefloor", "notice": "cordon", "connectivity": "blackout", "press": "watchfloor"}
+SIGNALS = tuple(k for k, r in ENTRY["rules"].items() if r["rule"] == "signal")
+SIGNAL_PROGRAM = {k: ENTRY["rules"][k]["input"] for k in SIGNALS}
 
 # PROVISIONAL, like triage.py's windows: first picks, to be looked at again with a deeper archive.
-WINDOW_H = 48        # the three signals must fall within this many hours of each other
-LOOKBACK_H = 96      # how far back from the snapshot a signal may be dated and still be read
+WINDOW_H = ENTRY["window_hours"]  # the three signals must fall within this many hours of each other
+LOOKBACK_H = ENTRY["lookback_hours"]  # how far back from the snapshot a signal may be dated and still be read
 QUESTION_DAYS = 7    # the Verdict question's window
 OONI_MOVE_POINTS = 5 # an OONI rate that moved this much against the archive is listed as context
 NAVWARN_BLIND_DAYS = 14  # Cordon's newest navigation warning anywhere older than this: that feed has stopped moving,
                          # so "no new warning" means nothing (found 12 Nov 2026: newest was dated 10 May 2024)
-# Join 0.3 (Tom's yes of 18 Nov 2026 to gaps 1, 2 and 7 of the private planning notes).
+# Join 0.3 (18 Nov 2026: gaps 1, 2 and 7).
 WATCHFLOOR_Z = 3.0       # press: violent-event articles at or above this z-score (Watchfloor's own, robust since 17 Nov)
 RENEWAL_BEFORE_D = 7     # an EASA revision first seen this many days before the previous version's expiry ...
 RENEWAL_AFTER_H = 48     # ... or up to this many hours after it, with a later expiry, is a scheduled renewal
-RATE_DAYS = 30           # trailing archived days for each signal's base rate in the area
+RATE_DAYS = ENTRY["base_rate_days"]  # trailing archived days for each signal's base rate in the area
 RATE_MIN_DAYS = 14       # days with every layer current needed before a base rate changes what counts
 RATE_SATURATED = 0.5     # a signal present on more than this share of those days counts only when it rises ...
 RATE_PERCENTILE = 0.9    # ... above this percentile of its own daily item counts (nearest rank)
-# Join 0.4 (Tom's option D, 18 Nov 2026, the private planning notes): UKMTO's reports in
+# Join 0.4 (option D, 18 Nov 2026): UKMTO's reports in
 # the circle, read from Wake's items, are context; its Attack reports count toward the notice only when their number
 # in the look-back is above its own RATE_PERCENTILE over the RATE_DAYS days before (the test 0.3 applies to a
 # saturated signal), measured on UKMTO's own series, never pooled with Cordon's notices.
@@ -81,25 +82,14 @@ UKMTO_NOTE = ("UKMTO's reports as published: Wake has not verified them and they
 
 # An area is a circle, because interference and warnings ignore borders, plus the countries whose country-level
 # items (outages, airspace bulletins, embassy alerts) are read with it.
-AREAS = {
-    "hormuz": {"name": "Strait of Hormuz and the Gulf", "center": [56.378, 27.218], "radius_km": 900,
-               "center_name": "Bandar Abbas", "countries": ["IR", "AE", "OM", "QA", "BH", "KW"]},
-}
+AREAS = ENTRY["places"]  # the circle and its countries, per area key
 # Words that mark a navigation warning as about military activity or a threat, not a drifting buoy or a survey.
 MILITARY_WORDS = ("FIRING", "GUNNERY", "MISSILE", "ROCKET", "MILITARY", "NAVAL EXERCISE", "EXERCISE", "HAZARDOUS OP",
                   "MINE", "DRONE", "UAV", "UNMANNED", "ATTACK", "GPS", "GNSS", "INTERFERENCE", "JAMMING", "SPOOFING",
                   "WARSHIP", "SUBMARINE", "SPACE DEBRIS", "LAUNCH")
 INTERFERENCE_KINDS = {"new", "rise", "event"}
 
-READINGS = {
-    "incomplete": "A layer has no current data, so this area cannot be read. Silence is not quiet.",
-    "none": "None of the four signals is present in this area.",
-    "partial": "Some of the four signals are present, not all counted within the window. Each has an innocent "
-               "explanation alone.",
-    "converged": "All four signals fall in this area within the window, each above its own usual rate where the "
-                 "archive gives one. That is the pattern this join looks for; it is not a warning, and the call is "
-                 "the analyst's.",
-}
+READINGS = ENTRY["reading"]
 
 
 def _points(geometry):

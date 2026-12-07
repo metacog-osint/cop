@@ -52,7 +52,8 @@ def blackout_props(shape):
 
 
 def without_new(p):
-    q = {k: v for k, v in p.items() if k not in NEW_FIELDS}
+    # cop_rarity is COP's reading of `signal`, one of the new fields, so it comes and goes with them.
+    q = {k: v for k, v in p.items() if k not in NEW_FIELDS and k != "cop_rarity"}
     q["sources"] = [{k: v for k, v in s.items() if k != "lane"} for s in p.get("sources") or []]
     return q
 
@@ -217,6 +218,14 @@ class ShapesThatWouldRaise(unittest.TestCase):
         f = self.feature(event_start="yesterday")
         _, problems, _ = snap.sift([f], "blackout", rev="2.1")
         self.assertTrue(any(sev == "error" for _, (std, sev, msg) in problems), problems)
+
+    def test_a_22_feed_needs_last_change_but_keeps_the_item(self):
+        f = self.feature(subject_id="x")
+        kept, problems, dropped = snap.sift([f], "blackout", rev="2.2")
+        self.assertEqual((len(kept), dropped), (1, []))
+        self.assertTrue(any(sev == "error" and "last_change" in msg for _, (std, sev, msg) in problems), problems)
+        _, problems_21, _ = snap.sift([f], "blackout", rev="2.1")
+        self.assertFalse(any("last_change" in msg and sev == "error" for _, (std, sev, msg) in problems_21))
 
 
 def item(iid, subject=None, tier="routine"):

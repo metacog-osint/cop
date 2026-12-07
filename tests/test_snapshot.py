@@ -70,6 +70,18 @@ class Build(unittest.TestCase):
             self.assertTrue(h["attribution"], pid)
         self.assertEqual(len(today["features"]), sum(health_of(health, p)["items"] for p in IDS))
 
+    def test_orbit_ranks_breakups_first_then_counts_by_distance_from_expected(self):
+        orbit = next(p for p in snap.CONFIG["programs"] if p["id"] == "orbit")["strength"]
+        def count(value, expected):
+            return snap.strength({"id": "orbit:baseline:s:k", "signal": {"value": value, "expected": expected}}, orbit)
+        breakup = snap.strength({"id": "orbit:breakup:123"}, orbit)
+        self.assertEqual((breakup[2], count(3, 1.0)[2]), (0, 1))
+        self.assertEqual((count(3, 1.0)[0], count(3, 1.0)[3]), (3, 2.0))
+        self.assertEqual(count(0, 4)[3], 1.0, "a fall counts by its size")
+        self.assertEqual(count(2, 0)[3], 2.0, "an expected 0 divides by 1")
+        self.assertGreater(count(3, 1)[3], count(30, 20)[3], "relative, not raw")
+        self.assertEqual(snap.strength({"id": "orbit:launch:x"}, orbit), (None, None, None, None))
+
     def test_strength_can_rank_a_signed_measure_by_its_size(self):
         rules = [{"path": "measures.z", "abs": True, "label": "z-score {v} against its own range"}]
         fall, rise = {"measures": {"z": -3.1}}, {"measures": {"z": 2.4}}
@@ -80,7 +92,7 @@ class Build(unittest.TestCase):
         self.assertEqual(snap.strength({}, rules), (None, None, None, None))
 
     def test_cordon_compares_like_with_like(self):
-        """ideas#164: each scale has its own rule and label; a CDC notice never ranks as a travel advisory."""
+        """Each scale has its own rule and label; a CDC notice never ranks as a travel advisory."""
         cd = next(p for p in snap.CONFIG["programs"] if p["id"] == "cordon")
         item = lambda name, v: {"signal": {"name": name, "value": v}, "measures": {"level": v}}
         state = snap.strength(item("State Dept advisory level 1-4", 2), cd["strength"])
@@ -93,7 +105,7 @@ class Build(unittest.TestCase):
                          "a level on no named scale has no strength")
 
     def test_cordon_pick_admits(self):
-        """ideas#164: Canada, FCDO and SafeTravel only on a level move; a CDC notice for 72 hours (Tom, 23 Nov)."""
+        """Canada, FCDO and SafeTravel only on a level move; a CDC notice for 72 hours."""
         from datetime import datetime, timezone
         cd = next(p for p in snap.CONFIG["programs"] if p["id"] == "cordon")
         now = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
@@ -147,6 +159,36 @@ class Build(unittest.TestCase):
         self.assertNotIn(first, [p["id"] for p in picks2["picks"]])
         self.assertIn(first, [f["properties"]["id"] for f in today2["features"]], "still stored and shown")
 
+    def test_an_item_resting_on_a_party_claim_or_state_media_is_never_a_pick(self):
+        """Kit event ladder (docs/event-ladder.md): such an item is labelled and raises nothing on its own."""
+        _, picks, _, _ = build()
+        first = picks["picks"][0]["id"]
+        lead = {"state": "lead", "basis": None, "origins": 1, "official": None, "confirmed_at": None,
+                "verified_at": None, "first_reported_at": "2026-10-30T00:00:00Z", "rule": "ladder-1: test"}
+
+        def with_corroboration(c):
+            def mutate(f):
+                for feed in f.values():
+                    for x in feed.get("features", []) if isinstance(feed, dict) else []:
+                        if x["properties"].get("id") == first:
+                            x["properties"]["corroboration"] = c
+            return mutate
+
+        def picked(c):
+            today, ps, _, _ = build(mutate=with_corroboration(c))
+            self.assertIn(first, [f["properties"]["id"] for f in today["features"]], "still stored and shown")
+            return first in [p["id"] for p in ps["picks"]]
+
+        self.assertFalse(picked(dict(lead, party_claim=True)), "a party's claim alone")
+        self.assertFalse(picked(dict(lead, state_media=True)), "state media alone")
+        self.assertFalse(picked(dict(lead, state="reported", party_claim=True)), "the kit 0.6.2 name of a lead")
+        self.assertTrue(picked(dict(lead)), "a lead with no claim is still a candidate")
+        verified = dict(lead, state="verified", basis="origins", origins=2, verified_at="2026-10-30T06:00:00Z",
+                        party_claim=True)
+        self.assertTrue(picked(verified), "verified on an origin outside the party: it may be a pick again")
+        self.assertTrue(snap.rests_on_claim({"corroboration": dict(lead, state_media=True)}))
+        self.assertFalse(snap.rests_on_claim({}), "an item outside the ladder rests on no claim")
+
     def test_valid_until_ahead_or_absent_still_picks(self):
         later = {"valid_until": snap.iso(NOW + timedelta(hours=1))}
         self.assertFalse(snap.no_longer_current(later, NOW))
@@ -184,7 +226,7 @@ class Build(unittest.TestCase):
         self.assertEqual(h["sources"], {"total": len(lanes), "not_read": [
             {"id": "ecb-eurofxref", "state": "failing", "detail": "29 currencies", "failures": None}]})
         self.assertEqual(today["cop_programs"]["headwind"]["sources"]["total"], len(lanes))
-        # A program whose feed has no health block (Launch) has no sources summary.
+        # A feed with no health block has no sources summary.
         self.assertNotIn("sources", health_of(health, "launch"))
 
     def test_a_prefix_key_registers_every_source_id_that_starts_with_it(self):
@@ -194,10 +236,16 @@ class Build(unittest.TestCase):
         self.assertFalse(snap.registered("no-such-source"))
 
     def test_source_health_on_for_every_program_but_those_without_a_health_block(self):
-        # ideas#164: every program whose feed carries a per-source health block reads it. Watchfloor and Launch
-        # publish none today; turn it on for them when they do.
+        # Every program whose feed carries a per-source health block reads it. Watchfloor publishes
+        # none today; turn it on when it does.
         off = {p["id"] for p in snap.CONFIG["programs"] if not p.get("source_health")}
-        self.assertEqual(off, {"watchfloor", "launch"})
+        self.assertEqual(off, {"watchfloor"})
+        # Launch's health is keyed by lane, its items by source id.
+        launch = next(p for p in snap.CONFIG["programs"] if p["id"] == "launch")
+        lane_of = snap.history.mapped_lane(launch["lane_map"])
+        for source, lane in (("faa-tfr", "tfr"), ("faa-nms", "nms"), ("ll2-thespacedevs", "schedule"),
+                             ("rocketlaunch-live", "rll"), ("cordon-feed", "cordon")):
+            self.assertEqual(lane_of({"properties": {"sources": [{"id": source}]}}), lane)
 
     def test_dead_feed_keeps_last_good_copy_and_goes_grey(self):
         prev, _, _, _ = build()
@@ -570,6 +618,29 @@ class Card(unittest.TestCase):
         self.assertEqual(js.count('map.on("click"'), 1, "one handler: a handler per layer let the country fill's run last")
         self.assertIn("here: ids", js, "the card lists what else is under the click")
 
+    def test_card_shows_size_and_the_lane_record_together(self):
+        """The card's first facts, run in Node with the page's own code: "Size" stands in for "Why it's here" on an item
+        that is not a pick, and the lane record is its own row, so a lane (every program has one) never hides the size."""
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        start = js.index("  const fact = (k, v) => facts.append(")
+        block = js[start:js.index("  const voicePick = ", start)]
+        script = ("const run = (p, pick, given) => { const keys = [];"
+                  " const facts = { append: (dt) => keys.push(dt.text) };"
+                  " const h = (tag, attrs) => attrs || {}; const laneFor = () => given;\n" + block +
+                  "\nreturn keys; };\n"
+                  "const p = { cop_program: 'elements', id: 'elements:usgs:1', cop_strength_text: 'magnitude 6.1' };"
+                  " const lane = { text: 'No outside check yet.' };"
+                  " console.log(JSON.stringify([run(p, null, lane), run(p, { n: 1, reason: 'x' }, lane),"
+                  " run(p, null, null), run({ id: 'x' }, null, lane)]));")
+        out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), [["Size", "Lane record"], ["Why it's here", "Lane record"], ["Size"],
+                                           ["Lane record"]])
+
     def test_page_reads_valid_until(self):
         js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
         self.assertIn("Date.parse(f.properties.valid_until)", js)
@@ -577,6 +648,14 @@ class Card(unittest.TestCase):
         self.assertIn("const standsOut = (p) => STANDS_OUT.includes(p.tier) && !p.cop_expired;", js)
         self.assertIn('["in", ["get", "tier"], ["literal", STANDS_OUT]], NOT_EXPIRED]', js)
         self.assertIn('fact(p.cop_expired ? "Expired" : "Valid until", timeEl(p.valid_until))', js)
+
+    def test_card_shows_the_event_ladder_state(self):
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        self.assertIn("const lb = ladderBlock(p);", js)
+        for words in ("es.label", "es.meaning", "es.basis_label", "es.claim_label", "es.claim_meaning", "es.url",
+                      '"How this is set"'):
+            self.assertIn(words, js)
+        self.assertIn("if (!es) return null;", js, "an item outside the ladder shows no state")
 
     def test_page_lists_warnings_first_and_never_as_picks(self):
         js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
@@ -613,6 +692,11 @@ class Card(unittest.TestCase):
         self.assertEqual(plain["age_hours"], 44.5)          # 30 Oct 00:00 to 31 Oct 20:30
         self.assertEqual(day["age_hours"], 20.5)            # the day ended 31 Oct 00:00
         self.assertEqual(day["data_as_of"], "2026-10-30T00:00:00Z", "health still reports the source's own time")
+        self.assertEqual(day["data_through"], "2026-10-31T00:00:00Z", "a day item's data runs through the end of its day")
+        self.assertEqual(plain["data_through"], "2026-10-30T00:00:00Z", "a moment is its own data_through")
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        self.assertIn("const through = (p) => p.data_through || p.data_as_of;", js, "the header compares data_through")
+        self.assertIn("timeEl(through(oldest))", js)
         future = health_of(build(mutate=lambda f: [i["properties"].update(
             {"data_as_of": "2026-10-31T00:00:00Z", "data_as_of_precision": "day"}) for i in f["watchfloor"]["features"]])[2],
             "watchfloor")
@@ -625,7 +709,7 @@ class Card(unittest.TestCase):
         """data_as_of_precision (kit 0.5.6): a date-only or month-only time is shown as written, never moved into the
         viewer's zone (Undertow's '2025-06' read 'May 31, 7:00 PM CDT' before)."""
         js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
-        self.assertIn('import { judgmentChips, asOfDateLabel } from "./vendor/tic-doctrine.js";', js)
+        self.assertIn('import { judgmentChips, asOfDateLabel, eventState } from "./vendor/tic-doctrine.js";', js)
         self.assertIn('fact("Data as of", asOfEl(p));', js)
         self.assertIn('asOfEl(p, "date")', js)
         self.assertEqual(js.count("timeEl(p.data_as_of"), 1, "only asOfEl's own fallback for an exact time")
@@ -718,9 +802,21 @@ class Design(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools"))
         import three_signal as ts
         import triage as tri
+        from tic_doctrine import vocab
         html = (ROOT / "site" / "scoring.html").read_text(encoding="utf-8")
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
         hormuz = ts.AREAS["hormuz"]
+        cov = {c["id"]: c for c in vocab.load("event_ladder")["coverage"]["classes"]}
+        self.assertEqual(set(cov), {"several", "few", "no_independent", "none"})
+        for phrase in (f"{cov['several']['label']} when {cov['several']['min']} or more independent source groups",
+                       f"{cov['few']['label']} for {cov['few']['min']} or {cov['few']['max']}",
+                       f"{cov['no_independent']['label']} for {cov['no_independent']['max']} when COP still holds "
+                       "items there from sources it sets aside or does not count",
+                       f"{cov['none']['label']} for {cov['none']['max']} when it holds none",
+                       "rests only on a party's claim or on state media is never a candidate",
+                       "never raise a place's class", "each count is a lower bound"):
+            self.assertIn(phrase, text)
+        self.assertIsNone(cov["several"]["max"], "several has no upper bound: the page says 'or more'")
         for phrase in (f"{tri.HAZARD_BEFORE_H} hours before the outage", f"up to {tri.HAZARD_AFTER_H} hours after",
                        f"within {tri.HAZARD_NEAR_KM} km", f"last advisory plus {tri.EPISODIC_LAG_H} hours",
                        f"dated in the {tri.NOTICE_RECENT_H} hours before", "28 complete days",
@@ -771,7 +867,7 @@ WF, CX = "watchfloor:2026-10-30:", "context:2026-10-31_1200Z:"
 
 class GdeltVoice(unittest.TestCase):
     """Watchfloor and Context both read GDELT (independence_group "gdelt") and number their zones alike (WF-WP-Z07 is
-    CX-WP-Z07; Context's Z17, Horn of Africa, is Watchfloor's Z18 plus Z19). Suite review of 15 Nov 2026: COP's picks
+    CX-WP-Z07; both use the doctrine kit's zone list, so Horn of Africa is Z18 and Z19 in each). Suite review of 15 Nov 2026: COP's picks
     took one per program, so GDELT held two of five slots; they are one voice, joined on zone, never two layers."""
 
     def test_voice_keys_join_on_zone_number(self):
@@ -780,7 +876,8 @@ class GdeltVoice(unittest.TestCase):
         vk = snap.voice_keys
         self.assertEqual(vk({"warning_problem_id": "WF-WP-Z07", "sources": gd}), ["gdelt:Z07"])
         self.assertEqual(vk({"warning_problem_id": "CX-WP-Z07", "sources": cx}), ["gdelt:Z07"])
-        self.assertEqual(vk({"warning_problem_id": "CX-WP-Z17", "sources": cx}), ["gdelt:Z18", "gdelt:Z19"])
+        self.assertEqual(vk({"warning_problem_id": "CX-WP-Z18", "sources": cx}), ["gdelt:Z18"])
+        self.assertEqual(vk({"warning_problem_id": "CX-WP-Z19", "sources": cx}), ["gdelt:Z19"])
         self.assertEqual(vk({"warning_problem_id": "WF-WP-Z18", "sources": gd}), ["gdelt:Z18"])
         self.assertEqual(vk({"warning_problem_id": "WF-WP-T3", "sources": gd}), vk({"warning_problem_id": "CX-WP-T3",
                                                                                      "sources": cx}))
@@ -827,22 +924,27 @@ class GdeltVoice(unittest.TestCase):
         self.assertEqual((cx["tier"], cx["warning_problem_id"]), ("anomaly", "CX-WP-Z07"))
         self.assertEqual(cx["strength"], "900 articles in the last 12 hours")
 
-    def test_horn_of_africa_joins_two_watchfloor_zones(self):
+    def test_somalia_joins_watchfloor_somalia_only(self):
+        # The fixture predates the kit zone list, so its Horn of Africa row stands in for Context's 19_Somalia.
         def mutate(f):
-            raise_items(f, {CX + "17_Horn_of_Africa": {"volume_12h": 900},
+            for x in f["context"]["features"]:
+                pr = x["properties"]
+                if pr["id"] == CX + "17_Horn_of_Africa":
+                    pr.update({"id": CX + "19_Somalia", "warning_problem_id": "CX-WP-Z19", "countries": ["DJ", "SO"]})
+            raise_items(f, {CX + "19_Somalia": {"volume_12h": 900},
                             WF + "zone:19_Somalia": {"score": {"z": 1.0}}})
         _, picks, _, _ = build(dead=gdelt_only(), mutate=mutate)
         by_id = {p["id"]: p for p in picks["picks"]}
-        self.assertIn(CX + "17_Horn_of_Africa", by_id, "Context's strongest is picked")
-        horn = by_id[CX + "17_Horn_of_Africa"]
-        self.assertEqual(horn["voice"], ["gdelt:Z18", "gdelt:Z19"])
-        self.assertNotIn(WF + "country:ET:violence", by_id, "Watchfloor's Ethiopia (Z18) is the same voice")
+        self.assertIn(CX + "19_Somalia", by_id, "Context's strongest is picked")
+        somalia = by_id[CX + "19_Somalia"]
+        self.assertEqual(somalia["voice"], ["gdelt:Z19"])
         self.assertNotIn(WF + "zone:19_Somalia", by_id, "Watchfloor's Somalia (Z19) is the same voice")
-        ids = [r["id"] for r in horn["readings"]]
-        for wf in ("country:ET:violence", "zone:18_Ethiopia_Eritrea", "zone:19_Somalia"):
-            self.assertIn(WF + wf, ids)
+        ids = [r["id"] for r in somalia["readings"]]
+        self.assertIn(WF + "zone:19_Somalia", ids)
+        for wf in ("country:ET:violence", "zone:18_Ethiopia_Eritrea"):
+            self.assertNotIn(WF + wf, ids, "Ethiopia and Eritrea (Z18) is another voice")
         # Readings list anomalies before routine items, each program's own strongest first.
-        tiers = [r["tier"] for r in horn["readings"]]
+        tiers = [r["tier"] for r in somalia["readings"]]
         self.assertEqual(tiers, sorted(tiers, key=lambda t: t != "anomaly"))
 
     def test_same_zone_items_of_one_program_make_one_pick(self):
@@ -886,6 +988,13 @@ class GdeltVoice(unittest.TestCase):
             item(None),
             item({"type": "MultiPoint", "coordinates": [[-70, 40], [100, -30]]}),   # two places stay two
             item({"type": "Polygon", "coordinates": [[[179, 0], [-179, 0], [-179, 2], [179, 2], [179, 0]]]}),
+            # A label point beside an outline (Context's zones): the outline's place, not the label's.
+            item({"type": "GeometryCollection", "geometries": [
+                {"type": "Point", "coordinates": [55, 55]},
+                {"type": "Polygon", "coordinates": [[[60, 50], [62, 50], [62, 52], [60, 52], [60, 50]]]}]}),
+            item({"type": "GeometryCollection", "geometries": [{"type": "Point", "coordinates": [-5, -5]}]}),
+            item({"type": "Polygon"}),                                     # malformed: no point, no error
+            item({"type": "Point", "coordinates": ["x"]}),
         ]}
         doc = snap.home_points(today, NOW)
         self.assertEqual(set(doc), {"generated_at", "points"})
@@ -894,7 +1003,7 @@ class GdeltVoice(unittest.TestCase):
         self.assertEqual(len(across), 1, "a shape across the antimeridian stays there")
         self.assertEqual(across[0][1], 1.0)
         self.assertEqual([p for p in doc["points"] if p not in across],
-                         [[-70.0, 40.0], [4.0, 4.0], [10.0, 20.1], [100.0, -30.0]])
+                         [[-70.0, 40.0], [-5.0, -5.0], [4.0, 4.0], [10.0, 20.1], [61.0, 51.0], [100.0, -30.0]])
         self.assertNotIn("secret", json.dumps(doc), "places only: no id or title")
 
     def test_build_writes_a_small_home_points_file(self):

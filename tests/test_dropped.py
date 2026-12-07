@@ -158,14 +158,14 @@ class WorkflowLedger(unittest.TestCase):
 
     def test_archive_steps_run_after_the_deploy_and_gate_on_it(self):
         i_deploy = WF.index("pages deploy site")
-        for name in ("Keep the 6-hourly snapshots", "Suite ledger (kept as release assets, not published)",
-                     "Dropped items (kept beside the ledger, not published)"):
+        for name in ("Checksums of the snapshot release", "Suite ledger (public release assets, not on the site)",
+                     "Dropped items (public, beside the ledger, not on the site)"):
             self.assertGreater(WF.index(f"- name: {name}"), i_deploy, name)
             self.assertIn("steps.deploy.outcome == 'success'", self.step(name), name)
         self.assertIn("id: deploy", self.step("Deploy site/ and functions/ (the MCP server at /mcp) to Cloudflare Pages"))
 
     def test_a_failed_ledger_upload_fails_the_step(self):
-        s = self.step("Suite ledger (kept as release assets, not published)")
+        s = self.step("Suite ledger (public release assets, not on the site)")
         self.assertNotIn("upload failed; the next build logs", s)
         self.assertNotIn("|| echo", s)
         self.assertIn('fail() { echo "::error::suite ledger: $1"; exit 1; }', s)
@@ -174,7 +174,7 @@ class WorkflowLedger(unittest.TestCase):
         self.assertLess(s.index('"out/ledger/$DAY.jsonl.gz" --clobber'), s.index("out/ledger/state.json.gz --clobber"))
 
     def test_the_release_rolls_per_year_and_the_state_stays_in_ledger(self):
-        s = self.step("Suite ledger (kept as release assets, not published)")
+        s = self.step("Suite ledger (public release assets, not on the site)")
         self.assertIn('if [ "${DAY%%-*}" -le 2026 ]; then DAYTAG=ledger; else DAYTAG="ledger-${DAY%%-*}"; fi', s)
         self.assertIn('gh release view "$DAYTAG" >/dev/null 2>&1 || gh release create "$DAYTAG"', s)
         self.assertIn("gh release download ledger --dir out/ledger --pattern state.json.gz", s)   # the state stays in ledger
@@ -189,11 +189,15 @@ class WorkflowLedger(unittest.TestCase):
         self.assertIn("python tests/run_all.py", WF)
         self.assertIn('"test_dropped.py"', (ROOT / "tests" / "run_all.py").read_text(encoding="utf-8"))
 
-    def test_slot_files_are_kept_without_clobber(self):
-        s = self.step("Keep the 6-hourly snapshots (first build of each slot)")
-        self.assertIn("*.snap.json.gz", s)
-        self.assertNotIn("--clobber", s)
-        self.assertIn("is already kept", s)
+    def test_slot_files_go_to_the_private_archive_only(self):
+        # no public upload names the 6-hourly copies; the snapshots lane puts the whole of out/archive, slots included
+        # (test_archive_lanes.py checks the lane holds the slot file of an offline build)
+        self.assertNotIn("Keep the 6-hourly snapshots", WF)
+        for line in WF.splitlines():
+            if "gh release upload" in line:
+                self.assertNotIn("snap.json", line)
+                self.assertNotIn('"$f"', line)
+        self.assertIn("python tools/tic_archive.py put --program cop --lane snapshots --src out/archive", WF)
 
 
 if __name__ == "__main__":
