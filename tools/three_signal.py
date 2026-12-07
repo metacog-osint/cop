@@ -474,8 +474,8 @@ def read_area(snapshot, key, area, seen=None, ooni=None, rates=None, ukmto=None)
         reading = "converged"
     elif blind:
         reading = "incomplete"
-    elif present or usual:
-        reading = "partial"
+    elif present:
+        reading = "partial"   # a signal only at its usual rate counts for nothing, so alone it reads none
     else:
         reading = "none"
     lights = {w["stoplight_72h"] for w in weather}
