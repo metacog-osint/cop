@@ -315,6 +315,16 @@ class ThreeSignal(unittest.TestCase):
         old = press(at="2026-11-07T00:00:00Z")
         self.assertFalse(hormuz(ts.read(snapshot(old, vis())))["signals"]["press"]["present"], "outside look-back")
 
+    def test_a_signal_only_at_its_usual_rate_reads_none(self):
+        """ideas#818 C3: with nothing counted, the reading is none, never partial."""
+        rows = [{"day": f"2026-11-{d:02d}", "area": "hormuz", "reading": "none",
+                 "counts": {"interference": 2, "notice": 0, "connectivity": 0, "press": 0}} for d in range(1, 12)]
+        rows += [{"day": f"2026-10-{d:02d}", "area": "hormuz", "reading": "none",
+                  "counts": {"interference": 2, "notice": 0, "connectivity": 0, "press": 0}} for d in range(22, 32)]
+        r = hormuz(ts.read(snapshot(jam(), jam(n="2"), vis()), None, None, rows))
+        self.assertEqual((r["signals_present"], r["signals_at_usual_rate"]), ([], ["interference"]))
+        self.assertEqual(r["reading"], "none")
+
     def test_a_saturated_signal_counts_only_when_it_rises_above_its_own_rate(self):
         """Gap 7 (a): interference fired on every archived day, so it separated nothing."""
         def rows(n, interference):
