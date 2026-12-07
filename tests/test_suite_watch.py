@@ -627,5 +627,22 @@ class AcceptProblem(unittest.TestCase):
         self.assertEqual((good, [b.id for b in bad]), ([], ["accepted-entry:0"]))
 
 
+class FrozenItems(unittest.TestCase):
+    NOW = watch.when("2026-12-07T12:00:00Z")
+
+    def prog(self, **extra):
+        return {"programs": [{"id": "cordon", "name": "Cordon", "state": "fresh", "items": 3,
+                              "items_max_hours": 72, "newest_item": "2026-12-01T00:00:00Z", **extra}]}
+
+    def ids(self, **extra):
+        return [p.id for p in watch.check_health(self.prog(**extra), now=self.NOW)]
+
+    def test_old_items_behind_a_fresh_feed_are_reported(self):
+        self.assertEqual(self.ids(), ["frozen:cordon"])
+
+    def test_recent_items_and_grey_programs_are_not(self):
+        self.assertEqual(self.ids(newest_item="2026-12-06T00:00:00Z"), [])
+        self.assertEqual(self.ids(state="stale"), [])
+
 if __name__ == "__main__":
     unittest.main()
