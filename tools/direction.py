@@ -38,7 +38,7 @@ import memory as mem_tool  # noqa: E402
 import three_signal as ts  # noqa: E402
 import triage as tri  # noqa: E402
 
-JOIN = {"id": "direction", "version": "0.1", "published": True,
+JOIN = {"id": "direction", "version": "0.2", "published": True,
         "inputs": ["noisefloor", "cordon", "blackout", "wake", "watchfloor", "verdict"]}
 PUBLIC_NAME = "direction.json"
 
@@ -49,6 +49,7 @@ MIN_PRIOR = 7            # ... and in the days before it
 MIN_EVENTS = 4           # a count layer needs this many events across both windows to move at all
 MOVE_RATIO = 1.5         # a count must change by this factor ...
 MOVE_P = 0.10            # ... and be this unlikely if the daily rate had not changed (one-sided exact binomial)
+PRESS_MIN_MEDIAN = 5     # a press series below this many articles a day in both windows does not move
 LEVEL_RATIO = 1.25       # a level's median must change by this factor and leave the middle half of the days before
 TRAFFIC_PCT = 25         # chokepoint transits this far from their 90-day median ...
 TRAFFIC_Z = 1.5          # ... and this many deviations from it
@@ -184,6 +185,24 @@ def count_move(a, b, ra, rb):
     if rate_a * MOVE_RATIO <= rate_b and tail_down(a, n, p) <= MOVE_P:
         return "down"
     return "steady"
+
+
+def chance_of_a_move(a, b, ra, rb):
+    """How often count_move would read a move from this many events if the daily rate had not changed."""
+    n, p = a + b, ra / (ra + rb)
+    return sum(comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(n + 1)
+               if count_move(k, n - k, ra, rb) != "steady")
+
+
+def chance(board):
+    """Count tests on the board, how many moved, and how many chance alone would be expected to move."""
+    tests = [(x["state"], x["test"]) for area in board for x in area["layers"]
+             if (x.get("test") or {}).get("kind") == "count" and x["test"]["a"] + x["test"]["b"] >= MIN_EVENTS]
+    moved = sum(1 for state, _ in tests if state in ("up", "down"))
+    expected = round(sum(chance_of_a_move(t["a"], t["b"], t["ra"], t["rb"]) for _, t in tests), 1)
+    return {"count_tests": len(tests), "moved": moved, "expected_by_chance": expected,
+            "text": f"{moved} of {len(tests)} count tests moved; with no real change about {expected:g} would be "
+                    "expected to move by chance."}
 
 
 def level_move(recent, prior):
@@ -336,7 +355,8 @@ def read_press(mem, area, today, through):
                        "text": f"Not enough history yet: {len(prior)} of the {PRIOR_DAYS} days before.{restart}"}
     a, b = statistics.median(recent), statistics.median(prior)
     q = statistics.quantiles(prior, n=4, method="inclusive")
-    return base | {"state": level_move(recent, prior), "recent": a, "usual": b, "id": r["id"],
+    state = "steady" if max(a, b) < PRESS_MIN_MEDIAN else level_move(recent, prior)
+    return base | {"state": state, "recent": a, "usual": b, "id": r["id"],
                    "test": {"kind": "level", "recent_median": a, "prior_median": b, "prior_q1": q[0], "prior_q3": q[2],
                             "ra": len(recent), "rb": len(prior), "through": through.isoformat()},
                    "text": f"A median of {a:g} articles a day, against {b:g} in the 14 days before."}
@@ -469,11 +489,17 @@ def summary(board):
 
 
 def log_directions(mem, doc):
-    """Keep each day's word for each place, and say how long the current word has held."""
-    log = mem.setdefault("directions", {})
+    """Keep each day's word for each place, and say how long the current word has held. A new word is published only
+    once two days in a row have read it; until then the card keeps the last word and names today's reading."""
+    log, reads = mem.setdefault("directions", {}), mem.setdefault("direction_reads", {})
     day = mem_tool.day_of(doc["generated_at"])
     for x in doc["problems"] + doc["areas"]:
-        days = log.setdefault(x["area"], {})
+        days, raw = log.setdefault(x["area"], {}), reads.setdefault(x["area"], {})
+        raw[day] = today_reads = x["direction"]
+        before = max((d for d in days if d < day), default=None)
+        if before and today_reads != days[before] and raw.get(before, days[before]) != today_reads:
+            x["reading"] = WORDS[today_reads]
+            x["direction"], x["word"] = days[before], WORDS[days[before]]
         days[day] = x["direction"]
         ordered = sorted(days)
         since = day
@@ -483,6 +509,10 @@ def log_directions(mem, doc):
                 break
             since = d
         x["since"] = since
+    board = [x for x in doc["problems"] if x["area"] != "shutdowns"] + doc["areas"]
+    doc["rising"] = [x["name"] for x in board if x["direction"] == "rising"]
+    doc["easing"] = [x["name"] for x in board if x["direction"] == "easing"]
+    doc["summary"] = summary(board)
 
 
 def backfill(mem, archive, config):
@@ -516,6 +546,7 @@ def build(mem, snapshot, config, verdict=None):
             "rising": [x["name"] for x in board if x["direction"] == "rising"],
             "easing": [x["name"] for x in board if x["direction"] == "easing"],
             "summary": summary(board),
+            "chance": chance(board),
             "record": record(verdict)}
 
 
