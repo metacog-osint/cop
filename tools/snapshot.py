@@ -579,6 +579,7 @@ def build(feeds, reports, previous, now):
                       if t), default=None)
         covered = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
         made = not_future(utc(feed.get("generated_at")), now) if feed is not None else None
+        newest_item = covered     # from the items alone, whatever the feed's own time says (suite_watch reads it)
         if made and prog.get("freshness") == "feed":
             newest = made         # notice programs: items carry issue dates, the feed is current
             covered = newest      # a feed-time program is judged by the feed, not by its items
@@ -625,6 +626,9 @@ def build(feeds, reports, previous, now):
             # What the data covers to: a whole-day or whole-month item counts to the end of its period (covered_until),
             # so "Data through" compares programs on the same footing (6 Dec 2026: Watchfloor read a day early).
             "data_through": iso(covered) if covered else None,
+            # A feed-time program's freshness cannot show frozen items behind a moving feed time; these two can.
+            **({"newest_item": iso(newest_item) if newest_item else None,
+                "items_max_hours": prog["items_max_hours"]} if prog.get("items_max_hours") else {}),
             "fresh_hours": prog["fresh_hours"], "stale_hours": prog["stale_hours"],
             "lint": lint, "unregistered_sources": unregistered, "attribution": attribution, "licence": licence,
             "site": prog["site"], "feed": prog["feed"],

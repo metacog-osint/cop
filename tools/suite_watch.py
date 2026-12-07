@@ -47,6 +47,8 @@ It checks these things the picture cannot say about itself:
   An entry may instead name any problem by its id ("problem": "lint:wake", a reason and an until date, and optionally
   a phrase its text must hold), so a standing problem that its program is fixing does not turn every run red; it too
   is printed on an "accepted:" line and lapses at its date (ideas#818).
+  18. A feed-time program reads fresh but its newest item (health.json's newest_item) is older than the
+     items_max_hours config/programs.json gives it: frozen data behind a moving feed time (since 7 Dec 2026).
 
 Each problem has a stable id made where it is found (the check, the program, the source where there is one:
 `state:vigil`, `dropped:elements`, `unread:blackout:ioda-gatech`, `lint:launch`, `empty:orbit`,
@@ -198,6 +200,19 @@ def accept_problems(problems, entries, now, notes=None):
     return kept
 
 
+def check_frozen(prog, now):
+    """A feed-time program that reads fresh while its newest item is older than its items_max_hours."""
+    limit, newest = prog.get("items_max_hours"), prog.get("newest_item")
+    if prog.get("state") != "fresh" or not limit or not newest or now is None:
+        return []
+    age = (now - when(newest)).total_seconds() / 3600
+    if age <= limit:
+        return []
+    pid = prog.get("id") or prog.get("name")
+    return [Problem(f"{prog.get('name') or pid}: reads fresh but its newest item is {age / 24:.0f} days old "
+                    f"(limit {limit / 24:.0f} days)", f"frozen:{pid}", waits=True)]
+
+
 def check_health(health, accepted=(), now=None, notes=None):
     """Problems from COP's health.json: every program whose feed had items the build left out as malformed.
     A listed source documented in `accepted` and reading as documented is not a problem; it is added to `notes`."""
@@ -227,6 +242,7 @@ def check_health(health, accepted=(), now=None, notes=None):
         if prog.get("state") == "fresh" and prog.get("items") == 0:
             problems.append(Problem(f"{prog.get('name') or prog.get('id')}: reads fresh but has no items",
                                     f"empty:{pid}", waits=True))
+        problems += check_frozen(prog, now)
         sources = prog.get("sources")
         for s in (sources.get("not_read") or []) if isinstance(sources, dict) else []:
             if not isinstance(s, dict):
