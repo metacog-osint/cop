@@ -64,10 +64,10 @@ jobs:
     # under two minutes.
     timeout-minutes: 32
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
@@ -113,7 +113,10 @@ jobs:
       - name: Share card (link-preview image; falls back to site/card-fallback.png, never fails the build)
         run: python tools/card.py --stamp-page
       - name: Keep today's snapshot
+        id: keep_snapshot
         timeout-minutes: 3
+        # An archive step never holds the site back: a release API failure here fails the run after the deploy.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -669,6 +672,12 @@ jobs:
       # nothing new to keep). These are COP's own outputs and copies of public files, so nothing is redacted and the
       # archived bytes match the public copy. Each lane is tried even if another failed; any failure turns the run
       # red after the live site is updated.
+      - name: Today's snapshot was kept (fails the run after the deploy if not)
+        if: ${{ !cancelled() && steps.keep_snapshot.outcome == 'failure' }}
+        timeout-minutes: 1
+        run: |
+          echo "::error::Keep today's snapshot failed, so the release snapshots-YYYY-MM lacks this build's copy (see that step)"
+          exit 1
       - name: Private archive (build outputs and history, to tic-archive; checks the snapshots and site lanes)
         if: ${{ !cancelled() }}
         timeout-minutes: 5

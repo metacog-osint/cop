@@ -273,12 +273,19 @@ def read_interference(mem, area, today, index, detail, shapes):
 
 def dated_events(mem, area, layer, wanted):
     """One (report, day) pair per report on each wanted day, so one report under two ids counts once."""
-    program, dated = LAYER_PROGRAM[layer], set()
+    program, dated, alerts = LAYER_PROGRAM[layer], set(), {}
     for k, r in mem["subjects"].items():
         if r["p"] != program or not in_family(k, r, layer) or not in_area(k, r, area, layer):
             continue
+        if k.startswith("cordon:alert:"):
+            # An embassy alert re-dated on a later day is the same alert: it counts on its first date only, as
+            # triage counts it (alert_first_dated). memory.fold keeps every date it has carried.
+            same, first = _same(k, r), min(r["at"], default=None)
+            if first and (same not in alerts or first < alerts[same]):
+                alerts[same] = first
+            continue
         dated |= {(_same(k, r), d) for d in r["at"] if d in wanted}
-    return dated
+    return dated | {(same, d) for same, d in alerts.items() if d in wanted}
 
 
 def read_count(mem, area, layer, today, through, index, detail):

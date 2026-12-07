@@ -1016,5 +1016,58 @@ class GdeltVoice(unittest.TestCase):
             self.assertLess(path.stat().st_size, 20000)
 
 
+class Review818(unittest.TestCase):
+    """Fixes from the 7 Dec 2026 review (ideas#818)."""
+
+    def test_a_month_item_dated_late_in_the_month_does_not_stop_the_build(self):
+        for day in (29, 30, 31):
+            got = snap.covered_until({"data_as_of": f"2027-01-{day}T00:00:00Z", "data_as_of_precision": "month"},
+                                     datetime(2027, 6, 1, tzinfo=timezone.utc))
+            self.assertEqual(got, datetime(2027, 2, 1, tzinfo=timezone.utc))
+
+    def test_a_future_time_is_not_freshness(self):
+        self.assertIsNone(snap.covered_until({"data_as_of": "2027-12-01T00:00:00Z"}, NOW))
+        stale = health_of(build()[2], "watchfloor")["age_hours"]
+
+        def future(f):
+            extra = copy.deepcopy(f["watchfloor"]["features"][0])
+            extra["properties"].update({"id": extra["properties"]["id"] + "-future", "data_as_of": "2027-12-01T00:00:00Z"})
+            f["watchfloor"]["features"].append(extra)
+        got = health_of(build(mutate=future)[2], "watchfloor")["age_hours"]
+        self.assertEqual(got, stale)
+        self.assertGreaterEqual(got, 0)
+
+    def test_an_ended_item_is_never_a_pick(self):
+        self.assertTrue(snap.no_longer_current({"last_change": "ended"}, NOW))
+        self.assertFalse(snap.no_longer_current({"last_change": "new"}, NOW))
+
+    def test_a_second_item_with_the_same_id_is_dropped(self):
+        f = {"type": "Feature", "geometry": None, "properties": {"id": "vigil:x:1"}}
+        kept, _, dropped = snap.sift([f, copy.deepcopy(f)], "vigil")
+        self.assertEqual(len(kept), 1)
+        self.assertEqual([(d["id"], d["index"]) for d in dropped], [("vigil:x:1", 1)])
+        self.assertIn("already has this id", dropped[0]["reason"])
+
+    def test_the_card_link_must_be_https(self):
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        self.assertIn("const href = [p.link, p.visual && p.visual.url].find(https) || prog.site;", js)
+        self.assertNotIn("const href = p.link ||", js)
+
+    def test_keeping_the_snapshot_never_holds_the_deploy_back(self):
+        wf = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        keep = wf[wf.index("- name: Keep today's snapshot"):]
+        keep = keep[:keep.index("run:")]
+        self.assertIn("continue-on-error: true", keep)
+        self.assertIn("steps.keep_snapshot.outcome == 'failure'", wf[wf.index("- name: Deploy site/"):])
+
+    def test_actions_are_pinned_by_commit(self):
+        import re
+        for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
+            for use in re.findall(r"uses:\s*(\S+)", wf.read_text(encoding="utf-8")):
+                if use.startswith("metacog-osint/"):
+                    continue          # the suite's own reusable workflows
+                self.assertRegex(use, r"@[0-9a-f]{40}$", f"{wf.name}: {use}")
+
+
 if __name__ == "__main__":
     unittest.main()
