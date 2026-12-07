@@ -537,6 +537,24 @@ class MoreChecks(unittest.TestCase):
         self.assertEqual([p.id for p in watch.check_ledger(doc("2026-11-14T10:00:00Z"), NOW)], ["ledger-age"])
         self.assertEqual([p.id for p in watch.check_ledger({"assets": []}, NOW)], ["ledger-no-state"])
 
+    def test_a_stopped_triage_log_is_a_problem(self):
+        doc = {"assets": [{"name": "state.json.gz", "updated_at": "2026-11-14T10:00:00Z"}]}
+        got = watch.check_ledger(doc, NOW, name="triage log", key="triage-log")
+        self.assertEqual([p.id for p in got], ["triage-log-age"])
+        self.assertIn("triage log", got[0])
+        self.assertEqual([p.id for p in watch.check_ledger({}, NOW, name="triage log", key="triage-log")],
+                         ["triage-log-no-state"])
+
+    def test_a_missing_daily_brief_is_a_waiting_problem(self):
+        day = datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)
+        has = {"briefs": [{"day": "2026-12-07"}, {"day": "2026-12-06"}]}
+        old = {"briefs": [{"day": "2026-12-06"}]}
+        self.assertEqual(watch.check_brief(has, day), [])
+        got = watch.check_brief(old, day)
+        self.assertEqual([(p.id, p.waits) for p in got], [("brief-late", True)])
+        self.assertEqual(watch.check_brief(old, day.replace(hour=13)), [], "not due before 14:00 UTC")
+        self.assertEqual([p.id for p in watch.check_brief({}, day)], ["brief-late"])
+
     def test_a_server_that_does_not_answer_is_a_waiting_problem(self):
         [p] = watch.check_mcp("http://127.0.0.1:1/mcp")
         self.assertEqual((p.id, p.waits), ("mcp-down", True))

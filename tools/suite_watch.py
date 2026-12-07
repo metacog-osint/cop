@@ -36,7 +36,11 @@ It checks these things the picture cannot say about itself:
   14. A join file the build removes when its join fails (JOIN_FILES, beside the snapshot or in --joins) cannot be
      read, names no build time, or is older than the snapshot read (since 7 Dec 2026).
   15. picks.json (beside the snapshot, or in --joins) holds no picks (since 7 Dec 2026).
-  13 to 15 are read only when the snapshot is an address, or when --programs or --joins names them.
+  16. The triage log's state.json.gz, an asset of the GitHub release "triage-log" (--triage-log), was last written
+     more than --ledger-hours ago, or the release has none: the build only warns when its upload fails (since 7 Dec 2026).
+  17. No daily brief for today's UTC day in brief/briefs.json (--briefs) at or after --brief-hour UTC, 14: the brief is
+     written by the first build after 12:00 UTC, and the build only warns when it cannot be kept (since 7 Dec 2026).
+  13 to 17 are read only when the snapshot is an address, or when --programs, --joins, --triage-log or --briefs names them.
   A source named in config/watch_accepted.json (a reason, a state, a phrase its detail must hold, and an `until` date)
   is not a problem while it reads exactly as documented and the date has not passed: the run says so on its own line
   ("accepted: ...") and passes. Any other state or detail, or a lapsed date, is a problem again (25 Nov 2026).
@@ -91,6 +95,9 @@ UNREAD_RUNS = 2         # a listed source not read this many runs in a row (the 
 TRIAGE_LATE_MINUTES = 10.0  # triage.json is written by the same build; a read during a deploy can differ
 LEDGER = "https://api.github.com/repos/metacog-osint/cop/releases/tags/ledger"
 LEDGER_HOURS = 6.0      # written by every build, so the same limit as the snapshot's age
+TRIAGE_LOG = "https://api.github.com/repos/metacog-osint/cop/releases/tags/triage-log"
+BRIEFS = "https://cop.theintelligence.company/brief/briefs.json"
+BRIEF_HOUR = 14         # UTC; the day's brief is written by the first build after 12:00 UTC
 MCP = "https://cop.theintelligence.company/mcp"
 JOIN_FILES = ("three-signal", "direction", "lanes", "red-river", "hormuz-stream")  # site/data/<name>.json
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "programs.json"
@@ -317,18 +324,32 @@ def check_picks(doc):
     return [Problem("COP: picks.json holds no picks", "picks-empty", waits=True)]
 
 
-def check_ledger(doc, now, max_hours=LEDGER_HOURS):
-    """Problems from the ledger release's API document: no state.json.gz, or one written too long ago."""
+def check_ledger(doc, now, max_hours=LEDGER_HOURS, name="suite ledger", key="ledger"):
+    """Problems from a log release's API document (the suite ledger, or the triage log with name and key): no
+    state.json.gz, or one written too long ago."""
     assets = doc.get("assets") if isinstance(doc, dict) else None
     written = [when(a.get("updated_at")) for a in assets or []
                if isinstance(a, dict) and a.get("name") == "state.json.gz"]
     if not written or written[0] is None:
-        return [Problem("COP: the ledger release has no state.json.gz with a time, so the ledger was not checked",
-                        "ledger-no-state")]
+        return [Problem(f"COP: the {name} release has no state.json.gz with a time, so the {name} was not checked",
+                        f"{key}-no-state")]
     if now - written[0] > timedelta(hours=max_hours):
-        return [Problem(f"COP: the suite ledger was last written {(now - written[0]).total_seconds() / 3600:.1f} h "
-                        f"ago (limit {max_hours:g} h)", "ledger-age")]
+        return [Problem(f"COP: the {name} was last written {(now - written[0]).total_seconds() / 3600:.1f} h "
+                        f"ago (limit {max_hours:g} h)", f"{key}-age")]
     return []
+
+
+def check_brief(doc, now, hour=BRIEF_HOUR):
+    """A problem when, at or after hour UTC, briefs.json holds no brief for today's UTC day."""
+    if now.hour < hour:
+        return []
+    briefs = doc.get("briefs") if isinstance(doc, dict) else None
+    days = {b.get("day") for b in briefs or [] if isinstance(b, dict)}
+    today = f"{now:%Y-%m-%d}"
+    if today in days:
+        return []
+    return [Problem(f"COP: no daily brief for {today} at {now:%H:%M}Z (it is written after 12:00 UTC)",
+                    "brief-late", waits=True)]
 
 
 def ask_mcp(url, method, params):
@@ -462,6 +483,11 @@ def main(argv=None):
     ap.add_argument("--ledger", help=f"the ledger release's API document, file or address (default {LEDGER}, "
                                      "read only when the snapshot is an address)")
     ap.add_argument("--ledger-hours", type=float, default=LEDGER_HOURS)
+    ap.add_argument("--triage-log", help=f"the triage-log release's API document, file or address (default "
+                                         f"{TRIAGE_LOG}, read only when the snapshot is an address)")
+    ap.add_argument("--briefs", help=f"COP's briefs.json, file or address (default {BRIEFS}, read only when the "
+                                     "snapshot is an address)")
+    ap.add_argument("--brief-hour", type=int, default=BRIEF_HOUR)
     ap.add_argument("--mcp", help=f"COP's MCP server (default {MCP}, asked only when the snapshot is an address)")
     ap.add_argument("--programs", help="the programs the snapshot must hold (default config/programs.json, checked "
                                        "only when the snapshot is an address)")
@@ -541,6 +567,20 @@ def main(argv=None):
         except Exception as e:
             problems.append(Problem(f"COP: the ledger release could not be read ({type(e).__name__}: {e}), "
                                     "so its age was not checked", "ledger-unreadable", waits=True))
+    triage_log = a.triage_log or (TRIAGE_LOG if live else None)
+    if triage_log:
+        try:
+            problems += check_ledger(read_json(triage_log), now, a.ledger_hours, "triage log", "triage-log")
+        except Exception as e:
+            problems.append(Problem(f"COP: the triage-log release could not be read ({type(e).__name__}: {e}), "
+                                    "so its age was not checked", "triage-log-unreadable", waits=True))
+    briefs = a.briefs or (BRIEFS if live else None)
+    if briefs:
+        try:
+            problems += check_brief(read_json(briefs), now, a.brief_hour)
+        except Exception as e:
+            problems.append(Problem(f"COP: briefs.json could not be read ({type(e).__name__}: {e}), "
+                                    "so the daily brief was not checked", "brief-unreadable", waits=True))
     mcp = a.mcp or (MCP if live else None)
     if mcp:
         problems += check_mcp(mcp)
