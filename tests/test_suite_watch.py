@@ -549,5 +549,34 @@ class MoreChecks(unittest.TestCase):
             self.assertIn("triage.json could not be read", out)
 
 
+class AcceptProblem(unittest.TestCase):
+    """ideas#818 E1: a standing problem can be accepted by its id, with a reason and an until date."""
+    NOW = datetime(2026, 12, 7, 20, 0, tzinfo=timezone.utc)
+
+    def entries(self, **extra):
+        e = {"problem": "lint:wake", "reason": "Wake is fixing its data_as_of order", "until": "2026-12-14", **extra}
+        good, bad = watch.load_accepted({"accepted": [e]})
+        self.assertEqual(bad, [])
+        return good
+
+    def test_a_named_problem_is_accepted_until_its_date(self):
+        p = watch.Problem("Wake: 7 contract lint errors in its feed", "lint:wake")
+        notes = []
+        self.assertEqual(watch.accept_problems([p], self.entries(), self.NOW, notes), [])
+        self.assertTrue(notes[0].startswith("accepted: Wake: 7 contract lint errors"))
+        later = self.NOW + timedelta(days=8)
+        self.assertEqual(watch.accept_problems([p], self.entries(), later), [p])
+
+    def test_another_id_or_text_is_still_a_problem(self):
+        other = watch.Problem("Headwind: 1 contract lint error in its feed", "lint:headwind")
+        self.assertEqual(watch.accept_problems([other], self.entries(), self.NOW), [other])
+        p = watch.Problem("Wake: 7 contract lint errors (first: geometry)", "lint:wake")
+        self.assertEqual(watch.accept_problems([p], self.entries(detail_has="later than published_at"), self.NOW), [p])
+
+    def test_a_problem_entry_without_a_reason_accepts_nothing(self):
+        good, bad = watch.load_accepted({"accepted": [{"problem": "lint:wake", "until": "2026-12-14"}]})
+        self.assertEqual((good, [b.id for b in bad]), ([], ["accepted-entry:0"]))
+
+
 if __name__ == "__main__":
     unittest.main()

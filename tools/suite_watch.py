@@ -34,6 +34,9 @@ It checks these things the picture cannot say about itself:
   A source named in config/watch_accepted.json (a reason, a state, a phrase its detail must hold, and an `until` date)
   is not a problem while it reads exactly as documented and the date has not passed: the run says so on its own line
   ("accepted: ...") and passes. Any other state or detail, or a lapsed date, is a problem again (25 Nov 2026).
+  An entry may instead name any problem by its id ("problem": "lint:wake", a reason and an until date, and optionally
+  a phrase its text must hold), so a standing problem that its program is fixing does not turn every run red; it too
+  is printed on an "accepted:" line and lapses at its date (ideas#818).
 
 Each problem has a stable id made where it is found (the check, the program, the source where there is one:
 `state:vigil`, `dropped:elements`, `unread:blackout:ioda-gatech`, `lint:launch`, `empty:orbit`,
@@ -137,8 +140,10 @@ def load_accepted(doc):
                             "accepted-list")]
     good, problems = [], []
     for i, e in enumerate(entries):
-        ok = (isinstance(e, dict) and all(isinstance(e.get(k), str) and e.get(k).strip()
-                                          for k in ("program", "source", "state", "reason", "detail_has", "until"))
+        keys = (("problem", "reason", "until") if isinstance(e, dict) and "problem" in e
+                else ("program", "source", "state", "reason", "detail_has", "until"))
+        ok = (isinstance(e, dict) and all(isinstance(e.get(k), str) and e.get(k).strip() for k in keys)
+              and (e.get("detail_has") is None or isinstance(e.get("detail_has"), str))
               and when(e["until"] + "T00:00:00Z") is not None)
         if ok:
             good.append(e)
@@ -152,12 +157,29 @@ def accepted_by(entries, prog_id, src, now):
     """The entry that documents this source as it reads now (same program, source and state, its detail holding the
     phrase, `until` not yet over), or None."""
     for e in entries:
+        if "problem" in e:
+            continue
         end = when(e["until"] + "T00:00:00Z")
         if (e["program"] == prog_id and e["source"] == src.get("id") and e["state"] == src.get("state")
                 and e["detail_has"].lower() in str(src.get("detail") or "").lower()
                 and now is not None and end is not None and now < end + timedelta(days=1)):
             return e
     return None
+
+
+def accept_problems(problems, entries, now, notes=None):
+    """The problems no "problem" entry accepts. An entry accepts a problem with its id, while `until` is not over
+    and the problem's text holds `detail_has` when the entry gives one; each one accepted is added to `notes`."""
+    kept = []
+    for p in problems:
+        doc = next((e for e in entries if e.get("problem") == getattr(p, "id", None)
+                    and (not e.get("detail_has") or e["detail_has"].lower() in str(p).lower())
+                    and now is not None and now < when(e["until"] + "T00:00:00Z") + timedelta(days=1)), None)
+        if doc is None:
+            kept.append(p)
+        elif notes is not None:
+            notes.append(f"accepted: {p} until {doc['until']}: {doc['reason']}")
+    return kept
 
 
 def check_health(health, accepted=(), now=None, notes=None):
@@ -452,6 +474,7 @@ def main(argv=None):
     mcp = a.mcp or (MCP if live else None)
     if mcp:
         problems += check_mcp(mcp)
+    problems = accept_problems(problems, accepted, now, notes)
     preface = []
     if a.state:
         state = read_state(a.state, now)
