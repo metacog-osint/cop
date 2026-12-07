@@ -129,5 +129,20 @@ class Direction(unittest.TestCase):
         self.assertTrue(gate.review(d.JOIN, doc)["may_publish"], "pick ids are not citations of the join")
 
 
+class Review818(unittest.TestCase):
+    def test_a_re_dated_alert_counts_on_its_first_date_only(self):
+        """ideas#818 C2: memory.fold keeps every date an alert has carried; direction counts the first, as triage."""
+        area = {"worldwide": True}
+        r = {"p": "cordon", "c": ["QA"], "t": "Security Alert: Doha", "at": ["2026-11-20", "2026-11-26", "2026-12-02"]}
+        mem = {"subjects": {"cordon:alert:QA:1": r}}
+        layer = next(k for k, v in d.LAYER_PROGRAM.items() if v == "cordon")
+        if not d.in_family("cordon:alert:QA:1", r, layer):
+            self.skipTest("the notices layer does not take this title")
+        late = d.dated_events(mem, area, layer, {"2026-11-26", "2026-12-02"})
+        self.assertEqual(late, set())
+        first = d.dated_events(mem, area, layer, {"2026-11-20", "2026-11-26", "2026-12-02"})
+        self.assertEqual({day for _, day in first}, {"2026-11-20"})
+
+
 if __name__ == "__main__":
     unittest.main()

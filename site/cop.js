@@ -594,7 +594,9 @@ function renderCard(f) {
         ...(here.length > shown.length ? [h("li", {}, h("button", { type: "button", class: "chip",
           onclick: () => { state.hereAll = true; renderCard(f); } }, `Show ${here.length - shown.length} more`))] : []))));
   }
-  const href = p.link || (p.visual && p.visual.url) || prog.site;
+  // Only an https link from a feed becomes the card's link, as the source page above requires.
+  const https = (u) => typeof u === "string" && /^https:\/\//.test(u);
+  const href = [p.link, p.visual && p.visual.url].find(https) || prog.site;
   card.append(shareBlock(p, prog, [...badges.children].map((e) => e.textContent), pubs));
   card.append(h("a", { class: "card-open", href, rel: "noopener" }, `Open in ${prog.name} →`));
   renderTimes(card);

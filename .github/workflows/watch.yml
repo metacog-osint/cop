@@ -47,11 +47,11 @@ jobs:
     timeout-minutes: 3
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
       - name: Earlier runs' item counts
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: dq-state.json
           key: dq-state-${{ github.run_id }}
@@ -60,7 +60,7 @@ jobs:
         run: python tools/data_quality.py --state dq-state.json || true
       - name: Keep this run's item counts
         if: always() && hashFiles('dq-state.json') != ''
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: dq-state.json
           key: dq-state-${{ github.run_id }}
@@ -68,11 +68,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
       - name: What the last run saw
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: watch-state.json
           key: watch-state-${{ github.run_id }}
@@ -85,7 +85,7 @@ jobs:
         run: python tools/suite_watch.py --state watch-state.json $TEST_FAILURE
       - name: Remember what this run saw
         if: always() && hashFiles('watch-state.json') != ''
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: watch-state.json
           key: watch-state-${{ github.run_id }}
