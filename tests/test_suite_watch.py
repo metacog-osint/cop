@@ -549,6 +549,37 @@ class MoreChecks(unittest.TestCase):
             self.assertIn("triage.json could not be read", out)
 
 
+class WhatTheWatchMissed(unittest.TestCase):
+    GEN = "2026-11-14T20:20:00Z"
+
+    def test_a_configured_program_missing_from_the_snapshot_is_named(self):
+        [p] = watch.check_missing({"cop_programs": {"vigil": {}}}, ["vigil", "relief"])
+        self.assertEqual((p.id, p.waits), ("missing:relief", True))
+
+    def test_a_join_file_must_come_from_the_picture(self):
+        self.assertEqual(watch.check_join("direction", {"generated_at": self.GEN}, self.GEN), [])
+        self.assertEqual(watch.check_join("lanes", {"generated_at": "2026-11-14T20:25:00Z"}, self.GEN), [])
+        for doc in ({}, {"snapshot_generated_at": "2026-11-14T18:20:00Z"}):
+            self.assertEqual([p.id for p in watch.check_join("red-river", doc, self.GEN)], ["join:red-river"])
+
+    def test_empty_picks_are_a_problem(self):
+        self.assertEqual(watch.check_picks({"picks": [1]}), [])
+        self.assertEqual([p.id for p in watch.check_picks({"picks": []})], ["picks-empty"])
+
+    def test_a_removed_join_file_fails_the_run(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            code, out = run(Path(d), snap(), health(), ["--joins", str(Path(d) / "nowhere")])
+        self.assertEqual(code, 1)
+        self.assertIn("direction.json could not be read", out)
+
+    def test_a_tool_that_errors_is_a_problem_though_initialize_answers(self):
+        from unittest import mock
+        answers = ['{"result":{"serverInfo":{}}}', '{"result":{"content":[],"isError":true}}']
+        with mock.patch.object(watch, "ask_mcp", side_effect=answers):
+            self.assertEqual([p.id for p in watch.check_mcp("u")], ["mcp-tools"])
+
+
 class AcceptProblem(unittest.TestCase):
     """ideas#818 E1: a standing problem can be accepted by its id, with a reason and an until date."""
     NOW = datetime(2026, 12, 7, 20, 0, tzinfo=timezone.utc)
