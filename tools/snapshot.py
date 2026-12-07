@@ -381,6 +381,24 @@ def unsound(feature):
     return None
 
 
+# A last good copy is kept while a feed is down, drawn grey, but not for ever: once its newest item is older than this
+# many times the program's stale window, its items are retired from the picture (health counts them as "retired").
+# The archived daily snapshots keep them.
+RETIRE_MULTIPLE = 7
+
+
+def foreign_prefix(iid, pid):
+    """The other program whose id prefix ("<id>:" or "<id>-") this item id carries, else None."""
+    if not pid or not isinstance(iid, str):
+        return None
+    low = iid.lower()
+    for prog in CONFIG["programs"]:
+        other = prog["id"]
+        if other != pid and low.startswith((other + ":", other + "-")):
+            return other
+    return None
+
+
 def sift(features, pid=None, rev=None):
     """(the features COP can carry, their lint problems, one row for each it left out).
 
@@ -394,6 +412,8 @@ def sift(features, pid=None, rev=None):
         why, found = unsound(f), []
         if why is None and f["properties"]["id"] in seen:
             why = "another item in this feed already has this id"
+        if why is None and foreign_prefix(f["properties"]["id"], pid):
+            why = f"its id carries another program's prefix ({foreign_prefix(f['properties']['id'], pid)})"
         if why is None:
             try:
                 found = contract.check(f, rev=rev)
@@ -534,7 +554,7 @@ def build(feeds, reports, previous, now):
     for prog in CONFIG["programs"]:
         pid = prog["id"]
         feed, rep = feeds.get(pid), reports[pid]
-        from_previous = False
+        from_previous, retired = False, 0
         if feed is not None:
             items, problems, dropped = sift(features_of(feed), pid, rev=header_text(feed.get("contract_rev")))
             lint, notes = lint_feed(feed, problems)
@@ -546,6 +566,9 @@ def build(feeds, reports, previous, now):
             off = {}
             sources = ((previous.get("cop_programs") or {}).get(pid) or {}).get("sources") if prog.get("source_health") else None
             items = [f for f in previous_items if f["properties"].get("cop_program") == pid]
+            kept_until = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
+            if kept_until and (now - kept_until).total_seconds() / 3600 > RETIRE_MULTIPLE * prog["stale_hours"]:
+                retired, items = len(items), []
             dropped = [d for d in previous_dropped if d["program"] == pid]
             from_previous = bool(items)
             lint, rev = None, None
@@ -595,6 +618,7 @@ def build(feeds, reports, previous, now):
             attributions.append(attribution)
         health.append({
             "id": pid, "name": prog["name"], "state": state, "fetch": rep, "from_previous": from_previous,
+            "retired": retired,
             "items": len(items), "anomalies": sum(1 for i in items if i.get("properties", {}).get("tier") == "anomaly"),
             "placed": sum(1 for i in items if i.get("geometry")),
             "data_as_of": iso(newest) if newest else None, "age_hours": age,
