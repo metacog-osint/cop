@@ -120,7 +120,7 @@ def pushes() -> dict[str, str]:
     """{branch: the file its step builds the pushed commit from} for every git push in the build job."""
     out = {}
     for text in STEPS.values():
-        for m in re.finditer(r'git push origin "\$COMMIT:refs/heads/([\w-]+)"', text):
+        for m in re.finditer(r'\bpush origin "\$COMMIT:refs/heads/([\w-]+)"', text):
             (log,) = re.findall(r"\bLOG=(\S+?);", text)
             out[m.group(1)] = log
     return out

@@ -1048,6 +1048,30 @@ class Review818(unittest.TestCase):
         self.assertEqual([(d["id"], d["index"]) for d in dropped], [("vigil:x:1", 1)])
         self.assertIn("already has this id", dropped[0]["reason"])
 
+    def test_an_id_with_another_programs_prefix_is_dropped(self):
+        f = {"type": "Feature", "geometry": None, "properties": {"id": "vigil:claim:1"}}
+        kept, _, dropped = snap.sift([f], "noisefloor")
+        self.assertEqual(kept, [])
+        self.assertIn("another program's prefix (vigil)", dropped[0]["reason"])
+        g = {"type": "Feature", "geometry": None, "properties": {"id": "noisefloor-event-1"}}
+        self.assertEqual(snap.foreign_prefix("noisefloor-event-1", "noisefloor"), None)
+        self.assertEqual(snap.foreign_prefix("vigil:x", "vis"), "vigil")
+        self.assertEqual(snap.foreign_prefix("vis:x", "vigil"), "vis")
+        self.assertEqual(snap.foreign_prefix("UT-1", "undertow"), None)
+        self.assertEqual(len(snap.sift([g], "noisefloor")[0]), 1)
+
+    def test_a_last_good_copy_retires_after_its_cap(self):
+        prev, _, _, _ = build()
+        prog = next(p for p in snap.CONFIG["programs"] if p["id"] == "noisefloor")
+        later = NOW + timedelta(hours=snap.RETIRE_MULTIPLE * prog["stale_hours"] + 200)
+        today, _, health, _ = build(dead=("noisefloor",), previous=prev, now=later)
+        h = health_of(health, "noisefloor")
+        self.assertEqual((h["state"], h["items"], h["from_previous"]), ("stale", 0, False))
+        self.assertGreater(h["retired"], 0)
+        self.assertFalse([f for f in today["features"] if f["properties"]["cop_program"] == "noisefloor"])
+        soon = build(dead=("noisefloor",), previous=prev, now=NOW + timedelta(hours=1))[2]
+        self.assertEqual(health_of(soon, "noisefloor")["retired"], 0)
+
     def test_the_card_link_must_be_https(self):
         js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
         self.assertIn("const href = [p.link, p.visual && p.visual.url].find(https) || prog.site;", js)
@@ -1059,6 +1083,20 @@ class Review818(unittest.TestCase):
         keep = keep[:keep.index("run:")]
         self.assertIn("continue-on-error: true", keep)
         self.assertIn("steps.keep_snapshot.outcome == 'failure'", wf[wf.index("- name: Deploy site/"):])
+
+    def test_the_build_keeps_no_git_credentials(self):
+        wf = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        self.assertIn("persist-credentials: false", wf.split("actions/setup-python")[0])
+        self.assertNotIn("git push", wf)
+        self.assertEqual(wf.count("PUSH_TOKEN: ${{ github.token }}"), 2)
+        self.assertEqual(wf.count('push origin "$COMMIT:refs/heads/'), 2)
+
+    def test_the_ledger_never_starts_over_beside_day_files(self):
+        wf = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        step = wf.split("- name: Suite ledger")[1].split("- name:")[0]
+        state, rest = step.split('grep -qx "state.json.gz"')[1].split('FIRST="--first"', 1)
+        self.assertIn("jsonl", state)
+        self.assertIn("fail ", state)
 
     def test_actions_are_pinned_by_commit(self):
         import re
