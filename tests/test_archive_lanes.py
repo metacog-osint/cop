@@ -478,6 +478,20 @@ class TestEveryBuildFileIsArchived(unittest.TestCase):
                     out[tag.name[len(PROGRAM) + 1:].rsplit("-", 2)[0]] = p.name
         return out
 
+    def test_truncated_tar_is_an_archive_error(self):
+        """A cut-off tar asset fails the restore with ArchiveError (exit 1), not a raw tarfile or zlib error."""
+        store = self.work / "cut-store"
+        shutil.copytree(self.store, store)
+        lane = "snapshots"
+        (argv,) = [a for a in put_calls() if lane_of(a) == lane]
+        tar = next(p for t in store.iterdir() if t.name.startswith(f"{PROGRAM}-{lane}-")
+                   for p in t.iterdir() if p.name.endswith(".tar.gz"))
+        data = tar.read_bytes()
+        tar.write_bytes(data[: len(data) // 2])
+        dest = self.work / "cut-dest"
+        cmd = ["restore", "--program", PROGRAM, "--lane", lane, "--dest", str(dest)]
+        self.assertEqual(run_archive(cmd, self.root, store), 1)
+
     def test_every_put_succeeded(self):
         self.assertEqual(self.results, {"snapshots": 0, "run": 0, "site": 0, "history": 0})
         tags = {t.name for t in self.store.iterdir()}

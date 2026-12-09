@@ -559,21 +559,24 @@ class Archive:
                 members.setdefault(f["member"], []).append((out, f["sha256"]))
             for (release, asset), members in wanted.items():
                 left = dict(members)
-                with tarfile.open(self.store.download(release, asset, work), "r|gz") as tf:
-                    for ti in tf:
-                        outs = left.pop(ti.name, None)
-                        if outs is None:
-                            continue
-                        r = tf.extractfile(ti)
-                        data = r.read() if r else b""
-                        digest = hashlib.sha256(data).hexdigest()
-                        for out, sha in outs:
-                            if digest != sha:
-                                raise ArchiveError(f"sha256 mismatch for a member of {asset}")
-                            out.parent.mkdir(parents=True, exist_ok=True)
-                            out.write_bytes(data)
-                        if not left:
-                            break
+                try:
+                    with tarfile.open(self.store.download(release, asset, work), "r|gz") as tf:
+                        for ti in tf:
+                            outs = left.pop(ti.name, None)
+                            if outs is None:
+                                continue
+                            r = tf.extractfile(ti)
+                            data = r.read() if r else b""
+                            digest = hashlib.sha256(data).hexdigest()
+                            for out, sha in outs:
+                                if digest != sha:
+                                    raise ArchiveError(f"sha256 mismatch for a member of {asset}")
+                                out.parent.mkdir(parents=True, exist_ok=True)
+                                out.write_bytes(data)
+                            if not left:
+                                break
+                except (tarfile.TarError, EOFError, zlib.error) as e:   # a truncated or corrupt stream
+                    raise ArchiveError(f"cannot read {asset}: {e}") from e
                 if left:
                     raise ArchiveError(f"{len(left)} member(s) missing from {asset}")
         log(f"restored snapshot {doc['stamp']} of {self.prefix}*: {len(doc['files'])} files")
