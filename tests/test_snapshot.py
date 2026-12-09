@@ -1133,5 +1133,53 @@ class FreshnessAndSift(unittest.TestCase):
                 self.assertRegex(use, r"@[0-9a-f]{40}$", f"{wf.name}: {use}")
 
 
+class SameLaunch(unittest.TestCase):
+    """Launch's flown-launch items (launch-1.4) and Orbit's launch items name the same launches while both run."""
+
+    @staticmethod
+    def add_flown(f, tag="2026-255", iid="launch:flown:ll2:abc"):
+        base = next(x for x in f["launch"]["features"] if x["properties"]["id"].startswith("launch:upcoming:ll2:"))
+        item = copy.deepcopy(base)
+        item["properties"].update({"id": iid, "subject_id": iid, "measures": {"gcat_tag": tag, "provisional": False}})
+        f["launch"]["features"].append(item)
+
+    def test_orbits_copy_gives_way_to_launchs(self):
+        before, _, health0, _ = build()
+        today, _, health, _ = build(mutate=self.add_flown)
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("launch:flown:ll2:abc", ids)
+        self.assertNotIn("orbit:launch:2026-255", ids)
+        self.assertIn("orbit:launch:2026-254", ids)
+        row = next(d for d in today["dropped"] if d["id"] == "orbit:launch:2026-255")
+        self.assertEqual((row["program"], row["index"]), ("orbit", None))
+        self.assertIn("launch:flown:ll2:abc", row["reason"])
+        self.assertEqual(len(today["features"]), sum(health_of(health, p)["items"] for p in IDS))
+        self.assertEqual(health_of(health, "orbit")["items"], health_of(health0, "orbit")["items"] - 1)
+        # Not a malformed item: the dropped-items log does not take it, and Orbit's dropped count is unchanged.
+        self.assertEqual(health_of(health, "orbit")["dropped"], health_of(health0, "orbit")["dropped"])
+        f, _ = feeds()
+        self.add_flown(f)
+        self.assertFalse([r for r in snap.dropped_rows(today, f, NOW) if r.get("id") == "orbit:launch:2026-255"])
+
+    def test_without_a_flown_item_orbit_keeps_its_launches(self):
+        today, _, _, _ = build(mutate=lambda f: self.add_flown(f, tag="2099-001"))
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("orbit:launch:2026-255", ids)
+        self.assertFalse([d for d in today["dropped"] if str(d.get("id")).startswith("orbit:launch:")])
+
+    def test_a_dead_launch_feed_still_counts_its_last_copy(self):
+        prev, _, _, _ = build(mutate=self.add_flown)
+        today, _, _, _ = build(dead=("launch",), previous=prev)
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("launch:flown:ll2:abc", ids)
+        self.assertNotIn("orbit:launch:2026-255", ids)
+
+    def test_tags_are_read_as_orbit_writes_them(self):
+        items = [{"properties": {"id": "launch:flown:gcat:2026 S1", "measures": {"gcat_tag": "2026 S1"}}},
+                 {"properties": {"id": "launch:flown:ll2:x", "measures": {}}},
+                 {"properties": {"id": "launch:upcoming:ll2:y", "measures": {"gcat_tag": "2026-1"}}}]
+        self.assertEqual(snap.flown_launches(items), {"orbit:launch:2026-s1": "launch:flown:gcat:2026 S1"})
+
+
 if __name__ == "__main__":
     unittest.main()
