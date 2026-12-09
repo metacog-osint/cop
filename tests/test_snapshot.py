@@ -70,6 +70,18 @@ class Build(unittest.TestCase):
             self.assertTrue(h["attribution"], pid)
         self.assertEqual(len(today["features"]), sum(health_of(health, p)["items"] for p in IDS))
 
+    def test_orbit_ranks_breakups_first_then_counts_by_distance_from_expected(self):
+        orbit = next(p for p in snap.CONFIG["programs"] if p["id"] == "orbit")["strength"]
+        def count(value, expected):
+            return snap.strength({"id": "orbit:baseline:s:k", "signal": {"value": value, "expected": expected}}, orbit)
+        breakup = snap.strength({"id": "orbit:breakup:123"}, orbit)
+        self.assertEqual((breakup[2], count(3, 1.0)[2]), (0, 1))
+        self.assertEqual((count(3, 1.0)[0], count(3, 1.0)[3]), (3, 2.0))
+        self.assertEqual(count(0, 4)[3], 1.0, "a fall counts by its size")
+        self.assertEqual(count(2, 0)[3], 2.0, "an expected 0 divides by 1")
+        self.assertGreater(count(3, 1)[3], count(30, 20)[3], "relative, not raw")
+        self.assertEqual(snap.strength({"id": "orbit:launch:x"}, orbit), (None, None, None, None))
+
     def test_strength_can_rank_a_signed_measure_by_its_size(self):
         rules = [{"path": "measures.z", "abs": True, "label": "z-score {v} against its own range"}]
         fall, rise = {"measures": {"z": -3.1}}, {"measures": {"z": 2.4}}
@@ -214,7 +226,7 @@ class Build(unittest.TestCase):
         self.assertEqual(h["sources"], {"total": len(lanes), "not_read": [
             {"id": "ecb-eurofxref", "state": "failing", "detail": "29 currencies", "failures": None}]})
         self.assertEqual(today["cop_programs"]["headwind"]["sources"]["total"], len(lanes))
-        # A program whose feed has no health block (Launch) has no sources summary.
+        # A feed with no health block has no sources summary.
         self.assertNotIn("sources", health_of(health, "launch"))
 
     def test_a_prefix_key_registers_every_source_id_that_starts_with_it(self):
@@ -224,10 +236,16 @@ class Build(unittest.TestCase):
         self.assertFalse(snap.registered("no-such-source"))
 
     def test_source_health_on_for_every_program_but_those_without_a_health_block(self):
-        # Every program whose feed carries a per-source health block reads it. Watchfloor and Launch
-        # publish none today; turn it on for them when they do.
+        # Every program whose feed carries a per-source health block reads it. Watchfloor publishes
+        # none today; turn it on when it does.
         off = {p["id"] for p in snap.CONFIG["programs"] if not p.get("source_health")}
-        self.assertEqual(off, {"watchfloor", "launch"})
+        self.assertEqual(off, {"watchfloor"})
+        # Launch's health is keyed by lane, its items by source id.
+        launch = next(p for p in snap.CONFIG["programs"] if p["id"] == "launch")
+        lane_of = snap.history.mapped_lane(launch["lane_map"])
+        for source, lane in (("faa-tfr", "tfr"), ("faa-nms", "nms"), ("ll2-thespacedevs", "schedule"),
+                             ("rocketlaunch-live", "rll"), ("cordon-feed", "cordon")):
+            self.assertEqual(lane_of({"properties": {"sources": [{"id": source}]}}), lane)
 
     def test_dead_feed_keeps_last_good_copy_and_goes_grey(self):
         prev, _, _, _ = build()
@@ -674,6 +692,11 @@ class Card(unittest.TestCase):
         self.assertEqual(plain["age_hours"], 44.5)          # 30 Oct 00:00 to 31 Oct 20:30
         self.assertEqual(day["age_hours"], 20.5)            # the day ended 31 Oct 00:00
         self.assertEqual(day["data_as_of"], "2026-10-30T00:00:00Z", "health still reports the source's own time")
+        self.assertEqual(day["data_through"], "2026-10-31T00:00:00Z", "a day item's data runs through the end of its day")
+        self.assertEqual(plain["data_through"], "2026-10-30T00:00:00Z", "a moment is its own data_through")
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        self.assertIn("const through = (p) => p.data_through || p.data_as_of;", js, "the header compares data_through")
+        self.assertIn("timeEl(through(oldest))", js)
         future = health_of(build(mutate=lambda f: [i["properties"].update(
             {"data_as_of": "2026-10-31T00:00:00Z", "data_as_of_precision": "day"}) for i in f["watchfloor"]["features"]])[2],
             "watchfloor")
@@ -991,6 +1014,97 @@ class GdeltVoice(unittest.TestCase):
             doc = json.loads(path.read_text(encoding="utf-8"))
             self.assertTrue(doc["points"], "the fixtures hold placed anomalies")
             self.assertLess(path.stat().st_size, 20000)
+
+
+class Review818(unittest.TestCase):
+    """Fixes from the 7 Dec 2026 review (ideas#818)."""
+
+    def test_a_month_item_dated_late_in_the_month_does_not_stop_the_build(self):
+        for day in (29, 30, 31):
+            got = snap.covered_until({"data_as_of": f"2027-01-{day}T00:00:00Z", "data_as_of_precision": "month"},
+                                     datetime(2027, 6, 1, tzinfo=timezone.utc))
+            self.assertEqual(got, datetime(2027, 2, 1, tzinfo=timezone.utc))
+
+    def test_a_future_time_is_not_freshness(self):
+        self.assertIsNone(snap.covered_until({"data_as_of": "2027-12-01T00:00:00Z"}, NOW))
+        stale = health_of(build()[2], "watchfloor")["age_hours"]
+
+        def future(f):
+            extra = copy.deepcopy(f["watchfloor"]["features"][0])
+            extra["properties"].update({"id": extra["properties"]["id"] + "-future", "data_as_of": "2027-12-01T00:00:00Z"})
+            f["watchfloor"]["features"].append(extra)
+        got = health_of(build(mutate=future)[2], "watchfloor")["age_hours"]
+        self.assertEqual(got, stale)
+        self.assertGreaterEqual(got, 0)
+
+    def test_an_ended_item_is_never_a_pick(self):
+        self.assertTrue(snap.no_longer_current({"last_change": "ended"}, NOW))
+        self.assertFalse(snap.no_longer_current({"last_change": "new"}, NOW))
+
+    def test_a_second_item_with_the_same_id_is_dropped(self):
+        f = {"type": "Feature", "geometry": None, "properties": {"id": "vigil:x:1"}}
+        kept, _, dropped = snap.sift([f, copy.deepcopy(f)], "vigil")
+        self.assertEqual(len(kept), 1)
+        self.assertEqual([(d["id"], d["index"]) for d in dropped], [("vigil:x:1", 1)])
+        self.assertIn("already has this id", dropped[0]["reason"])
+
+    def test_an_id_with_another_programs_prefix_is_dropped(self):
+        f = {"type": "Feature", "geometry": None, "properties": {"id": "vigil:claim:1"}}
+        kept, _, dropped = snap.sift([f], "noisefloor")
+        self.assertEqual(kept, [])
+        self.assertIn("another program's prefix (vigil)", dropped[0]["reason"])
+        g = {"type": "Feature", "geometry": None, "properties": {"id": "noisefloor-event-1"}}
+        self.assertEqual(snap.foreign_prefix("noisefloor-event-1", "noisefloor"), None)
+        self.assertEqual(snap.foreign_prefix("vigil:x", "vis"), "vigil")
+        self.assertEqual(snap.foreign_prefix("vis:x", "vigil"), "vis")
+        self.assertEqual(snap.foreign_prefix("UT-1", "undertow"), None)
+        self.assertEqual(len(snap.sift([g], "noisefloor")[0]), 1)
+
+    def test_a_last_good_copy_retires_after_its_cap(self):
+        prev, _, _, _ = build()
+        prog = next(p for p in snap.CONFIG["programs"] if p["id"] == "noisefloor")
+        later = NOW + timedelta(hours=snap.RETIRE_MULTIPLE * prog["stale_hours"] + 200)
+        today, _, health, _ = build(dead=("noisefloor",), previous=prev, now=later)
+        h = health_of(health, "noisefloor")
+        self.assertEqual((h["state"], h["items"], h["from_previous"]), ("stale", 0, False))
+        self.assertGreater(h["retired"], 0)
+        self.assertFalse([f for f in today["features"] if f["properties"]["cop_program"] == "noisefloor"])
+        soon = build(dead=("noisefloor",), previous=prev, now=NOW + timedelta(hours=1))[2]
+        self.assertEqual(health_of(soon, "noisefloor")["retired"], 0)
+
+    def test_the_card_link_must_be_https(self):
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        self.assertIn("const href = [p.link, p.visual && p.visual.url].find(https) || prog.site;", js)
+        self.assertNotIn("const href = p.link ||", js)
+
+    def test_keeping_the_snapshot_never_holds_the_deploy_back(self):
+        wf = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        keep = wf[wf.index("- name: Keep today's snapshot"):]
+        keep = keep[:keep.index("run:")]
+        self.assertIn("continue-on-error: true", keep)
+        self.assertIn("steps.keep_snapshot.outcome == 'failure'", wf[wf.index("- name: Deploy site/"):])
+
+    def test_the_build_keeps_no_git_credentials(self):
+        wf = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        self.assertIn("persist-credentials: false", wf.split("actions/setup-python")[0])
+        self.assertNotIn("git push", wf)
+        self.assertEqual(wf.count("PUSH_TOKEN: ${{ github.token }}"), 2)
+        self.assertEqual(wf.count('push origin "$COMMIT:refs/heads/'), 2)
+
+    def test_the_ledger_never_starts_over_beside_day_files(self):
+        wf = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        step = wf.split("- name: Suite ledger")[1].split("- name:")[0]
+        state, rest = step.split('grep -qx "state.json.gz"')[1].split('FIRST="--first"', 1)
+        self.assertIn("jsonl", state)
+        self.assertIn("fail ", state)
+
+    def test_actions_are_pinned_by_commit(self):
+        import re
+        for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
+            for use in re.findall(r"uses:\s*(\S+)", wf.read_text(encoding="utf-8")):
+                if use.startswith("metacog-osint/"):
+                    continue          # the suite's own reusable workflows
+                self.assertRegex(use, r"@[0-9a-f]{40}$", f"{wf.name}: {use}")
 
 
 if __name__ == "__main__":

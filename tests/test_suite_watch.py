@@ -537,6 +537,24 @@ class MoreChecks(unittest.TestCase):
         self.assertEqual([p.id for p in watch.check_ledger(doc("2026-11-14T10:00:00Z"), NOW)], ["ledger-age"])
         self.assertEqual([p.id for p in watch.check_ledger({"assets": []}, NOW)], ["ledger-no-state"])
 
+    def test_a_stopped_triage_log_is_a_problem(self):
+        doc = {"assets": [{"name": "state.json.gz", "updated_at": "2026-11-14T10:00:00Z"}]}
+        got = watch.check_ledger(doc, NOW, name="triage log", key="triage-log")
+        self.assertEqual([p.id for p in got], ["triage-log-age"])
+        self.assertIn("triage log", got[0])
+        self.assertEqual([p.id for p in watch.check_ledger({}, NOW, name="triage log", key="triage-log")],
+                         ["triage-log-no-state"])
+
+    def test_a_missing_daily_brief_is_a_waiting_problem(self):
+        day = datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)
+        has = {"briefs": [{"day": "2026-12-07"}, {"day": "2026-12-06"}]}
+        old = {"briefs": [{"day": "2026-12-06"}]}
+        self.assertEqual(watch.check_brief(has, day), [])
+        got = watch.check_brief(old, day)
+        self.assertEqual([(p.id, p.waits) for p in got], [("brief-late", True)])
+        self.assertEqual(watch.check_brief(old, day.replace(hour=13)), [], "not due before 14:00 UTC")
+        self.assertEqual([p.id for p in watch.check_brief({}, day)], ["brief-late"])
+
     def test_a_server_that_does_not_answer_is_a_waiting_problem(self):
         [p] = watch.check_mcp("http://127.0.0.1:1/mcp")
         self.assertEqual((p.id, p.waits), ("mcp-down", True))
@@ -548,6 +566,83 @@ class MoreChecks(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("triage.json could not be read", out)
 
+
+class WhatTheWatchMissed(unittest.TestCase):
+    GEN = "2026-11-14T20:20:00Z"
+
+    def test_a_configured_program_missing_from_the_snapshot_is_named(self):
+        [p] = watch.check_missing({"cop_programs": {"vigil": {}}}, ["vigil", "relief"])
+        self.assertEqual((p.id, p.waits), ("missing:relief", True))
+
+    def test_a_join_file_must_come_from_the_picture(self):
+        self.assertEqual(watch.check_join("direction", {"generated_at": self.GEN}, self.GEN), [])
+        self.assertEqual(watch.check_join("lanes", {"generated_at": "2026-11-14T20:25:00Z"}, self.GEN), [])
+        for doc in ({}, {"snapshot_generated_at": "2026-11-14T18:20:00Z"}):
+            self.assertEqual([p.id for p in watch.check_join("red-river", doc, self.GEN)], ["join:red-river"])
+
+    def test_empty_picks_are_a_problem(self):
+        self.assertEqual(watch.check_picks({"picks": [1]}), [])
+        self.assertEqual([p.id for p in watch.check_picks({"picks": []})], ["picks-empty"])
+
+    def test_a_removed_join_file_fails_the_run(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            code, out = run(Path(d), snap(), health(), ["--joins", str(Path(d) / "nowhere")])
+        self.assertEqual(code, 1)
+        self.assertIn("direction.json could not be read", out)
+
+    def test_a_tool_that_errors_is_a_problem_though_initialize_answers(self):
+        from unittest import mock
+        answers = ['{"result":{"serverInfo":{}}}', '{"result":{"content":[],"isError":true}}']
+        with mock.patch.object(watch, "ask_mcp", side_effect=answers):
+            self.assertEqual([p.id for p in watch.check_mcp("u")], ["mcp-tools"])
+
+
+class AcceptProblem(unittest.TestCase):
+    """ideas#818 E1: a standing problem can be accepted by its id, with a reason and an until date."""
+    NOW = datetime(2026, 12, 7, 20, 0, tzinfo=timezone.utc)
+
+    def entries(self, **extra):
+        e = {"problem": "lint:wake", "reason": "Wake is fixing its data_as_of order", "until": "2026-12-14", **extra}
+        good, bad = watch.load_accepted({"accepted": [e]})
+        self.assertEqual(bad, [])
+        return good
+
+    def test_a_named_problem_is_accepted_until_its_date(self):
+        p = watch.Problem("Wake: 7 contract lint errors in its feed", "lint:wake")
+        notes = []
+        self.assertEqual(watch.accept_problems([p], self.entries(), self.NOW, notes), [])
+        self.assertTrue(notes[0].startswith("accepted: Wake: 7 contract lint errors"))
+        later = self.NOW + timedelta(days=8)
+        self.assertEqual(watch.accept_problems([p], self.entries(), later), [p])
+
+    def test_another_id_or_text_is_still_a_problem(self):
+        other = watch.Problem("Headwind: 1 contract lint error in its feed", "lint:headwind")
+        self.assertEqual(watch.accept_problems([other], self.entries(), self.NOW), [other])
+        p = watch.Problem("Wake: 7 contract lint errors (first: geometry)", "lint:wake")
+        self.assertEqual(watch.accept_problems([p], self.entries(detail_has="later than published_at"), self.NOW), [p])
+
+    def test_a_problem_entry_without_a_reason_accepts_nothing(self):
+        good, bad = watch.load_accepted({"accepted": [{"problem": "lint:wake", "until": "2026-12-14"}]})
+        self.assertEqual((good, [b.id for b in bad]), ([], ["accepted-entry:0"]))
+
+
+class FrozenItems(unittest.TestCase):
+    NOW = watch.when("2026-12-07T12:00:00Z")
+
+    def prog(self, **extra):
+        return {"programs": [{"id": "cordon", "name": "Cordon", "state": "fresh", "items": 3,
+                              "items_max_hours": 72, "newest_item": "2026-12-01T00:00:00Z", **extra}]}
+
+    def ids(self, **extra):
+        return [p.id for p in watch.check_health(self.prog(**extra), now=self.NOW)]
+
+    def test_old_items_behind_a_fresh_feed_are_reported(self):
+        self.assertEqual(self.ids(), ["frozen:cordon"])
+
+    def test_recent_items_and_grey_programs_are_not(self):
+        self.assertEqual(self.ids(newest_item="2026-12-06T00:00:00Z"), [])
+        self.assertEqual(self.ids(state="stale"), [])
 
 if __name__ == "__main__":
     unittest.main()

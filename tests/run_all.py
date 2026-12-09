@@ -41,12 +41,17 @@ SCRIPTS = [
     "test_brief.py",
     "test_red_river.py",
     "test_place.py",
+    "test_fragility.py",
     "test_history.py",
     "test_archive_lanes.py",
     "test_run_all.py",
     "test_country_names.py",
     "test_rarity.py",
+    "test_meet.py",
+    "test_joins.py",
     "test_release_manifest.py",
+    "test_site_files.py",
+    "test_vendor_vocab.py",
 ]
 
 

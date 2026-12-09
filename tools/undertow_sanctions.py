@@ -37,11 +37,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import gate  # noqa: E402
+import joins  # noqa: E402
 
-JOIN = {"id": "undertow-sanctions", "version": "0.2", "published": False,
-        "inputs": ["undertow", "headwind:sanctions"],
-        "rule": ("exact name match (entry id on the EU list), organisations only, against a hand-kept table; "
-                 "nothing inferred")}
+JOIN = joins.join_block("undertow-sanctions")  # stated in config/joins.json
 ID_KEYED_LISTS = {"eu-fsf"}   # lists whose printed name is not stable: the entry id is the match
 TABLE = ROOT / "config" / "undertow-names.json"
 HEADWIND_PAGE = "https://headwind.theintelligence.company/#sanctions"

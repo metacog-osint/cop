@@ -107,7 +107,7 @@ def print_report(rep: dict) -> bool:
     print("analysis meets it.\n")
     rows = [("general", "Contract fields, tags and vocabularies")] + [
         (s["id"], f"{s['n']}. {s['title']}: the fields it needs") for s in std]
-    rows.append((contract.REVISION, f"Revision {CONTRACT_REV} fields (optional until 2.2; notices never fail a build)"))
+    rows.append((contract.REVISION, f"Revision {CONTRACT_REV} fields (notices never fail a build; a feed stating 2.2 must carry subject_id, last_change and precision_class)"))
     for sid, title in rows:
         r = rep["standards"].get(sid, {"error": 0, "warning": 0, "examples": []})
         na = not_applicable(sid, rep.get("examined"))

@@ -581,6 +581,36 @@ export function outageTriage(index, triage, args, now) {
   };
 }
 
+// --- named_join -----------------------------------------------------------------------------------------------------
+
+// COP's named joins, as config/joins.json lists them (a test checks they match): which ones are published, and for
+// those, the place argument of the per-join tool that named_join stands in for. outage_triage and three_signal stay
+// as aliases until the next MCP version.
+export const NAMED_JOINS = {
+  "three-signal": { published: true, place_arg: "area", alias: "three_signal" },
+  "outage-triage": { published: true, place_arg: "country", alias: "outage_triage" },
+  "undertow-sanctions": { published: false },
+  "undertow-elections": { published: false },
+};
+
+export function namedJoin(index, docs, args, now) {
+  const id = String((args && args.id) || "").toLowerCase();
+  const join = NAMED_JOINS[id];
+  if (!join) {
+    throw new ToolError(`No join "${id}". COP's named joins: ${Object.keys(NAMED_JOINS).join(", ")}.`);
+  }
+  if (!join.published) {
+    throw new ToolError(
+      `The join "${id}" is built but not published, so it is not served here. That says nothing about the places ` +
+        "it reads: use search_items for each program's own items.",
+    );
+  }
+  const place = args && args.place ? String(args.place) : undefined;
+  const sub = place ? { [join.place_arg]: place } : {};
+  const out = id === "three-signal" ? threeSignal(index, docs.threeSignal, sub, now) : outageTriage(index, docs.triage, sub, now);
+  return { named_join: id, ...out };
+}
+
 // --- three_signal ---------------------------------------------------------------------------------------------------
 
 const THREE_SIGNAL_PROGRAMS = ["noisefloor", "cordon", "blackout", "vis", "watchfloor", "wake"]; // wake: UKMTO's reports, join 0.4

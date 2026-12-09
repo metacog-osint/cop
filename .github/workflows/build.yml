@@ -1,6 +1,6 @@
 name: build
 # Rebuilds COP every two hours and on every push to main: the tests, a fresh snapshot of the program feeds, a daily
-# archive copy (release snapshots-YYYY-MM, last snapshot of each UTC day, plus the first build of each 6-hour slot),
+# archive copy (release snapshots-YYYY-MM, last snapshot of each UTC day; the 6-hourly copies go to the private archive),
 # outage triage (COP's own reading of each
 # Blackout outage, with base rates from the archived days), the three-signal join (the Strait of Hormuz and the
 # Gulf), then a deploy of site/ to Cloudflare Pages
@@ -8,9 +8,9 @@ name: build
 # them everything runs except the deploy. A program feed that fails never fails the build (snapshot.py keeps its last
 # good copy, drawn grey). The deploy also carries functions/mcp.js, COP's MCP server at /mcp, which reads the
 # small files tools/agent_index.py writes to site/data/agent/ (wrangler.toml; packages pinned in package-lock.json).
-# After the deploy, three archive steps that fail loudly but never hold the site back: the 6-hourly snapshots, the suite
-# ledger (release ledger, then ledger-YYYY from 2027: what is new, changed or ended since the last build) and the
-# dropped-items log (what sift() left out as malformed, with reasons).
+# After the deploy, archive steps that fail loudly but never hold the site back: the snapshot release's checksums, the
+# suite ledger (release ledger, then ledger-YYYY from 2027: what is new, changed or ended since the last build) and
+# the dropped-items log (what sift() left out as malformed, with reasons).
 #
 # Private archive (three steps: the snapshot copies straight after the snapshot, the site straight after the deploy,
 # the rest last): every build's snapshot copies, its outputs in out/, the deployed site/ and history/
@@ -64,10 +64,14 @@ jobs:
     # under two minutes.
     timeout-minutes: 32
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      # The job's token is not left in .git/config for the steps that run pip, npm and wrangler: the two steps that
+      # push a branch (lane-log, direction-log) pass it to their push alone, as a header.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
@@ -81,6 +85,7 @@ jobs:
       # the last build's memory (release "memory"). Read only here; the memory step below adds this build. Without it
       # the snapshot still builds and each item says COP's history was not read.
       - name: Last build's memory, for comparable rarity (read only)
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -112,6 +117,10 @@ jobs:
       - name: Share card (link-preview image; falls back to site/card-fallback.png, never fails the build)
         run: python tools/card.py --stamp-page
       - name: Keep today's snapshot
+        id: keep_snapshot
+        timeout-minutes: 3
+        # An archive step never holds the site back: a release API failure here fails the run after the deploy.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -124,6 +133,7 @@ jobs:
       # folder (out/archive is what the step above uploads from), plus today's. A failure here never fails the build:
       # without base rates the readings say so, and without triage.json the page and the server say that.
       - name: Outage triage (base rates from the archive, then site/data/triage.json)
+        timeout-minutes: 4
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -135,7 +145,7 @@ jobs:
           cp out/archive/*.geojson.gz out/rates-archive/
           cp out/archive/*-ended.json.gz out/rates-archive/ 2>/dev/null || true
           python tools/triage_rates.py --archive out/rates-archive || echo "::warning::base rates failed; triage runs without them"
-          python tools/triage.py --snapshot site/data/today.geojson --ended out/ended/elements.geojson --publish site/data \
+          python tools/joins.py run outage-triage -- --snapshot site/data/today.geojson --ended out/ended/elements.geojson --publish site/data \
             || { rm -f site/data/triage.json; echo "::warning::outage triage failed; the page and the MCP server say it is unavailable"; }
       # The triage log (cop-purpose step 3, shape A): every reading triage has given, one item per outage and place with
       # its history of readings, kept after the outage ends (tools/triage_log.py, the kit's tic-history/1). Assets of
@@ -143,6 +153,7 @@ jobs:
       # days downloaded above (one reading a day, marked backfill) before logging this build. A failure never fails the
       # build; that build is just not logged.
       - name: Triage log (public release assets, not on the site)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -173,8 +184,23 @@ jobs:
       # build: without three-signal.json the page and the MCP server say the join is unavailable.
       - name: Three-signal join (site/data/three-signal.json)
         run: |
-          python tools/three_signal.py --snapshot site/data/today.geojson --archive out/rates-archive --publish site/data \
+          python tools/joins.py run three-signal -- --snapshot site/data/today.geojson --archive out/rates-archive --publish site/data \
             || { rm -f site/data/three-signal.json; echo "::warning::three-signal join failed; the page and the MCP server say it is unavailable"; }
+      # The co-occurrence diagnostic (tools/meet.py): per place, the layers that departed from their own normal in the
+      # last 72 hours, independent source groups counted once, against the archived days downloaded above. Written to
+      # out/cooccurrence/ and kept in the release "cooccurrence", one file per UTC day; never on the site (its publish
+      # switch is off, so tools/gate.py refuses it there). A failure never fails the build.
+      - name: Co-occurrence diagnostic (out/cooccurrence/; release "cooccurrence", not on the site)
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          skip() { echo "::warning::co-occurrence diagnostic: $1"; exit 0; }
+          python tools/meet.py --snapshot site/data/today.geojson --archive out/rates-archive --out out/cooccurrence             || skip "the tool failed"
+          DAY=$(python tools/ledger.py --day site/data/today.geojson) || skip "the snapshot has no day"
+          gzip -nf "out/cooccurrence/$DAY.json" out/cooccurrence/latest.json || skip "the files could not be packed"
+          gh release view cooccurrence >/dev/null 2>&1 || gh release create cooccurrence --title "COP co-occurrence diagnostic"             --notes "A diagnostic, not a finding: per place, the COP layers whose items departed from their own normal in the same 72 hours, with independent source groups counted once, and how often as many did on the archived days before (tools/meet.py states the rule). One file per UTC day (the last build of the day wins) and latest.json.gz. Not a warning, not a forecast, not a finding of cause; not shown on the site."             || skip "the release could not be created"
+          gh release upload cooccurrence out/cooccurrence/*.json.gz --clobber || skip "the upload failed; the next build writes the day again"
       # The Red River Valley view: what this snapshot holds for North Dakota and Minnesota, by layer. It adds
       # no source. A failure never fails the build: without red-river.json the page says the view was not built.
       - name: Red River Valley view (site/data/red-river.json)
@@ -184,6 +210,7 @@ jobs:
       # items. Every report is kept in the release "hormuz-stream". A state that is listed but cannot be downloaded is
       # never started over. A failure never fails the build: without the file the page leaves the section out.
       - name: Hormuz weekly stream (site/data/hormuz-stream.json)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -212,6 +239,7 @@ jobs:
       # downloaded above. A memory that is listed but cannot be downloaded is never started over. A failure here never
       # fails the build: without direction.json the page leaves the section out.
       - name: Memory and direction of concern (site/data/direction.json)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -235,12 +263,15 @@ jobs:
       # only, for the page and the MCP server. The direction log is read, never written, here. Verdict scores the
       # outcomes. A failure never fails the build: without lanes.json the page and the server leave the line out.
       - name: Lane records (branch lane-log, then site/data/lanes.json)
+        timeout-minutes: 3
         env:
           GIT_AUTHOR_NAME: github-actions[bot]
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          PUSH_TOKEN: ${{ github.token }}
         run: |
+          push() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)" push "$@"; }
           skip() { rm -f site/data/lanes.json; echo "::warning::lane records: $1; no lane line on this build"; exit 0; }
           LOG=out/lane-log.jsonl; DLOG=out/direction-log-read.jsonl; PARENT=""; rc=0
           git ls-remote --exit-code --heads origin lane-log >/dev/null || rc=$?
@@ -267,7 +298,7 @@ jobs:
             TREE=$(printf '100644 blob %s\tlane-log.jsonl\n' "$BLOB" | git mktree)
             COMMIT=$(git commit-tree "$TREE" ${PARENT:+-p "$PARENT"} -m "Lane log: build $GITHUB_SHA")
             # Published counts come only from lines that are locked: an unpushed line is not counted.
-            git push origin "$COMMIT:refs/heads/lane-log" || {
+            push origin "$COMMIT:refs/heads/lane-log" || {
               if [ -n "$PARENT" ]; then git show "$PARENT:lane-log.jsonl" > "$LOG"; else : > "$LOG"; fi
               echo "::warning::lane records: the push failed; this build's lines wait for the next build"; }
           fi
@@ -298,6 +329,7 @@ jobs:
       # be read the page is drawn from the live briefs.json and nothing new is written; a failed upload drops the new
       # brief and the next build tries again. Never fails the build.
       - name: Daily brief (site/brief/; kept in the releases briefs-YYYY)
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -336,6 +368,7 @@ jobs:
       # The set is derived and is kept in the release history as one history.tar.gz, replaced at each rebuild; every
       # other build serves that copy. Never fails the build: without it the page and the tool say it is absent.
       - name: History across programs (site/data/history; rebuilt once a UTC day, kept in the release history)
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -390,6 +423,7 @@ jobs:
       # copy can be one build behind the branch: it only ever holds a beginning of the branch's log, never other lines.
       # When the branch cannot be read the live site's copy is kept. A failure never fails the build.
       - name: Direction log on the site (site/data/direction-log.jsonl, from the branch direction-log)
+        timeout-minutes: 2
         run: |
           rc=0
           git ls-remote --exit-code --heads origin direction-log >/dev/null || rc=$?
@@ -405,8 +439,11 @@ jobs:
           fi
       - name: Join check (stops the deploy if a refused or unpublished join sits in site/, functions/ or mcp/)
         run: python tools/gate.py --check
+      - name: Site file count (warns past 15,000 files; Cloudflare Pages takes 20,000 on the Free plan)
+        run: python tools/site_files.py site
       - name: Deploy site/ and functions/ (the MCP server at /mcp) to Cloudflare Pages
         id: deploy
+        timeout-minutes: 5
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -448,33 +485,9 @@ jobs:
       # failed (the `if:`), but only after the deploy step itself succeeded. Each has its own time limit: a `gh` call
       # that hangs fails its step at that limit instead of running the job out, so the archive steps still run.
       #
-      # One snapshot per 6-hour slot of the UTC day (00, 06, 12, 18), besides the daily copy above: the first build in
-      # each slot, named <day>T<HH>Z.snap.json.gz in the month's snapshots release. A slot's file is never replaced:
-      # it is uploaded only when the release does not hold it yet (no --clobber), so the first build of the slot wins.
-      - name: Keep the 6-hourly snapshots (first build of each slot)
-        id: slots
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
-        timeout-minutes: 3
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          TAG="snapshots-$(date -u +%Y-%m)"
-          ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name')
-          for f in out/archive/*.snap.json.gz; do
-            [ -e "$f" ] || { echo "::error::no 6-hourly snapshot file was written"; exit 1; }
-            name=$(basename "$f")
-            if echo "$ASSETS" | grep -qx "$name"; then
-              echo "$name is already kept"
-              continue
-            fi
-            ok=""
-            for i in 1 2 3; do
-              if gh release upload "$TAG" "$f"; then ok=1; break; fi
-              sleep $((i * 10))
-            done
-            [ -n "$ok" ] || { echo "::error::6-hourly snapshot $name could not be uploaded to $TAG"; exit 1; }
-          done
+      # The 6-hourly snapshot copies (<day>T<HH>Z.snap.json.gz, one per 6-hour slot of the UTC day) go to the private
+      # archive only, with every other snapshot copy of each build (the snapshots lane above). Nothing in COP reads
+      # them, so the public release keeps the daily copies alone; slot files it already holds stay there.
       # manifest.json and SHA256SUMS in the month's snapshots release: every file's name, size and SHA-256
       # (tools/release_manifest.py). This run's daily copies are hashed here and must match what GitHub holds; for
       # the rest GitHub's own digest is listed. Only these two files are replaced.
@@ -519,6 +532,9 @@ jobs:
             ASSETS=$(gh release view ledger --json assets --jq '.assets[].name') || skip "the asset list could not be read"
             if echo "$ASSETS" | grep -qx "state.json.gz"; then
               gh release download ledger --dir out/ledger --pattern state.json.gz --clobber || skip "the last state could not be downloaded"
+            elif echo "$ASSETS" | grep -q '\.jsonl\.gz$'; then
+              # Day files without the open state: starting over would log every open item as new again.
+              fail "the release has day files but no state.json.gz; restore the state before the ledger goes on"
             else
               FIRST="--first"
             fi
@@ -583,7 +599,9 @@ jobs:
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          PUSH_TOKEN: ${{ github.token }}
         run: |
+          push() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)" push "$@"; }
           set -eu
           if [ ! -f site/data/direction.json ] || [ ! -f out/memory/memory.json.gz ]; then
             echo "no direction reading from this build"; exit 0
@@ -607,7 +625,7 @@ jobs:
           COMMIT=$(git commit-tree "$TREE" ${PARENT:+-p "$PARENT"} -m "Direction log: build $GITHUB_SHA")
           # A push that fails leaves out/direction-log.jsonl as the branch holds it, and this build's log, with the
           # lines that were not locked, apart in out/direction-log-unpushed.jsonl (both kept by the run lane).
-          git push origin "$COMMIT:refs/heads/direction-log" || {
+          push origin "$COMMIT:refs/heads/direction-log" || {
             mv "$LOG" out/direction-log-unpushed.jsonl
             if [ -n "$PARENT" ]; then git show "$PARENT:direction-log.jsonl" > "$LOG"; else : > "$LOG"; fi
             echo "::error::the direction log could not be pushed; this build's lines were not locked (kept in out/direction-log-unpushed.jsonl)"
@@ -665,6 +683,12 @@ jobs:
       # nothing new to keep). These are COP's own outputs and copies of public files, so nothing is redacted and the
       # archived bytes match the public copy. Each lane is tried even if another failed; any failure turns the run
       # red after the live site is updated.
+      - name: Today's snapshot was kept (fails the run after the deploy if not)
+        if: ${{ !cancelled() && steps.keep_snapshot.outcome == 'failure' }}
+        timeout-minutes: 1
+        run: |
+          echo "::error::Keep today's snapshot failed, so the release snapshots-YYYY-MM lacks this build's copy (see that step)"
+          exit 1
       - name: Private archive (build outputs and history, to tic-archive; checks the snapshots and site lanes)
         if: ${{ !cancelled() }}
         timeout-minutes: 5

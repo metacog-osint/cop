@@ -387,7 +387,7 @@ class Triage(unittest.TestCase):
     def test_the_build_runs_it_after_the_snapshot_and_before_the_gate(self):
         build = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
         order = [build.index(s) for s in ("python tools/snapshot.py", "python tools/triage_rates.py",
-                                          "python tools/triage.py", "python tools/gate.py --check",
+                                          "python tools/joins.py run outage-triage --", "python tools/gate.py --check",
                                           "pages deploy")]
         self.assertEqual(order, sorted(order))
         self.assertIn("--publish site/data", build)

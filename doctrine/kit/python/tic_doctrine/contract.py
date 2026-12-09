@@ -10,7 +10,7 @@ import math
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import CONTRACT, CONTRACT_REV, likelihood, vocab
+from . import CONTRACT, CONTRACT_REV, STRICT_REVS, likelihood, vocab
 
 UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$")
 HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -285,13 +285,20 @@ def check_header(h: dict) -> list[tuple[str, str, str]]:
         out.append((GENERAL, "error", f"feed header contract_rev={rev!r} not in {sorted(vocab.enum('contract_rev'))}"))
     kit = h.get("kit")
     if kit is None:
-        out.append((REVISION, "warning", REV_NOTE + "feed header kit (the vendored kit version) absent"))
+        if rev != "2.2":
+            out.append((REVISION, "warning", REV_NOTE + "feed header kit (the vendored kit version) absent"))
     elif not (isinstance(kit, str) and KIT_RE.match(kit)):
         out.append((GENERAL, "error", f"feed header kit={kit!r} must be a kit version such as '0.6.0'"))
+    if rev == "2.2":
+        # Revision 2.2 (kit 0.6.24): a feed that states it carries kit and health.
+        for key in ("kit", "health"):
+            if h.get(key) is None:
+                out.append((GENERAL, "error", f"feed header {key} missing (required at revision 2.2)"))
     if h.get("health") is None:
-        out.append((REVISION, "warning", REV_NOTE + "feed header health absent"))
+        if rev != "2.2":
+            out.append((REVISION, "warning", REV_NOTE + "feed header health absent"))
     else:
-        out += check_health(h["health"], strict=rev == CONTRACT_REV)
+        out += check_health(h["health"], strict=rev in STRICT_REVS)
     return out
 
 
@@ -394,11 +401,16 @@ def _check_zone_subject(sid: str, warn) -> None:
         warn(GENERAL, f"subject_id zone {key!r} is not in the shared zone list (vocab/zones.json, Watchfloor's)")
 
 
-def _check_revision(p: dict, geom, strict: bool, err, warn) -> None:
+def _check_revision(p: dict, geom, strict: bool, err, warn, rev22: bool = False) -> None:
     """Revision 2.1 (kit 0.6.0): the new optional fields' shape when present (errors), their absence (warnings), the
-    tightened meanings of data_as_of and tier anomaly (warnings, or errors under strict for data_as_of)."""
+    tightened meanings of data_as_of and tier anomaly (warnings, or errors under strict for data_as_of).
+    Revision 2.2 (rev22, kit 0.6.24): subject_id, last_change and precision_class, which every feed sends, are
+    compulsory; their absence is an error. The other fields stay notices."""
     def note(msg):
         warn(REVISION, REV_NOTE + msg)
+
+    def required(msg):
+        (err(GENERAL, msg.replace(" absent", " missing (required at revision 2.2)")) if rev22 else note(msg))
 
     published = parse_utc(p.get("published_at"))
 
@@ -415,7 +427,7 @@ def _check_revision(p: dict, geom, strict: bool, err, warn) -> None:
     if lca is not None and parse_utc(lca) is None:
         err(GENERAL, f"last_change_at={lca!r} is not ISO 8601 UTC ending in Z")
     if lc is None:
-        note("last_change absent")
+        required("last_change absent")
         if lca is not None:
             err(GENERAL, "last_change_at without last_change")
     elif lc != "none" and lca is None:
@@ -450,7 +462,7 @@ def _check_revision(p: dict, geom, strict: bool, err, warn) -> None:
     # F3. Subject id.
     sid = p.get("subject_id")
     if sid is None:
-        note("subject_id absent")
+        required("subject_id absent")
     elif not isinstance(sid, str) or not sid or any(ch.isspace() for ch in sid):
         err(GENERAL, "subject_id must be a non-empty string with no spaces")
     elif sid != p.get("id"):
@@ -492,7 +504,7 @@ def _check_revision(p: dict, geom, strict: bool, err, warn) -> None:
     elif pb is None and p.get("countries"):
         note("place_basis absent on an item that names countries")
     if p.get("precision_class") is None:
-        note("precision_class absent (required at revision 2.2)")
+        required("precision_class absent")
     elif p.get("precision_class") == "area" and isinstance(geom, dict) and geom.get("type") in ("Point", "MultiPoint"):
         note("precision_class 'area' drawn as a point: geometry is the true footprint")
 
@@ -527,8 +539,9 @@ def _check_revision(p: dict, geom, strict: bool, err, warn) -> None:
 def check(item: dict, registers: dict | None = None, rev: str | None = None) -> list[tuple[str, str, str]]:
     """All problems with one item. registers (optional) holds the program's
     requirement, warning-problem and indicator ids for link checks. rev is the
-    feed header's contract_rev: under "2.1" the tightened meaning of data_as_of
-    is an error, otherwise a warning."""
+    feed header's contract_rev: under "2.1" or "2.2" the tightened meaning of
+    data_as_of is an error, otherwise a warning; under "2.2" subject_id,
+    last_change and precision_class are required."""
     p, geom = split(item)
     out = []
 
@@ -749,5 +762,5 @@ def check(item: dict, registers: dict | None = None, rev: str | None = None) -> 
     if geom is None and p.get("precision_class") not in (None, "none", "country", "admin1"):
         err("visual", f"precision_class={p.get('precision_class')!r} but geometry is null")
 
-    _check_revision(p, geom, rev == CONTRACT_REV, err, warn)
+    _check_revision(p, geom, rev in STRICT_REVS, err, warn, rev22=rev == "2.2")
     return out

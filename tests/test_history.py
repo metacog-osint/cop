@@ -163,6 +163,21 @@ class HistoryTest(unittest.TestCase):
                          "its own log from 2026-11-17T16:30:23Z, COP's ledger before that")
         self.assertEqual(doc["programs"]["cordon"]["events_from"], "COP's ledger")
 
+    def test_an_edited_line_is_not_an_event(self):
+        """Kit 0.6.20's edited lines carry only the changed fields, not the item: the history set skips them."""
+        t = Path(self.tmp.name) / "edited"
+        write_gz(t / "ledger" / "2026-11-17.jsonl.gz", lines=[])
+        edited = {"format": "tic-history/1", "at": "2026-11-17T18:30:23Z", "change": "edited", "id": "elements:usgs:1",
+                  "program": "elements", "lane": "elements", "was_hash": "a" * 16, "hash": "b" * 16,
+                  "fields": {"title": "M5.1"}}
+        write_gz(t / "logs" / "elements" / "log" / "2026" / "11" / "17.jsonl.gz", lines=[
+            line("2026-11-17T16:30:23Z", "new", "elements:usgs:1", "elements", countries=("UA",)), edited])
+        doc = h.build(self.archive, t / "out", t / "ledger", t / "logs", now="2026-11-19T00:30:00Z")
+        ua = json.loads((t / "out" / "place" / "UA" / "2026-11-16.json").read_text(encoding="utf-8"))
+        evs = [dict(zip(ua["events"]["cols"], r)) for r in ua["events"]["rows"]]
+        self.assertEqual([e["change"] for e in evs if e["item_id"] == "elements:usgs:1"], ["new"])
+        self.assertEqual(doc["programs"]["elements"]["events"], 1)
+
     def test_no_ledger_line_before_a_log_began_is_dropped(self):
         """The stored history: Blackout's log began 22:16Z on 18 Nov, Headwind's 19:31Z on 15 Nov and Vis's 23:33Z on
         23 Nov, after COP's ledger had logged 32, 8 and 64 of their changes earlier those days. Each is kept; a ledger

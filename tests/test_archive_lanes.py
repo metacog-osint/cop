@@ -50,11 +50,11 @@ LOG_STEP = "Direction log on the site (site/data/direction-log.jsonl, from the b
 UPLOADS = {
     "out/archive/*.geojson.gz $(ls out/archive/*-ended.json.gz 2>/dev/null)": [
         ("snapshots", f"out/archive/{DAY}.geojson.gz"), ("snapshots", f"out/archive/{DAY}.elements-ended.json.gz")],
-    '"$f"': [("snapshots", f"out/archive/{DAY}T18Z.snap.json.gz")],
     "out/manifest/manifest.json out/manifest/SHA256SUMS": [
         ("run", "out/manifest/manifest.json"), ("run", "out/manifest/SHA256SUMS")],
     "out/triage-log/*.gz": [("run", "out/triage-log/state.json.gz"), ("run", f"out/triage-log/{DAY}.jsonl.gz")],
     "out/hormuz-stream/state.json.gz": [("run", "out/hormuz-stream/state.json.gz")],
+    "out/cooccurrence/*.json.gz": [("run", f"out/cooccurrence/{DAY}.json.gz"), ("run", "out/cooccurrence/latest.json.gz")],
     '"$NEW"': [("run", f"out/briefs/{DAY}.json")],
     "out/history.tar.gz": [("site", "site/data/history/manifest.json")],
     "out/ledger/state-before-subject-id.json.gz": [("run", "out/ledger/state-before-subject-id.json.gz")],
@@ -120,7 +120,7 @@ def pushes() -> dict[str, str]:
     """{branch: the file its step builds the pushed commit from} for every git push in the build job."""
     out = {}
     for text in STEPS.values():
-        for m in re.finditer(r'git push origin "\$COMMIT:refs/heads/([\w-]+)"', text):
+        for m in re.finditer(r'\bpush origin "\$COMMIT:refs/heads/([\w-]+)"', text):
             (log,) = re.findall(r"\bLOG=(\S+?);", text)
             out[m.group(1)] = log
     return out
@@ -405,6 +405,22 @@ class TestArchiveBeforeReplace(unittest.TestCase):
         self.assertGreaterEqual(job, budget, f"job limit {job} min under {budget} min")
         self.assertIsNotNone(timeout(STEPS[SNAPSHOTS_STEP]))
         self.assertLessEqual(timeout(STEPS[SNAPSHOTS_STEP]), 3)
+
+    def test_every_network_step_before_the_deploy_has_its_own_limit(self):
+        """A gh or git call that hangs before the deploy fails in minutes, not at the job limit. Limits: measured
+        over 120 builds, these steps took 41 s at most."""
+        names = list(STEPS)
+        deploy = names.index(next(n for n in names if n.startswith("Deploy site/")))
+        job = int(re.search(r"(?m)^  build:\n(?:    .*\n)*?    timeout-minutes: (\d+)$", WF).group(1))
+        network = [n for n in names[:deploy]
+                   if any(re.search(r"\bgh (release|api)\b|\bgit (push|fetch)\b", ln) for ln in shell_lines(STEPS[n]))]
+        self.assertGreaterEqual(len(network), 11)
+        always = sum(timeout(STEPS[n]) or 0 for n in names if "!cancelled() }}" in STEPS[n])
+        for name in network:
+            limit = timeout(STEPS[name])
+            self.assertIsNotNone(limit, f"{name} has no timeout-minutes")
+            self.assertLessEqual(limit, 5, name)
+            self.assertGreaterEqual(job, PRE_DEPLOY_MINUTES + limit + always, f"job limit too low after {name} hangs")
 
 
 class TestDirectionLogOnTheSite(unittest.TestCase):

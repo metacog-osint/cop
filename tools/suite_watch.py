@@ -30,18 +30,34 @@ It checks these things the picture cannot say about itself:
      names a file or address; so are the next two.
   11. The suite ledger's state.json.gz, an asset of the GitHub release "ledger" (--ledger names the release's API
      document), was last written more than --ledger-hours ago, 6 h, or the release has none (since 27 Nov 2026).
-  12. COP's MCP server (--mcp) does not answer an MCP initialize request (since 27 Nov 2026).
+  12. COP's MCP server (--mcp) does not answer an MCP initialize request (since 27 Nov 2026), or its suite_status
+     tool returns no result (since 7 Dec 2026).
+  13. A program in config/programs.json (--programs) is not in the snapshot at all (since 7 Dec 2026).
+  14. A join file the build removes when its join fails (JOIN_FILES, beside the snapshot or in --joins) cannot be
+     read, names no build time, or is older than the snapshot read (since 7 Dec 2026).
+  15. picks.json (beside the snapshot, or in --joins) holds no picks (since 7 Dec 2026).
+  16. The triage log's state.json.gz, an asset of the GitHub release "triage-log" (--triage-log), was last written
+     more than --ledger-hours ago, or the release has none: the build only warns when its upload fails (since 7 Dec 2026).
+  17. No daily brief for today's UTC day in brief/briefs.json (--briefs) at or after --brief-hour UTC, 14: the brief is
+     written by the first build after 12:00 UTC, and the build only warns when it cannot be kept (since 7 Dec 2026).
+  13 to 17 are read only when the snapshot is an address, or when --programs, --joins, --triage-log or --briefs names them.
   A source named in config/watch_accepted.json (a reason, a state, a phrase its detail must hold, and an `until` date)
   is not a problem while it reads exactly as documented and the date has not passed: the run says so on its own line
   ("accepted: ...") and passes. Any other state or detail, or a lapsed date, is a problem again (25 Nov 2026).
+  An entry may instead name any problem by its id ("problem": "lint:wake", a reason and an until date, and optionally
+  a phrase its text must hold), so a standing problem that its program is fixing does not turn every run red; it too
+  is printed on an "accepted:" line and lapses at its date (ideas#818).
+  18. A feed-time program reads fresh but its newest item (health.json's newest_item) is older than the
+     items_max_hours config/programs.json gives it: frozen data behind a moving feed time (since 7 Dec 2026).
 
 Each problem has a stable id made where it is found (the check, the program, the source where there is one:
 `state:vigil`, `dropped:elements`, `unread:blackout:ioda-gatech`, `lint:launch`, `empty:orbit`,
-`snapshot-unreadable`, `sitecheck-page:orbit`, `verdict-age`, `triage-stale`, `ledger-age`, `mcp-down`), so its wording and numbers can change between runs without making it a new problem.
+`snapshot-unreadable`, `sitecheck-page:orbit`, `verdict-age`, `triage-stale`, `ledger-age`, `mcp-down`,
+`mcp-tools`, `missing:relief`, `join:direction`, `picks-empty`), so its wording and numbers can change between runs without making it a new problem.
 
 Two in a row, with --state (a JSON file kept between runs). Only problems that one bad read can cause wait for a
-second run: a program's state that is not fresh, a program with no items, a triage.json older than the snapshot, an
-MCP server that does not answer, and a document (the snapshot, health.json, the site check, Verdict's scorecard,
+second run: a program's state that is not fresh, a program with no items or missing, empty picks, a triage.json or
+join file older than the snapshot, an MCP server or tool that does not answer, and a document (the snapshot, health.json, the site check, Verdict's scorecard,
 triage.json, the ledger release) that could not be read. Seen for the first time, such a problem is printed as a warning and
 remembered; the next run fails if it is still there. Everything else fails the run at once: COP's snapshot age, the
 site check's failed pages and its age, Verdict's age, the ledger's age, malformed items, lint errors, a data time in the future, a listed source not
@@ -81,8 +97,13 @@ UNREAD_RUNS = 2         # a listed source not read this many runs in a row (the 
 TRIAGE_LATE_MINUTES = 10.0  # triage.json is written by the same build; a read during a deploy can differ
 LEDGER = "https://api.github.com/repos/metacog-osint/cop/releases/tags/ledger"
 LEDGER_HOURS = 6.0      # written by every build, so the same limit as the snapshot's age
+TRIAGE_LOG = "https://api.github.com/repos/metacog-osint/cop/releases/tags/triage-log"
+BRIEFS = "https://cop.theintelligence.company/brief/briefs.json"
+BRIEF_HOUR = 14         # UTC; the day's brief is written by the first build after 12:00 UTC
 MCP = "https://cop.theintelligence.company/mcp"
-SAME_BUILD = ("state:", "empty:")  # problems of one build: only a newer build confirms them
+JOIN_FILES = ("three-signal", "direction", "lanes", "red-river", "hormuz-stream")  # site/data/<name>.json
+CONFIG = Path(__file__).resolve().parents[1] / "config" / "programs.json"
+SAME_BUILD = ("state:", "empty:", "missing:", "picks-empty")  # problems of one build: only a newer build confirms them
 STATE_FORMAT = "suite-watch-state/2"
 STATE_HOURS = 4.0       # a record older than this (a little over one 3-hour dispatch gap) is no record
 ACCEPTED = Path(__file__).resolve().parents[1] / "config" / "watch_accepted.json"
@@ -137,8 +158,10 @@ def load_accepted(doc):
                             "accepted-list")]
     good, problems = [], []
     for i, e in enumerate(entries):
-        ok = (isinstance(e, dict) and all(isinstance(e.get(k), str) and e.get(k).strip()
-                                          for k in ("program", "source", "state", "reason", "detail_has", "until"))
+        keys = (("problem", "reason", "until") if isinstance(e, dict) and "problem" in e
+                else ("program", "source", "state", "reason", "detail_has", "until"))
+        ok = (isinstance(e, dict) and all(isinstance(e.get(k), str) and e.get(k).strip() for k in keys)
+              and (e.get("detail_has") is None or isinstance(e.get("detail_has"), str))
               and when(e["until"] + "T00:00:00Z") is not None)
         if ok:
             good.append(e)
@@ -152,12 +175,42 @@ def accepted_by(entries, prog_id, src, now):
     """The entry that documents this source as it reads now (same program, source and state, its detail holding the
     phrase, `until` not yet over), or None."""
     for e in entries:
+        if "problem" in e:
+            continue
         end = when(e["until"] + "T00:00:00Z")
         if (e["program"] == prog_id and e["source"] == src.get("id") and e["state"] == src.get("state")
                 and e["detail_has"].lower() in str(src.get("detail") or "").lower()
                 and now is not None and end is not None and now < end + timedelta(days=1)):
             return e
     return None
+
+
+def accept_problems(problems, entries, now, notes=None):
+    """The problems no "problem" entry accepts. An entry accepts a problem with its id, while `until` is not over
+    and the problem's text holds `detail_has` when the entry gives one; each one accepted is added to `notes`."""
+    kept = []
+    for p in problems:
+        doc = next((e for e in entries if e.get("problem") == getattr(p, "id", None)
+                    and (not e.get("detail_has") or e["detail_has"].lower() in str(p).lower())
+                    and now is not None and now < when(e["until"] + "T00:00:00Z") + timedelta(days=1)), None)
+        if doc is None:
+            kept.append(p)
+        elif notes is not None:
+            notes.append(f"accepted: {p} until {doc['until']}: {doc['reason']}")
+    return kept
+
+
+def check_frozen(prog, now):
+    """A feed-time program that reads fresh while its newest item is older than its items_max_hours."""
+    limit, newest = prog.get("items_max_hours"), prog.get("newest_item")
+    if prog.get("state") != "fresh" or not limit or not newest or now is None:
+        return []
+    age = (now - when(newest)).total_seconds() / 3600
+    if age <= limit:
+        return []
+    pid = prog.get("id") or prog.get("name")
+    return [Problem(f"{prog.get('name') or pid}: reads fresh but its newest item is {age / 24:.0f} days old "
+                    f"(limit {limit / 24:.0f} days)", f"frozen:{pid}", waits=True)]
 
 
 def check_health(health, accepted=(), now=None, notes=None):
@@ -189,6 +242,7 @@ def check_health(health, accepted=(), now=None, notes=None):
         if prog.get("state") == "fresh" and prog.get("items") == 0:
             problems.append(Problem(f"{prog.get('name') or prog.get('id')}: reads fresh but has no items",
                                     f"empty:{pid}", waits=True))
+        problems += check_frozen(prog, now)
         sources = prog.get("sources")
         for s in (sources.get("not_read") or []) if isinstance(sources, dict) else []:
             if not isinstance(s, dict):
@@ -257,34 +311,89 @@ def check_triage(doc, generated_at, late_minutes=TRIAGE_LATE_MINUTES):
     return []
 
 
-def check_ledger(doc, now, max_hours=LEDGER_HOURS):
-    """Problems from the ledger release's API document: no state.json.gz, or one written too long ago."""
+def check_missing(snap, expected):
+    """Problems from the program list: each expected program the snapshot does not hold."""
+    have = snap.get("cop_programs") if isinstance(snap, dict) else None
+    if not have:
+        return []  # check() already says the snapshot lists no programs
+    return [Problem(f"COP: {pid} is configured but is not in the snapshot", f"missing:{pid}", waits=True)
+            for pid in expected if pid not in have]
+
+
+def check_join(name, doc, generated_at, late_minutes=TRIAGE_LATE_MINUTES):
+    """Problems from one join file: no build time, or one older than the snapshot this run read."""
+    stamp = (doc.get("snapshot_generated_at") or doc.get("generated_at")) if isinstance(doc, dict) else None
+    built = when(stamp)
+    if built is None:
+        return [Problem(f"COP: {name}.json names no build time", f"join:{name}", waits=True)]
+    gen = when(generated_at)
+    if gen is not None and gen - built > timedelta(minutes=late_minutes):
+        return [Problem(f"COP: {name}.json is from {stamp}, older than the picture published ({generated_at})",
+                        f"join:{name}", waits=True)]
+    return []
+
+
+def check_picks(doc):
+    picks = doc.get("picks") if isinstance(doc, dict) else None
+    if isinstance(picks, list) and picks:
+        return []
+    return [Problem("COP: picks.json holds no picks", "picks-empty", waits=True)]
+
+
+def check_ledger(doc, now, max_hours=LEDGER_HOURS, name="suite ledger", key="ledger"):
+    """Problems from a log release's API document (the suite ledger, or the triage log with name and key): no
+    state.json.gz, or one written too long ago."""
     assets = doc.get("assets") if isinstance(doc, dict) else None
     written = [when(a.get("updated_at")) for a in assets or []
                if isinstance(a, dict) and a.get("name") == "state.json.gz"]
     if not written or written[0] is None:
-        return [Problem("COP: the ledger release has no state.json.gz with a time, so the ledger was not checked",
-                        "ledger-no-state")]
+        return [Problem(f"COP: the {name} release has no state.json.gz with a time, so the {name} was not checked",
+                        f"{key}-no-state")]
     if now - written[0] > timedelta(hours=max_hours):
-        return [Problem(f"COP: the suite ledger was last written {(now - written[0]).total_seconds() / 3600:.1f} h "
-                        f"ago (limit {max_hours:g} h)", "ledger-age")]
+        return [Problem(f"COP: the {name} was last written {(now - written[0]).total_seconds() / 3600:.1f} h "
+                        f"ago (limit {max_hours:g} h)", f"{key}-age")]
     return []
 
 
+def check_brief(doc, now, hour=BRIEF_HOUR):
+    """A problem when, at or after hour UTC, briefs.json holds no brief for today's UTC day."""
+    if now.hour < hour:
+        return []
+    briefs = doc.get("briefs") if isinstance(doc, dict) else None
+    days = {b.get("day") for b in briefs or [] if isinstance(b, dict)}
+    today = f"{now:%Y-%m-%d}"
+    if today in days:
+        return []
+    return [Problem(f"COP: no daily brief for {today} at {now:%H:%M}Z (it is written after 12:00 UTC)",
+                    "brief-late", waits=True)]
+
+
+def ask_mcp(url, method, params):
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={"User-Agent": "suite-watch/1", "Content-Type": "application/json",
+                                          "Accept": "application/json, text/event-stream"})
+    return urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
+
+
 def check_mcp(url):
-    """Problems from one MCP initialize request: no answer, or an answer that names no server."""
-    body = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": {"protocolVersion": "2025-06-18", "capabilities": {},
-                       "clientInfo": {"name": "suite-watch", "version": "1"}}}
+    """Problems from an MCP initialize request (no answer, or one that names no server), then one suite_status call
+    (no result, or an error result)."""
     try:
-        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
-                                     headers={"User-Agent": "suite-watch/1", "Content-Type": "application/json",
-                                              "Accept": "application/json, text/event-stream"})
-        text = urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
+        text = ask_mcp(url, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                           "clientInfo": {"name": "suite-watch", "version": "1"}})
     except Exception as e:
         return [Problem(f"COP: the MCP server did not answer ({type(e).__name__}: {e})", "mcp-down", waits=True)]
     if '"serverInfo"' not in text:
         return [Problem(f"COP: the MCP server's answer to initialize names no server ({text[:120]!r})", "mcp-down",
+                        waits=True)]
+    try:
+        text = ask_mcp(url, "tools/call", {"name": "suite_status", "arguments": {}})
+    except Exception as e:
+        return [Problem(f"COP: the MCP tool suite_status did not answer ({type(e).__name__}: {e})", "mcp-tools",
+                        waits=True)]
+    if '"content"' not in text or '"isError":true' in text:
+        return [Problem(f"COP: the MCP tool suite_status returned no result ({text[:160]!r})", "mcp-tools",
                         waits=True)]
     return []
 
@@ -390,7 +499,16 @@ def main(argv=None):
     ap.add_argument("--ledger", help=f"the ledger release's API document, file or address (default {LEDGER}, "
                                      "read only when the snapshot is an address)")
     ap.add_argument("--ledger-hours", type=float, default=LEDGER_HOURS)
+    ap.add_argument("--triage-log", help=f"the triage-log release's API document, file or address (default "
+                                         f"{TRIAGE_LOG}, read only when the snapshot is an address)")
+    ap.add_argument("--briefs", help=f"COP's briefs.json, file or address (default {BRIEFS}, read only when the "
+                                     "snapshot is an address)")
+    ap.add_argument("--brief-hour", type=int, default=BRIEF_HOUR)
     ap.add_argument("--mcp", help=f"COP's MCP server (default {MCP}, asked only when the snapshot is an address)")
+    ap.add_argument("--programs", help="the programs the snapshot must hold (default config/programs.json, checked "
+                                       "only when the snapshot is an address)")
+    ap.add_argument("--joins", help="the folder or address holding the join files and picks.json (default: beside "
+                                    "the snapshot, read only when the snapshot is an address)")
     ap.add_argument("--state", help="a JSON file kept between runs; with it a problem that one bad read can cause "
                                     "fails on its second run in a row")
     ap.add_argument("--accepted", default=str(ACCEPTED),
@@ -408,6 +526,23 @@ def main(argv=None):
         problems = [Problem(f"COP: the snapshot could not be read ({type(e).__name__}: {e})", "snapshot-unreadable",
                             waits=True)]
     snapshot_read = not any(p.id == "snapshot-unreadable" for p in problems)
+    live = a.snapshot.startswith("http")
+    programs = a.programs or (str(CONFIG) if live else None)
+    if programs and snapshot_read:
+        problems += check_missing(snap, [p["id"] for p in read_json(programs)["programs"]])
+    if a.joins or live:
+        def join_file(name):
+            if not a.joins:
+                return beside(a.snapshot, name)
+            return a.joins.rstrip("/") + "/" + name if a.joins.startswith("http") else os.path.join(a.joins, name)
+        for name in JOIN_FILES + ("picks",):
+            try:
+                doc = read_json(join_file(name + ".json"))
+            except Exception as e:
+                problems.append(Problem(f"COP: {name}.json could not be read ({type(e).__name__}: {e})",
+                                        f"join:{name}", waits=True))
+                continue
+            problems += check_picks(doc) if name == "picks" else check_join(name, doc, generated_at)
     accepted, notes = [], []
     try:
         accepted, bad = load_accepted(read_json(a.accepted))
@@ -434,7 +569,6 @@ def main(argv=None):
         except Exception as e:
             problems.append(Problem(f"Verdict: scores.json could not be read ({type(e).__name__}: {e}), "
                                     "so its age was not checked", "verdict-unreadable", waits=True))
-    live = a.snapshot.startswith("http")
     triage = a.triage or (beside(a.snapshot, "triage.json") if live else None)
     if triage:
         try:
@@ -449,9 +583,24 @@ def main(argv=None):
         except Exception as e:
             problems.append(Problem(f"COP: the ledger release could not be read ({type(e).__name__}: {e}), "
                                     "so its age was not checked", "ledger-unreadable", waits=True))
+    triage_log = a.triage_log or (TRIAGE_LOG if live else None)
+    if triage_log:
+        try:
+            problems += check_ledger(read_json(triage_log), now, a.ledger_hours, "triage log", "triage-log")
+        except Exception as e:
+            problems.append(Problem(f"COP: the triage-log release could not be read ({type(e).__name__}: {e}), "
+                                    "so its age was not checked", "triage-log-unreadable", waits=True))
+    briefs = a.briefs or (BRIEFS if live else None)
+    if briefs:
+        try:
+            problems += check_brief(read_json(briefs), now, a.brief_hour)
+        except Exception as e:
+            problems.append(Problem(f"COP: briefs.json could not be read ({type(e).__name__}: {e}), "
+                                    "so the daily brief was not checked", "brief-unreadable", waits=True))
     mcp = a.mcp or (MCP if live else None)
     if mcp:
         problems += check_mcp(mcp)
+    problems = accept_problems(problems, accepted, now, notes)
     preface = []
     if a.state:
         state = read_state(a.state, now)

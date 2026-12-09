@@ -74,19 +74,32 @@ def utc(s):
         return None
 
 
+# A clock a little ahead is skew; a time further ahead than this is a wrong date and says nothing about freshness
+# (one 2027 item made a ten-day-old program read fresh, ideas#818). The watchdog reports future times on its own.
+FUTURE_SKEW = timedelta(hours=2)
+
+
+def not_future(dt, now):
+    """dt, held at now when it is a little ahead, or None when it is further ahead than FUTURE_SKEW."""
+    if dt is None or dt > now + FUTURE_SKEW:
+        return None
+    return min(dt, now)
+
+
 def covered_until(props, now):
     """When an item's data stops being news, for judging a program's freshness. A source that gives no time
     (data_as_of_precision "day" or "month", kit 0.5.6) puts data_as_of at midnight UTC at the start of that day or
     month, but the data covers the whole period, so it counts to the end of it, never later than now. Without this a
     program publishing whole-UTC-day items read a day older than it is (Watchfloor and Noisefloor, 16 Nov 2026)."""
-    dt = utc(props.get("data_as_of"))
+    dt = not_future(utc(props.get("data_as_of")), now)
     if dt is None:
         return None
     prec = props.get("data_as_of_precision")
     if prec == "day":
         dt += timedelta(days=1)
     elif prec == "month":
-        dt = dt.replace(year=dt.year + (dt.month == 12), month=dt.month % 12 + 1)
+        # day 1 first: a month item dated the 29th to 31st must not stop the build (Feb has no 30th)
+        dt = dt.replace(day=1, year=dt.year + (dt.month == 12), month=dt.month % 12 + 1)
     return min(dt, now) if prec in ("day", "month") else dt
 
 
@@ -106,16 +119,27 @@ def strength(props, rules):
     """(value, label, rule index, rank) from the first rule whose 'when' matches and whose path holds a number.
     Rules rank in the order listed, so a lower index outranks any value under a higher one. Within a rule, rank is
     the value, or its size when the rule says "abs": true (14 Nov 2026, for signed measures such as Headwind's z, where
-    a fall and a rise of the same size are equally unusual). The label always shows the signed value."""
+    a fall and a rise of the same size are equally unusual). With "relative_to", rank is how far the value sits from the
+    number at that path, either side, as a share of it (at least 1, so an expected 0 divides). A rule may also be kept
+    to ids under "id_prefix"; one with a fixed "value" needs no path. The label always shows the signed value."""
     for i, rule in enumerate(rules):
         if any(dig(props, k) != v for k, v in (rule.get("when") or {}).items()):
             continue
+        if "id_prefix" in rule and not str(props.get("id") or "").startswith(rule["id_prefix"]):
+            continue
+        if "path" not in rule and "title_has" not in rule:
+            return rule["value"], rule["label"], i, rule["value"]
         if "title_has" in rule:     # a feed with no measure for its scope (Blackout): the scope its title states
             if rule["title_has"].lower() in str(props.get("title") or "").lower():
                 return rule["value"], rule["label"], i, rule["value"]
             continue
         v = dig(props, rule["path"])
         if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if "relative_to" in rule:
+                e = dig(props, rule["relative_to"])
+                if not isinstance(e, (int, float)) or isinstance(e, bool):
+                    continue
+                return v, strength_label(props, rule), i, abs(v - e) / max(abs(e), 1)
             return v, strength_label(props, rule), i, abs(v) if rule.get("abs") else v
     return None, None, None, None
 
@@ -177,7 +201,7 @@ def no_longer_current(props, now=None):
     """The program itself says this has ended (Elements' GDACS items, measures.current false), or the item is past its
     own valid_until (21 items were on 23 Nov, 4 Wake anomalies among them): never a pick. Stored and shown
     as before; only the picks skip it."""
-    if dig(props, "measures.current") is False:
+    if dig(props, "measures.current") is False or props.get("last_change") == "ended":
         return True
     until = utc(props.get("valid_until")) if now is not None else None
     return bool(until and until < now)
@@ -357,22 +381,46 @@ def unsound(feature):
     return None
 
 
+# A last good copy is kept while a feed is down, drawn grey, but not for ever: once its newest item is older than this
+# many times the program's stale window, its items are retired from the picture (health counts them as "retired").
+# The archived daily snapshots keep them.
+RETIRE_MULTIPLE = 7
+
+
+def foreign_prefix(iid, pid):
+    """The other program whose id prefix ("<id>:" or "<id>-") this item id carries, else None."""
+    if not pid or not isinstance(iid, str):
+        return None
+    low = iid.lower()
+    for prog in CONFIG["programs"]:
+        other = prog["id"]
+        if other != pid and low.startswith((other + ":", other + "-")):
+            return other
+    return None
+
+
 def sift(features, pid=None, rev=None):
     """(the features COP can carry, their lint problems, one row for each it left out).
 
     A feature goes through when unsound() finds nothing and the kit's contract check can read it; the check's
     findings come back as (item id, problem) pairs for lint_feed. A row is {"id", "program", "index", "reason"}:
     the id when it could be read (else None), and the feature's place in its feed, counted from 0. rev is the feed
-    header's contract_rev: a feed that states "2.1" is checked strictly, as its own linter checks it (kit 0.6.0)."""
-    kept, problems, dropped = [], [], []
+    header's contract_rev: a feed that states "2.1" or "2.2" is checked strictly, as its own linter checks it (kit 0.6.0;
+    2.2 since kit 0.6.24)."""
+    kept, problems, dropped, seen = [], [], [], set()
     for n, f in enumerate(features):
         why, found = unsound(f), []
+        if why is None and f["properties"]["id"] in seen:
+            why = "another item in this feed already has this id"
+        if why is None and foreign_prefix(f["properties"]["id"], pid):
+            why = f"its id carries another program's prefix ({foreign_prefix(f['properties']['id'], pid)})"
         if why is None:
             try:
                 found = contract.check(f, rev=rev)
             except Exception as e:  # noqa: BLE001 - a shape the kit's check cannot read must not stop the build
                 why = f"the contract check could not read it ({type(e).__name__})"
         if why is None:
+            seen.add(f["properties"]["id"])
             kept.append(f)
             problems += [(f["properties"]["id"], p) for p in found]
             continue
@@ -506,7 +554,7 @@ def build(feeds, reports, previous, now):
     for prog in CONFIG["programs"]:
         pid = prog["id"]
         feed, rep = feeds.get(pid), reports[pid]
-        from_previous = False
+        from_previous, retired = False, 0
         if feed is not None:
             items, problems, dropped = sift(features_of(feed), pid, rev=header_text(feed.get("contract_rev")))
             lint, notes = lint_feed(feed, problems)
@@ -518,18 +566,22 @@ def build(feeds, reports, previous, now):
             off = {}
             sources = ((previous.get("cop_programs") or {}).get(pid) or {}).get("sources") if prog.get("source_health") else None
             items = [f for f in previous_items if f["properties"].get("cop_program") == pid]
+            kept_until = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
+            if kept_until and (now - kept_until).total_seconds() / 3600 > RETIRE_MULTIPLE * prog["stale_hours"]:
+                retired, items = len(items), []
             dropped = [d for d in previous_dropped if d["program"] == pid]
             from_previous = bool(items)
             lint, rev = None, None
             prev_prog = (previous.get("cop_programs") or {}).get(pid) or {}
             attribution, licence = header_text(prev_prog.get("attribution")), header_text(prev_prog.get("licence"))
         all_dropped += dropped
-        newest = max((utc(i.get("properties", {}).get("data_as_of")) for i in items
-                      if utc(i.get("properties", {}).get("data_as_of"))), default=None)
+        newest = max((t for t in (not_future(utc(i.get("properties", {}).get("data_as_of")), now) for i in items)
+                      if t), default=None)
         covered = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
-        if feed is not None and prog.get("freshness") == "feed" and utc(feed.get("generated_at")):
-            newest = utc(feed.get("generated_at"))  # notice programs: items carry issue dates, the feed is current
-        if feed is not None and prog.get("freshness") == "feed" and utc(feed.get("generated_at")):
+        made = not_future(utc(feed.get("generated_at")), now) if feed is not None else None
+        newest_item = covered     # from the items alone, whatever the feed's own time says (suite_watch reads it)
+        if made and prog.get("freshness") == "feed":
+            newest = made         # notice programs: items carry issue dates, the feed is current
             covered = newest      # a feed-time program is judged by the feed, not by its items
         age = round((now - covered).total_seconds() / 3600, 1) if covered else None
         state = state_for(age, prog, feed is not None)
@@ -567,9 +619,16 @@ def build(feeds, reports, previous, now):
             attributions.append(attribution)
         health.append({
             "id": pid, "name": prog["name"], "state": state, "fetch": rep, "from_previous": from_previous,
+            "retired": retired,
             "items": len(items), "anomalies": sum(1 for i in items if i.get("properties", {}).get("tier") == "anomaly"),
             "placed": sum(1 for i in items if i.get("geometry")),
             "data_as_of": iso(newest) if newest else None, "age_hours": age,
+            # What the data covers to: a whole-day or whole-month item counts to the end of its period (covered_until),
+            # so "Data through" compares programs on the same footing (6 Dec 2026: Watchfloor read a day early).
+            "data_through": iso(covered) if covered else None,
+            # A feed-time program's freshness cannot show frozen items behind a moving feed time; these two can.
+            **({"newest_item": iso(newest_item) if newest_item else None,
+                "items_max_hours": prog["items_max_hours"]} if prog.get("items_max_hours") else {}),
             "fresh_hours": prog["fresh_hours"], "stale_hours": prog["stale_hours"],
             "lint": lint, "unregistered_sources": unregistered, "attribution": attribution, "licence": licence,
             "site": prog["site"], "feed": prog["feed"],

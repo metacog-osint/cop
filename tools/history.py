@@ -274,6 +274,8 @@ def events_of(folder, source, areas, breaks, program=None):
                     continue
                 if ln.get("format") not in (None, "tic-history/1") or not ln.get("change"):
                     continue
+                if ln["change"] == "edited":
+                    continue    # a content edit (kit 0.6.20, opt-in): no tier move and no item, so not an event here
                 item = ln.get("item") if isinstance(ln.get("item"), dict) else {}
                 p = item.get("properties") if isinstance(item.get("properties"), dict) else item
                 item_id = ln.get("id") or p.get("id")

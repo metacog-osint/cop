@@ -38,6 +38,7 @@
   <nav class="bar-nav" aria-label="Site">
     <a href="brief/">Daily brief</a>
     <a href="place.html">Places</a>
+    <a href="fragility.html">Fragility</a>
     <a href="scoring.html">How it scores</a>
     <a href="https://verdict.theintelligence.company/">Verdict</a>
     <a href="https://theintelligence.company/#layers">All programs</a>
@@ -46,7 +47,7 @@
 </header>
 
 <main class="app">
-  <div id="map" class="map" role="region" aria-label="Map of today's findings"></div>
+  <div id="map" data-sitecheck=".maplibregl-map" class="map" role="region" aria-label="Map of today's findings"></div>
   <div class="legend" id="legend" aria-label="Map key"></div>
 
   <aside class="panel sheet-half" id="panel" aria-label="Today's findings" tabindex="-1">
@@ -55,6 +56,7 @@
       <div class="controls">
         <div class="presets" id="presets" role="group" aria-label="Show"></div>
         <label class="toggle"><input type="checkbox" id="show-routine"> Show routine findings</label>
+        <label class="toggle tag-pick">Filed under <select id="tag-filter"></select></label>
       </div>
 
       <section class="card" id="card" hidden aria-live="polite"></section>
