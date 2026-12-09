@@ -1016,8 +1016,9 @@ class GdeltVoice(unittest.TestCase):
             self.assertLess(path.stat().st_size, 20000)
 
 
-class Review818(unittest.TestCase):
-    """Fixes from the 7 Dec 2026 review (ideas#818)."""
+class FreshnessAndSift(unittest.TestCase):
+    """Freshness ignores wrong dates, ended items are never picks, sift drops what is not the program's own, a last
+    good copy retires, and the workflow and card rules that go with them."""
 
     def test_a_month_item_dated_late_in_the_month_does_not_stop_the_build(self):
         for day in (29, 30, 31):
@@ -1071,6 +1072,31 @@ class Review818(unittest.TestCase):
         self.assertFalse([f for f in today["features"] if f["properties"]["cop_program"] == "noisefloor"])
         soon = build(dead=("noisefloor",), previous=prev, now=NOW + timedelta(hours=1))[2]
         self.assertEqual(health_of(soon, "noisefloor")["retired"], 0)
+
+    def test_a_copy_with_only_future_dated_items_retires_from_when_its_feed_was_last_read(self):
+        def all_future(f):
+            for item in f["noisefloor"]["features"]:
+                item["properties"]["data_as_of"] = "2031-01-01T00:00:00Z"
+        prev, _, health, _ = build(mutate=all_future)
+        self.assertEqual(prev["cop_programs"]["noisefloor"]["last_read"], snap.iso(NOW))
+        self.assertEqual(health_of(health, "noisefloor")["last_read"], snap.iso(NOW))
+        prog = next(p for p in snap.CONFIG["programs"] if p["id"] == "noisefloor")
+        cap = timedelta(hours=snap.RETIRE_MULTIPLE * prog["stale_hours"])
+        # down for a while: the copy is kept and the time it was last read is carried forward, not reset
+        mid, _, mid_health, _ = build(dead=("noisefloor",), previous=prev, now=NOW + cap - timedelta(hours=1))
+        self.assertEqual(health_of(mid_health, "noisefloor")["retired"], 0)
+        self.assertGreater(health_of(mid_health, "noisefloor")["items"], 0)
+        self.assertEqual(mid["cop_programs"]["noisefloor"]["last_read"], snap.iso(NOW))
+        # past the cap, counted from that read
+        late, _, late_health, _ = build(dead=("noisefloor",), previous=mid, now=NOW + cap + timedelta(hours=1))
+        h = health_of(late_health, "noisefloor")
+        self.assertEqual((h["items"], h["from_previous"]), (0, False))
+        self.assertGreater(h["retired"], 0)
+        self.assertFalse([f for f in late["features"] if f["properties"]["cop_program"] == "noisefloor"])
+        # a picture written before the field existed starts the clock at its own time
+        del prev["cop_programs"]["noisefloor"]["last_read"]
+        old = build(dead=("noisefloor",), previous=prev, now=NOW + cap + timedelta(hours=1))[2]
+        self.assertGreater(health_of(old, "noisefloor")["retired"], 0)
 
     def test_the_card_link_must_be_https(self):
         js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")

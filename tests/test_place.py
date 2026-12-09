@@ -212,8 +212,12 @@ class Place(unittest.TestCase):
         """The page passes the whole row to the kit's coverageClass, so a row with no independent group but sources
         set aside reads "No independent source"; a row from before kit 0.6.17 (no not_counted) still reads."""
         js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
-        self.assertIn("coverageClass(r).label", js)
-        self.assertIn("coverageClass(row).label", js)
+        # The table and a place's own page label through placeClass, which hands the whole row to the kit.
+        self.assertIn("placeClass(r).label", js)
+        self.assertIn("placeClass(row).label", js)
+        helper = (ROOT / "site" / "place-class.js").read_text(encoding="utf-8")
+        self.assertIn("const c = coverageClass(r);", helper)
+        self.assertNotIn(".independent)", helper)
         self.assertNotIn("coverageClass(r.independent)", js)
         self.assertNotIn("coverageClass(row.independent)", js)
         self.assertIn('"Not counted"', js)

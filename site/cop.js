@@ -10,6 +10,7 @@ import { judgmentChips, asOfDateLabel, eventState } from "./vendor/tic-doctrine.
 import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
+import { keyClearance, widestSpan, picksThatFit } from "./map-fit.js";
 import { tagLines, tagString, hasTag, tagChoices, sameTopic, TAG_NOTE, SAME_TOPIC_NOTE, TAG_LABEL } from "./tags.js";
 
 const T = window.TicTime;
@@ -399,18 +400,24 @@ function drawPins() {
     pins.push(new ml.Marker({ element: el }).setLngLat(at).addTo(map));
   }
 }
+// Room the map keeps clear when it fits or centres: the panel on the left and, while it is open, the map key on the
+// right (map-fit.js).
 function padding() {
-  return phone.matches ? { top: 40, right: 30, left: 30, bottom: Math.round(window.innerHeight * 0.5) }
-    : { top: 40, right: 40, bottom: 40, left: PANEL_W + 24 };
+  if (phone.matches) return { top: 40, right: 30, left: 30, bottom: Math.round(window.innerHeight * 0.5) };
+  const key = $("legend"), d = key.querySelector("details");
+  return { top: 40, right: keyClearance(key.getBoundingClientRect().left, !!(d && d.open), window.innerWidth, PANEL_W + 24), bottom: 40, left: PANEL_W + 24 };
 }
 function fitPicks() {
   const pts = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && standsOut(BY_ID.get(p.id).properties)
     && tagOk(BY_ID.get(p.id).properties))
     .map((p) => placeOf(BY_ID.get(p.id))).filter(Boolean);
   if (!pts.length) return;
-  const b = new ml.LngLatBounds(pts[0], pts[0]);
-  pts.forEach((pt) => b.extend(pt));
-  map.fitBounds(b, { padding: padding(), maxZoom: 4, duration: 0 });
+  // Only the picks the map can show at once, in pick order (map-fit.js): the rest are a tap away in the panel.
+  const pad = padding(), box = $("map").getBoundingClientRect();
+  const shown = picksThatFit(pts, widestSpan(box.width - pad.left - pad.right, box.height));
+  const b = new ml.LngLatBounds(shown[0], shown[0]);
+  shown.forEach((pt) => b.extend(pt));
+  map.fitBounds(b, { padding: pad, maxZoom: 4, duration: 0 });
 }
 
 // ---------------------------------------------------------------- selection and the detail card

@@ -46,7 +46,7 @@ It checks these things the picture cannot say about itself:
   ("accepted: ...") and passes. Any other state or detail, or a lapsed date, is a problem again (25 Nov 2026).
   An entry may instead name any problem by its id ("problem": "lint:wake", a reason and an until date, and optionally
   a phrase its text must hold), so a standing problem that its program is fixing does not turn every run red; it too
-  is printed on an "accepted:" line and lapses at its date (ideas#818).
+  is printed on an "accepted:" line and lapses at its date.
   18. A feed-time program reads fresh but its newest item (health.json's newest_item) is older than the
      items_max_hours config/programs.json gives it: frozen data behind a moving feed time (since 7 Dec 2026).
 
@@ -376,15 +376,37 @@ def ask_mcp(url, method, params):
     return urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
 
 
+def mcp_message(text):
+    """The JSON-RPC message in an MCP answer: a JSON body, or the last "data:" line of an event stream that holds one.
+    None when there is none."""
+    lines = [text] + [line[5:] for line in reversed(text.splitlines()) if line.startswith("data:")]
+    for raw in lines:
+        try:
+            doc = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(doc, dict):
+            return doc
+    return None
+
+
+def mcp_result(text):
+    """The message's result, or None when the answer is no message, carries an error, or has no result object."""
+    doc = mcp_message(text)
+    if doc is None or doc.get("error") is not None or not isinstance(doc.get("result"), dict):
+        return None
+    return doc["result"]
+
+
 def check_mcp(url):
     """Problems from an MCP initialize request (no answer, or one that names no server), then one suite_status call
-    (no result, or an error result)."""
+    (no result, or an error result). The answers are parsed, so spacing inside them changes nothing."""
     try:
         text = ask_mcp(url, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                            "clientInfo": {"name": "suite-watch", "version": "1"}})
     except Exception as e:
         return [Problem(f"COP: the MCP server did not answer ({type(e).__name__}: {e})", "mcp-down", waits=True)]
-    if '"serverInfo"' not in text:
+    if not isinstance((mcp_result(text) or {}).get("serverInfo"), dict):
         return [Problem(f"COP: the MCP server's answer to initialize names no server ({text[:120]!r})", "mcp-down",
                         waits=True)]
     try:
@@ -392,7 +414,8 @@ def check_mcp(url):
     except Exception as e:
         return [Problem(f"COP: the MCP tool suite_status did not answer ({type(e).__name__}: {e})", "mcp-tools",
                         waits=True)]
-    if '"content"' not in text or '"isError":true' in text:
+    result = mcp_result(text)
+    if result is None or not isinstance(result.get("content"), list) or result.get("isError"):
         return [Problem(f"COP: the MCP tool suite_status returned no result ({text[:160]!r})", "mcp-tools",
                         waits=True)]
     return []
