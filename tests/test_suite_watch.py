@@ -597,9 +597,29 @@ class WhatTheWatchMissed(unittest.TestCase):
         with mock.patch.object(watch, "ask_mcp", side_effect=answers):
             self.assertEqual([p.id for p in watch.check_mcp("u")], ["mcp-tools"])
 
+    def test_the_answers_are_parsed_whatever_their_spacing_or_framing(self):
+        from unittest import mock
+        init = 'event: message\ndata: {"result": {"serverInfo": {"name": "cop"}}, "jsonrpc": "2.0", "id": 1}\n\n'
+        good = 'event: message\ndata: {"result": {"content": [{"type": "text", "text": "{}"}]}, "id": 1}\n\n'
+
+        def ids(*answers):
+            with mock.patch.object(watch, "ask_mcp", side_effect=list(answers)):
+                return [p.id for p in watch.check_mcp("u")]
+        self.assertEqual(ids(init, good), [])
+        self.assertEqual(ids('{"result":{"serverInfo":{}}}', '{"result":{"content":[]}}'), [])
+        # an error result with a space after the colon, in a stream and as a plain body
+        self.assertEqual(ids(init, 'data: {"result": {"content": [], "isError": true}, "id": 1}\n\n'), ["mcp-tools"])
+        self.assertEqual(ids(init, '{"result": {"content": [], "isError": true}}'), ["mcp-tools"])
+        # a JSON-RPC error, and a result whose text only mentions the words
+        self.assertEqual(ids(init, '{"error": {"code": -32602, "message": "no \\"content\\" here"}, "id": 1}'),
+                         ["mcp-tools"])
+        self.assertEqual(ids(init, "<html>bad gateway</html>"), ["mcp-tools"])
+        self.assertEqual(ids('{"error": {"message": "no \\"serverInfo\\""}}', good), ["mcp-down"])
+        self.assertEqual(ids("<html>\"serverInfo\"</html>", good), ["mcp-down"])
+
 
 class AcceptProblem(unittest.TestCase):
-    """ideas#818 E1: a standing problem can be accepted by its id, with a reason and an until date."""
+    """A standing problem can be accepted by its id, with a reason and an until date."""
     NOW = datetime(2026, 12, 7, 20, 0, tzinfo=timezone.utc)
 
     def entries(self, **extra):

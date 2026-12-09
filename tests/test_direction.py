@@ -129,19 +129,42 @@ class Direction(unittest.TestCase):
         self.assertTrue(gate.review(d.JOIN, doc)["may_publish"], "pick ids are not citations of the join")
 
 
-class Review818(unittest.TestCase):
+class RedatedAlerts(unittest.TestCase):
     def test_a_re_dated_alert_counts_on_its_first_date_only(self):
-        """ideas#818 C2: memory.fold keeps every date an alert has carried; direction counts the first, as triage."""
+        """memory.fold keeps every date an alert has carried; direction counts the first, as triage does."""
         area = {"worldwide": True}
         r = {"p": "cordon", "c": ["QA"], "t": "Security Alert: Doha", "at": ["2026-11-20", "2026-11-26", "2026-12-02"]}
         mem = {"subjects": {"cordon:alert:QA:1": r}}
-        layer = next(k for k, v in d.LAYER_PROGRAM.items() if v == "cordon")
-        if not d.in_family("cordon:alert:QA:1", r, layer):
-            self.skipTest("the notices layer does not take this title")
+        layer = "notices"
+        self.assertEqual(d.LAYER_PROGRAM[layer], "cordon")
+        self.assertTrue(d.in_family("cordon:alert:QA:1", r, layer), "the notices layer must take this title")
         late = d.dated_events(mem, area, layer, {"2026-11-26", "2026-12-02"})
         self.assertEqual(late, set())
         first = d.dated_events(mem, area, layer, {"2026-11-20", "2026-11-26", "2026-12-02"})
         self.assertEqual({day for _, day in first}, {"2026-11-20"})
+
+    def test_two_ids_of_one_alert_count_once_on_the_earlier_first_date(self):
+        area, layer = {"worldwide": True}, "notices"
+        a = {"p": "cordon", "c": ["QA"], "t": "Security Alert: Doha", "at": ["2026-11-26", "2026-12-02"]}
+        b = dict(a, at=["2026-11-20", "2026-12-02"])
+        mem = {"subjects": {"cordon:alert:QA:1": a, "cordon:alert:QA:2": b}}
+        self.assertEqual(d._same("cordon:alert:QA:1", a), d._same("cordon:alert:QA:2", b))
+        got = d.dated_events(mem, area, layer, {"2026-11-20", "2026-11-26", "2026-12-02"})
+        self.assertEqual({day for _, day in got}, {"2026-11-20"})
+        self.assertEqual(len(got), 1)
+
+    def test_the_memory_never_drops_a_date_an_alert_has_carried(self):
+        """Counting on min(at) is the first date only while fold and merge keep every earlier date."""
+        import memory
+        mem = memory.empty()
+        for day in ("2026-11-20", "2026-11-26", "2026-12-02"):
+            snapshot = {"generated_at": f"{day}T12:00:00Z", "cop_programs": {"cordon": {"state": "fresh"}},
+                        "features": [{"type": "Feature", "geometry": None, "properties": {
+                            "id": "cordon:alert:QA:1", "cop_program": "cordon", "title": "Security Alert: Doha",
+                            "countries": ["QA"], "event_start": f"{day}T00:00:00Z", "data_as_of": f"{day}T00:00:00Z"}}]}
+            memory.fold(mem, snapshot)
+            self.assertEqual(mem["subjects"]["cordon:alert:QA:1"]["at"][0], "2026-11-20")
+        self.assertEqual(mem["subjects"]["cordon:alert:QA:1"]["at"], ["2026-11-20", "2026-11-26", "2026-12-02"])
 
 
 if __name__ == "__main__":

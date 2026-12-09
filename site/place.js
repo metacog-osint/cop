@@ -1,6 +1,7 @@
 // Place pages: draws site/data/places/<area>.json (tools/place.py). Text goes in as text, never as HTML.
 import * as ml from "./vendor/maplibre-gl/maplibre-gl.mjs";
 import { coverageClass } from "./vendor/tic-doctrine.js";
+import { placeClass, HELD_NONE } from "./place-class.js";
 import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 
 const T = window.TicTime;
@@ -174,6 +175,9 @@ function coverageNote(method) {
     + `${coverageClass(0, 1).label}: none, but COP holds items for the place from sources it sets aside or does not `
     + "count, so the place was read. "
     + `${coverageClass(0).label}: COP holds no item for the place from a source read on time. `
+    + `${HELD_NONE}: the same count of none, where the place's own programs were read on time and hold no item `
+    + "there at this picture. It is not a count of events: the front page's weekly counts also include items that "
+    + "have since left the picture. "
     + "A source group is one publisher, or outlets that share one origin (all of GDELT's readings, for example), "
     + "counted once however many programs carry it. The count is made from the sources behind the items COP holds "
     + "for the place at this snapshot, from programs and sources read on time; stale copies and items their program "
@@ -220,7 +224,7 @@ function coverageTable(cov, names, order = []) {
   }
   const rows = cov.places.map((r) => h("tr", {},
     h("th", { scope: "row" }, h("a", { href: `place.html?area=${encodeURIComponent(r.place)}`, text: r.name })),
-    h("td", { text: coverageClass(r).label }),
+    h("td", { text: placeClass(r).label }),
     h("td", { class: "pl-num", text: String(r.independent) }),
     h("td", { text: progNames(r.programs, names) || "none" }),
     h("td", { class: "pl-num", text: String(r.set_aside.length) }),
@@ -237,7 +241,7 @@ function coverageTable(cov, names, order = []) {
 }
 function coverageBox(row, method, names) {
   const kids = [h("h3", { text: "Coverage" }),
-    h("p", { class: "pl-now" }, h("strong", { text: coverageClass(row).label }),
+    h("p", { class: "pl-now" }, h("strong", { text: placeClass(row).label }),
       `: ${groupsText(row.independent)} behind what COP holds here now.`)];
   if (row.groups.length) {
     kids.push(h("ul", { class: "rr-items" }, row.groups.map((g) => h("li", {}, h("span", { text: g.label }),

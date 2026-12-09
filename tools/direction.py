@@ -279,7 +279,9 @@ def dated_events(mem, area, layer, wanted):
             continue
         if k.startswith("cordon:alert:"):
             # An embassy alert re-dated on a later day is the same alert: it counts on its first date only, as
-            # triage counts it (alert_first_dated). memory.fold keeps every date it has carried.
+            # triage counts it (alert_first_dated). memory.fold keeps every date it has carried, and min() here is
+            # the first date only while memory never drops one from "at" (fold and merge both only add; a test in
+            # tests/test_direction.py holds memory to that).
             same, first = _same(k, r), min(r["at"], default=None)
             if first and (same not in alerts or first < alerts[same]):
                 alerts[same] = first

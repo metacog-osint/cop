@@ -75,7 +75,7 @@ def utc(s):
 
 
 # A clock a little ahead is skew; a time further ahead than this is a wrong date and says nothing about freshness
-# (one 2027 item made a ten-day-old program read fresh, ideas#818). The watchdog reports future times on its own.
+# (one 2027 item made a ten-day-old program read fresh). The watchdog reports future times on its own.
 FUTURE_SKEW = timedelta(hours=2)
 
 
@@ -383,7 +383,8 @@ def unsound(feature):
 
 # A last good copy is kept while a feed is down, drawn grey, but not for ever: once its newest item is older than this
 # many times the program's stale window, its items are retired from the picture (health counts them as "retired").
-# The archived daily snapshots keep them.
+# The archived daily snapshots keep them. A copy none of whose items carries a usable time (every one dated in the
+# future) is aged from when its feed was last read (cop_programs' last_read), so it retires too.
 RETIRE_MULTIPLE = 7
 
 
@@ -551,6 +552,10 @@ def build(feeds, reports, previous, now):
     all_dropped = []
     previous = previous if isinstance(previous, dict) else {}
     previous_items, _, previous_dropped = sift(features_of(previous))
+    # When each feed was last read: now for one read in this run, else what the last picture says, else that picture's
+    # own time (the first run after this field arrived), which starts the clock.
+    last_read = {pid: (v or {}).get("last_read") or previous.get("generated_at")
+                 for pid, v in (previous.get("cop_programs") or {}).items() if isinstance(v, dict)}
     for prog in CONFIG["programs"]:
         pid = prog["id"]
         feed, rep = feeds.get(pid), reports[pid]
@@ -567,6 +572,7 @@ def build(feeds, reports, previous, now):
             sources = ((previous.get("cop_programs") or {}).get(pid) or {}).get("sources") if prog.get("source_health") else None
             items = [f for f in previous_items if f["properties"].get("cop_program") == pid]
             kept_until = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
+            kept_until = kept_until or not_future(utc(last_read.get(pid)), now)
             if kept_until and (now - kept_until).total_seconds() / 3600 > RETIRE_MULTIPLE * prog["stale_hours"]:
                 retired, items = len(items), []
             dropped = [d for d in previous_dropped if d["program"] == pid]
@@ -617,9 +623,11 @@ def build(feeds, reports, previous, now):
         candidates[pid] = [f for *_, f in sorted(ranked, key=lambda r: r[:4])]
         if attribution:
             attributions.append(attribution)
+        if feed is not None:
+            last_read[pid] = iso(now)
         health.append({
             "id": pid, "name": prog["name"], "state": state, "fetch": rep, "from_previous": from_previous,
-            "retired": retired,
+            "retired": retired, "last_read": last_read.get(pid),
             "items": len(items), "anomalies": sum(1 for i in items if i.get("properties", {}).get("tier") == "anomaly"),
             "placed": sum(1 for i in items if i.get("geometry")),
             "data_as_of": iso(newest) if newest else None, "age_hours": age,
@@ -672,6 +680,7 @@ def build(feeds, reports, previous, now):
 
     countries = country_shapes(features)
     programs_block = {h["id"]: {"name": h["name"], "state": h["state"], "data_as_of": h["data_as_of"],
+                                "last_read": h["last_read"],
                                 "attribution": h["attribution"], "licence": h["licence"], "site": h["site"]}
                       | (lanes_by_program.get(h["id"]) or {})
                       | ({"sources": h["sources"]} if h.get("sources") is not None else {})
