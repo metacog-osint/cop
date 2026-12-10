@@ -38,6 +38,7 @@ SCRIPTS = [
     "test_memory.py",
     "test_direction.py",
     "test_direction_log.py",
+    "test_direction_month.py",
     "test_lane_log.py",
     "test_brief.py",
     "test_red_river.py",
