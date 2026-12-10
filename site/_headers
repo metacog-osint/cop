@@ -6,8 +6,10 @@
   Strict-Transport-Security: max-age=31536000
 /data/*
   Cache-Control: no-cache
-/feeds/*
+  Access-Control-Allow-Origin: *
+/openapi.json
   Cache-Control: no-cache
   Access-Control-Allow-Origin: *
-/data/history/*
+/feeds/*
+  Cache-Control: no-cache
   Access-Control-Allow-Origin: *
