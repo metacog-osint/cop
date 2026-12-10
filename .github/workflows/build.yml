@@ -261,7 +261,7 @@ jobs:
       # direction of concern, under site/feeds/. A failure never fails the build: the page's feed links then 404.
       - name: Feeds (site/feeds/)
         timeout-minutes: 2
-        run: python tools/feeds.py --snapshot site/data/today.geojson --direction site/data/direction.json --out site/feeds || echo "::warning::feeds: not written on this build"
+        run: python tools/feeds.py --snapshot site/data/today.geojson --direction site/data/direction.json --out site/feeds || echo "::warning::feeds not written on this build"
       # Lane records (tools/lane_log.py): every outage triage reads and every three-signal reading that
       # flags is logged once, before its outcome can be known, to lane-log.jsonl on the branch lane-log (append-only,
       # hash-chained, never forced, does not deploy), then site/data/lanes.json gives one record line per lane, counts
