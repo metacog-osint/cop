@@ -73,6 +73,10 @@ RATE_PERCENTILE = 0.9    # ... above this percentile of its own daily item count
 # the circle, read from Wake's items, are context; its Attack reports count toward the notice only when their number
 # in the look-back is above its own RATE_PERCENTILE over the RATE_DAYS days before (the test 0.3 applies to a
 # saturated signal), measured on UKMTO's own series, never pooled with Cordon's notices.
+# Join 0.5: beside the trailing window, the same rates over a fixed reference
+# period, the first full days after Blackout joined COP on 12 Nov 2026, so a reader can see whether the trailing
+# window has drifted. Context only: what counts is still measured on the trailing window.
+REFERENCE = ("2026-11-13", "2026-12-12")
 UKMTO_PREFIX = "wake:ukmto:"
 UKMTO_COUNTED = ("Attack",)  # UKMTO's own type name; Advisory, Suspicious Activity, Hijack and the rest are context
 UKMTO_KEEP_D = 30            # Wake keeps a report in its feed for 30 days from the incident (Wake's ukmto.py WINDOW_DAYS)
@@ -200,21 +204,69 @@ def _percentile(values, q):
     return ordered[max(0, min(len(ordered) - 1, -(-int(q * 100) * len(ordered) // 100) - 1))]
 
 
-def signal_rates(rows, area, day):
-    """Each signal's base rate in the area over the RATE_DAYS archived days before `day` (YYYY-MM-DD) that had every
-    layer current, from replay rows (raw counts, before any rate was applied)."""
-    lo = (tri.utc(day + "T00:00:00Z") - timedelta(days=RATE_DAYS)).strftime("%Y-%m-%d")
-    mine = [r for r in rows or [] if r["area"] == area and lo <= r["day"] < day and r["reading"] != "incomplete"]
+def signal_rates(rows, area, day, frm=None, to=None):
+    """Each signal's base rate in the area over the archived days that had every layer current, from replay rows
+    (raw counts, before any rate was applied): by default the RATE_DAYS days before `day` (YYYY-MM-DD); with frm and
+    to, the days from frm to to inclusive. Never a day on or after `day`, so a reading reads only what came before.
+    Each signal also gets would_count_share (join 0.5): the share of those days on which it would have counted, above
+    its own 90th percentile when saturated and present otherwise. daily_counts keeps the counts for the percentile
+    of today's count and is not published."""
+    lo = frm or (tri.utc(day + "T00:00:00Z") - timedelta(days=RATE_DAYS)).strftime("%Y-%m-%d")
+    hi = min(to, day) if to else day
+    mine = [r for r in rows or [] if r["area"] == area and lo <= r["day"] and (r["day"] <= hi if to else r["day"] < hi)
+            and r["day"] < day and r["reading"] != "incomplete"]
     out = {"days": len(mine), "enough": len(mine) >= RATE_MIN_DAYS, "window_days": RATE_DAYS,
-           "min_days": RATE_MIN_DAYS, "signals": {}}
+           "min_days": RATE_MIN_DAYS, "from": lo, "to": max((r["day"] for r in mine), default=None),
+           "converged_days": sum(r["reading"] == "converged" for r in mine), "signals": {}, "daily_counts": {}}
     for s in SIGNALS:
         counts = [int((r.get("counts") or {}).get(s, 0)) for r in mine]
         present = sum(1 for c in counts if c)
         share = round(present / len(counts), 3) if counts else None
-        out["signals"][s] = {"days_present": present, "share": share,
-                             "p90_count": _percentile(counts, RATE_PERCENTILE) if counts else None,
-                             "saturated": bool(out["enough"] and share is not None and share > RATE_SATURATED)}
+        p90 = _percentile(counts, RATE_PERCENTILE) if counts else None
+        saturated = bool(out["enough"] and share is not None and share > RATE_SATURATED)
+        would = sum(1 for c in counts if (c > p90 if saturated else c > 0))
+        out["signals"][s] = {"days_present": present, "share": share, "p90_count": p90, "saturated": saturated,
+                             "would_count_share": round(would / len(counts), 3) if counts else None}
+        out["daily_counts"][s] = counts
     return out
+
+
+def percentile_today(rates, signal, n):
+    """The share of the window's days whose count of the signal's items was below today's n, or None without days.
+    Per signal only: the four are never added together."""
+    counts = ((rates or {}).get("daily_counts") or {}).get(signal) or []
+    return round(sum(1 for c in counts if c < n) / len(counts), 3) if counts else None
+
+
+def implied_frequency(rates):
+    """How often all four signals would count on one day if they were independent: the product of each signal's
+    would_count_share over the window, as a share of days and as "once in N days". An upper bound, since the join
+    also asks that they fall within WINDOW_H hours of each other. Beside it, the days the replay read converged in
+    the same window (each signal read as it fired). None without days."""
+    if not rates or not rates.get("days"):
+        return None
+    shares = [(rates["signals"].get(s) or {}).get("would_count_share") for s in SIGNALS]
+    if any(x is None for x in shares):
+        return None
+    product = 1.0
+    for x in shares:
+        product *= x
+    return {"from": rates["from"], "to": rates["to"], "days": rates["days"], "enough": rates["enough"],
+            "would_count_share": {s: rates["signals"][s]["would_count_share"] for s in SIGNALS},
+            "all_four_share_if_independent": round(product, 6),
+            "once_in_days": round(1 / product) if product else None,
+            "converged_days_observed": rates["converged_days"]}
+
+
+def frequency_text(f, label):
+    if not f:
+        return f"{label}: no archived days with every layer current."
+    n = f["days"]
+    said = (f"about once in {f['once_in_days']:,} days" if f["once_in_days"] else
+            "on none of them, since at least one signal would never have counted")
+    return (f"{label} ({f['from']} to {f['to']}, {n} day{'s' if n != 1 else ''} with every layer current): if the "
+            f"four were independent, all four would count on one day {said}; the replay read converged on "
+            f"{f['converged_days_observed']}.")
 
 
 def _is_ukmto(p):
@@ -315,9 +367,10 @@ def changed_at(p, dated):
     return (at or dated) if lc in ("new", "raised") else None
 
 
-def read_area(snapshot, key, area, seen=None, ooni=None, rates=None, ukmto=None):
+def read_area(snapshot, key, area, seen=None, ooni=None, rates=None, ukmto=None, reference=None):
     """One record for one area from one snapshot. rates: signal_rates() for this area and day, or None. ukmto: the
-    archive's ukmto_history() (the snapshot's own reports are added to it here), or None for the snapshot alone."""
+    archive's ukmto_history() (the snapshot's own reports are added to it here), or None for the snapshot alone.
+    reference: signal_rates() over the REFERENCE period, shown beside the trailing window and never counted."""
     at = tri.utc(snapshot.get("generated_at"))
     features = [f for f in snapshot.get("features", []) if isinstance(f.get("properties"), dict)]
     states = {pid: tri.layer_state(snapshot, features, pid) for pid in LAYERS}
@@ -465,6 +518,8 @@ def read_area(snapshot, key, area, seen=None, ooni=None, rates=None, ukmto=None)
                 if span is None or hours < span["hours"]:
                     span = {"from": tri.iso(start), "to": tri.iso(max(picks)), "hours": round(hours, 1)}
     present = [s for s in SIGNALS if counts[s]]
+    # Today's raw count against the window's daily counts (Cordon's notices only, as the replay rows count them).
+    pct = {s: percentile_today(rates, s, len(found[s])) for s in SIGNALS}
     found["notice"] = found["notice"] + surge
     usual = [s for s in SIGNALS if found[s] and not counts[s]]
     dead = [pid for pid in LAYERS if states[pid] in ("stale", "missing")]
@@ -541,9 +596,18 @@ def read_area(snapshot, key, area, seen=None, ooni=None, rates=None, ukmto=None)
         "circle": {"center": area["center"], "center_name": area["center_name"], "radius_km": area["radius_km"]},
         "countries": area["countries"], "read_at": tri.iso(at), "layer_states": states, "no_current_data": dead + blind,
         "signals": {s: {"present": bool(found[s]), "counts": counts[s], "items": found[s],
-                        "rate": sig_rates.get(s)} for s in SIGNALS},
+                        "rate": sig_rates.get(s), "percentile_today": pct[s],
+                        "reference_rate": ((reference or {}).get("signals") or {}).get(s)} for s in SIGNALS},
         "signals_present": present, "signals_at_usual_rate": usual, "tightest_span": span,
         "base_rates": None if rates is None else {k: rates[k] for k in ("days", "enough", "window_days", "min_days")},
+        "frequency": None if rates is None else {
+            "trailing": implied_frequency(rates), "reference": implied_frequency(reference),
+            "text": " ".join([frequency_text(implied_frequency(rates), f"Last {RATE_DAYS} days"),
+                              frequency_text(implied_frequency(reference),
+                                             f"Reference period {REFERENCE[0]} to {REFERENCE[1]}")]),
+            "caution": "An upper bound from each signal's own rate: it ignores the 48-hour span the join also asks "
+                       "for, and the signals need not be independent. The replay count beside it reads each day's "
+                       "signals as they fired, before any rate."},
         "reading": reading, "reading_text": READINGS[reading],
         "weather": {"state": worst, "text": weather_text, "forecasts": weather},
         "context": context, "caveats": caveats,
@@ -568,8 +632,10 @@ def read(snapshot, seen=None, ooni=None, rows=None, ukmto=None):
                         "rate_days": RATE_DAYS, "rate_min_days": RATE_MIN_DAYS, "watchfloor_z": WATCHFLOOR_Z,
                         "provisional": True},
             "archive_given": seen is not None,
+            "reference_period": {"from": REFERENCE[0], "to": REFERENCE[1]},
             "records": [read_area(snapshot, k, a, seen, ooni, None if rows is None else signal_rates(rows, k, day),
-                                  ukmto) for k, a in sorted(AREAS.items())]}
+                                  ukmto, None if rows is None else signal_rates(rows, k, day, *REFERENCE))
+                        for k, a in sorted(AREAS.items())]}
 
 
 def replay(snapshots, ended=()):
@@ -627,7 +693,7 @@ NOT_A_WARNING = ("A reading says which of the four signals are present and how c
 DRAFT_NOTE = ("A drafted question that would let this reading be scored later. It is not a registered Verdict "
               "forecast and no likelihood is attached to it.")
 PUBLIC_KEYS = ("join", "area", "area_name", "circle", "countries", "read_at", "layer_states", "no_current_data",
-               "signals", "signals_present", "signals_at_usual_rate", "base_rates", "tightest_span", "reading",
+               "signals", "signals_present", "signals_at_usual_rate", "base_rates", "frequency", "tightest_span", "reading",
                "reading_text", "weather", "context", "caveats")
 
 
@@ -667,6 +733,7 @@ def public(doc):
         records.append(rec)
     return {"join": doc["join"], "what": WHAT, "not_a_warning": NOT_A_WARNING, "readings": READINGS,
             "snapshot_generated_at": doc["snapshot_generated_at"], "windows": doc["windows"],
+            "reference_period": doc.get("reference_period"),
             "archive_given": doc["archive_given"], "records": records}
 
 

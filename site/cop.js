@@ -1048,10 +1048,22 @@ function threeSignalRecord(r) {
       `${count((c.notices_renewal || []).length, "scheduled bulletin renewal")}, ` +
       `${count(c.single_source_dips.length, "single-source dip")}, ${count(c.embassy_alerts.length, "other embassy alert")}, ` +
       `${count((c.press_other || []).length, "other press item")}.`),
+    tsPercentiles(r),
+    r.frequency ? h("p", { class: "tri-rate" }, h("strong", { text: "How often all four would count. " }),
+      `${r.frequency.text} ${r.frequency.caution}`) : null,
     r.base_rate ? h("p", { class: "tri-rate" }, h("strong", { text: "Base rate. " }), `${r.base_rate.text} ${r.base_rate.caution}`)
       : h("p", { class: "tri-caveat", text: "No archive was read for this picture, so there is no base rate." }),
     ...(r.caveats || []).map((t) => h("p", { class: "tri-caveat", text: t })),
     triageQuestion(r.question_draft));
+}
+// Join 0.5: each signal's count today against the trailing window's days, one value per signal, never summed.
+function tsPercentiles(r) {
+  const vals = Object.entries(TS_SIGNALS).map(([key, [, name]]) => [name.split(" (")[0], (r.signals[key] || {}).percentile_today]);
+  if (vals.every(([, v]) => v == null)) return null;
+  const days = (r.base_rates || {}).days;
+  return h("p", { class: "tri-rate" }, h("strong", { text: "Today against its own days. " }),
+    vals.map(([n, v]) => `${n} ${v == null ? "no days" : Math.round(v * 100) + "%"}`).join("; ") +
+    `. The share of the last ${days} archived days with every layer current that had fewer items than today, per signal; the four are never added.`);
 }
 // UKMTO's reports in the circle (join 0.4, option D): context beside the reading, credited to UKMTO via Wake.
 // Its attacks add to the notice only on a surge against their own rate; the record says which, in its caveats.
