@@ -1903,6 +1903,7 @@ export function confidenceChip(level) {
 /** Two chips for one judgment, never joined into one sentence. */
 export function judgmentChips(item) {
   const chips = [];
+  if (item.kind === "observation") return chips;   // an observation carries no likelihood or confidence
   if (typeof item.probability === "number") {
     const t = termFor(item.probability);
     chips.push({ kind: "likelihood", text: likelihoodLabel(item.probability), step: t.step, tooltip: ukTooltip(item.probability) });
