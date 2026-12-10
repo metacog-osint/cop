@@ -42,6 +42,15 @@ def sourced(program, iid, source):
     return item(program, iid, sources=[{"id": source, "accessed_at": "2026-11-14T00:00:00Z"}])
 
 
+def keeper():
+    """An unrelated item a snapshot always carries: the kit ends nothing on a feed that is empty."""
+    return item("keeper", "keeper:1")
+
+
+def quiet(lines):
+    return [x for x in lines if x["program"] != "keeper"]
+
+
 def with_lanes(s, program, lanes, read):
     s["cop_programs"][program].update({"lanes": sorted(lanes), "lanes_read": sorted(read)})
     return s
@@ -58,11 +67,11 @@ class SourceLanes(unittest.TestCase):
         self.assertEqual(sorted(x["lane"] for x in lines), ["blackout/ioda-gatech", "blackout/ooni-api"])
         self.assertEqual({x["program"] for x in lines}, {"blackout"})
         # OONI failed this run, so Blackout dropped its item; IODA was read and its outage is over.
-        s2, lines = ledger.step(s1, with_lanes(snap(B, states={"blackout": "fresh"}), "blackout", lanes, {"ioda-gatech"}))
-        self.assertEqual([(x["change"], x["id"]) for x in lines], [("ended", "blackout:outage:ly")])
+        s2, lines = ledger.step(s1, with_lanes(snap(B, keeper(), states={"blackout": "fresh"}), "blackout", lanes, {"ioda-gatech"}))
+        self.assertEqual([(x["change"], x["id"]) for x in quiet(lines)], [("ended", "blackout:outage:ly")])
         self.assertIn("blackout:ooni:ir", s2["open"])
-        _, lines = ledger.step(s2, with_lanes(snap(C, states={"blackout": "fresh"}), "blackout", lanes, lanes))
-        self.assertEqual([x["id"] for x in lines], ["blackout:ooni:ir"])
+        _, lines = ledger.step(s2, with_lanes(snap(C, keeper(), states={"blackout": "fresh"}), "blackout", lanes, lanes))
+        self.assertEqual([x["id"] for x in quiet(lines)], ["blackout:ooni:ir"])
 
     def test_the_lane_map_names_cordons_embassy_sources(self):
         s = with_lanes(snap(A, sourced("cordon", "cordon:alert:x", "usembassy-ly")), "cordon",
@@ -119,12 +128,12 @@ class Step(unittest.TestCase):
 
     def test_a_stale_program_ends_nothing_and_its_items_stay_open(self):
         s1, _ = ledger.step({}, snap(A, item("vigil", "vigil:kev:1"), item("elements", "elements:usgs:1")))
-        s2, lines = ledger.step(s1, snap(B, states={"vigil": "stale", "elements": "fresh"}))
-        self.assertEqual([x["id"] for x in lines], ["elements:usgs:1"])
+        s2, lines = ledger.step(s1, snap(B, keeper(), states={"vigil": "stale", "elements": "fresh"}))
+        self.assertEqual([x["id"] for x in quiet(lines)], ["elements:usgs:1"])
         self.assertIn("vigil:kev:1", s2["open"])
         # Read again without the item: now it ends.
-        _, later = ledger.step(s2, snap(C, states={"vigil": "late", "elements": "fresh"}))
-        self.assertEqual([(x["change"], x["id"]) for x in later], [("ended", "vigil:kev:1")])
+        _, later = ledger.step(s2, snap(C, keeper(), states={"vigil": "late", "elements": "fresh"}))
+        self.assertEqual([(x["change"], x["id"]) for x in quiet(later)], [("ended", "vigil:kev:1")])
 
     def test_the_last_good_copies_of_a_program_that_was_not_read_are_not_sightings(self):
         # What the snapshot really does when a feed fails: it keeps the program's last good items, marked cop_stale.
@@ -169,8 +178,8 @@ class Step(unittest.TestCase):
         s1, _ = ledger.step({}, snap(A, item("elements", "elements:nws:1", valid_until=until)))
         s2, _ = ledger.step(s1, snap(B, item("elements", "elements:nws:1", valid_until=until, cop_stale=True),
                                      states={"elements": "stale"}))
-        _, later = ledger.step(s2, snap(C, states={"elements": "fresh"}))
-        self.assertEqual([(x["change"], x["last_seen"], x["ended_at"]) for x in later], [("ended", A, until)])
+        _, later = ledger.step(s2, snap(C, keeper(), states={"elements": "fresh"}))
+        self.assertEqual([(x["change"], x["last_seen"], x["ended_at"]) for x in quiet(later)], [("ended", A, until)])
 
     def test_a_stale_copy_is_not_logged_as_new(self):
         s1, lines = ledger.step({}, snap(A, item("vigil", "vigil:kev:1", cop_stale=True), states={"vigil": "stale"}))
@@ -208,11 +217,11 @@ class Dropped(unittest.TestCase):
 
     def test_an_item_dropped_as_malformed_stays_open(self):
         s1, _ = ledger.step({}, snap(A, item("elements", "elements:usgs:1"), item("elements", "elements:usgs:2")))
-        s2, lines = ledger.step(s1, self.dropped(snap(B, states={"elements": "fresh"}), ("elements", "elements:usgs:1")))
-        self.assertEqual([(x["change"], x["id"]) for x in lines], [("ended", "elements:usgs:2")])
+        s2, lines = ledger.step(s1, self.dropped(snap(B, keeper(), states={"elements": "fresh"}), ("elements", "elements:usgs:1")))
+        self.assertEqual([(x["change"], x["id"]) for x in quiet(lines)], [("ended", "elements:usgs:2")])
         self.assertEqual(s2["open"]["elements:usgs:1"]["last_seen"], A)
-        _, later = ledger.step(s2, snap(C, states={"elements": "fresh"}))       # gone from the feed for real
-        self.assertEqual([(x["change"], x["id"]) for x in later], [("ended", "elements:usgs:1")])
+        _, later = ledger.step(s2, snap(C, keeper(), states={"elements": "fresh"}))       # gone from the feed for real
+        self.assertEqual([(x["change"], x["id"]) for x in quiet(later)], [("ended", "elements:usgs:1")])
 
     def test_a_malformed_item_with_no_id_ends_nothing_of_its_program(self):
         lanes = {"ooni-api"}
