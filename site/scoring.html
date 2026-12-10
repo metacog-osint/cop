@@ -114,6 +114,10 @@
         layer. Steady: none.</li>
       <li>A direction says which measurements moved against their own recent normal. It is not a warning, a forecast or
         a finding of cause, and it carries no probability.</li>
+      <li><strong>Month by month</strong> (<a href="direction/">direction/</a>): each month gathers the Mondays whose
+        words are locked in the direction log. A place <em>rose</em> when at least one week was Rising or Edging up and
+        none went the other way; <em>fell</em> the reverse; <em>both ways</em> when weeks went both ways or one was
+        Mixed; <em>steady</em> when no layer moved. Layers moving counts place-weeks per layer, never measurements.</li>
     </ul>
   </section>
 
@@ -418,7 +422,8 @@
       <code>tools/three_signal.py</code> (the three-signal join). The machine-readable versions of the live figures are
       <a href="data/triage.json">triage.json</a>, <a href="data/three-signal.json">three-signal.json</a> and
       <a href="data/health.json">health.json</a>; AI agents get the same through COP's MCP server at
-      <code>/mcp</code>.</p>
+      <code>/mcp</code>. Every data file is described in <a href="openapi.json">openapi.json</a> (OpenAPI 3.1).
+      Access is keyless: no key, account or sign-in.</p>
   </section>
 
   <footer class="credits">

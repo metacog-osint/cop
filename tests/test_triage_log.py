@@ -159,10 +159,12 @@ class Ends(unittest.TestCase):
     def test_an_outage_that_leaves_triage_ends_with_its_whole_history(self):
         s1, _ = tl.step({}, doc(A, record()))
         s2, _ = tl.step(s1, doc(B, record("tension context", watchfloor=True)))
-        s3, lines = tl.step(s2, doc(C))
-        self.assertEqual([x["change"] for x in lines], ["ended"])
-        self.assertEqual(len(lines[0]["item"]["properties"]["triage"]["history"]), 2)
-        self.assertEqual(s3["open"], {})
+        # The kit ends nothing on an empty feed, so a second, unrelated outage stays in the doc.
+        s3, lines = tl.step(s2, doc(C, record(outage="blackout:other:1", cc="SG")))
+        ended = [x for x in lines if x["change"] == "ended"]
+        self.assertEqual(len(ended), 1)
+        self.assertEqual(len(ended[0]["item"]["properties"]["triage"]["history"]), 2)
+        self.assertEqual(sorted(s3["open"]), ["cop:triage:blackout:other:1:SG"])
 
     def test_nothing_ends_on_a_build_that_did_not_read_blackout(self):
         s1, _ = tl.step({}, doc(A, record()))
@@ -209,17 +211,18 @@ class Files(unittest.TestCase):
                              ["new", "changed"] if tl.kit_tracks_readings() else ["new"])
 
     def test_a_replay_marks_every_line_and_never_runs_over_a_log(self):
-        docs = [doc(A, record("incomplete")), doc(B, record("open")), doc(C)]
+        docs = [doc(A, record("incomplete")), doc(B, record("open")), doc(C, record(outage="blackout:other:1", cc="SG"))]
         real = tl.replay_docs
         tl.replay_docs = lambda archive: iter(copy.deepcopy(docs))
         try:
             tl.replay(Path(self.tmp.name), self.folder)
             with gzip.open(self.folder / "2026-11-17.jsonl.gz", "rt", encoding="utf-8") as fh:
                 lines = [json.loads(s) for s in fh]
-            self.assertEqual([x["change"] for x in lines],
+            mine = [x for x in lines if "other" not in x["item"]["properties"]["id"]]
+            self.assertEqual([x["change"] for x in mine],
                              ["new", "changed", "ended"] if tl.kit_tracks_readings() else ["new", "ended"])
             self.assertTrue(all(x["backfill"] == "daily archive" for x in lines))
-            self.assertEqual([h["reading"] for h in lines[-1]["item"]["properties"]["triage"]["history"]],
+            self.assertEqual([h["reading"] for h in mine[-1]["item"]["properties"]["triage"]["history"]],
                              ["incomplete", "open"])
             with self.assertRaises(SystemExit):
                 tl.replay(Path(self.tmp.name), self.folder)

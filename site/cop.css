@@ -45,7 +45,10 @@ a { color: var(--acc); }
 .mark-dot { fill: #E3A83B; }
 .brand-name { font-weight: 600; font-size: 19px; letter-spacing: .02em; }
 .brand-sub { font-size: 13px; color: var(--mut); }
-.bar-times { margin: 0; flex: 1; min-width: 0; font: 400 13px/1.35 var(--mono); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Each part (.bt) stays whole; the line wraps between parts onto a second line before anything is cut off. */
+.bar-times { margin: 0; flex: 1; min-width: 0; font: 400 13px/1.35 var(--mono); color: var(--mut); overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bar-times .bt { white-space: nowrap; }
 .bar-times b { color: var(--ink); font-weight: 500; }
 .bar-nav { display: flex; align-items: center; gap: 14px; flex: none; font-size: 14px; font-weight: 500; }
 .bar-nav a { color: var(--ink); text-decoration: none; }
@@ -66,14 +69,17 @@ a { color: var(--acc); }
 .note { margin: 0 0 8px; font-size: 13px; color: var(--mut); }
 .lede strong { color: var(--ink); }
 
-.controls { display: grid; gap: 8px; margin-bottom: 12px; }
+/* One column no wider than the panel: without minmax(0, ...) the longest option of the tag list sets the column's
+   width, and the chips and the list run past the panel's edge. */
+.controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 32px; padding: 3px 12px; border-radius: 16px; border: 1px solid var(--rule); background: var(--chip); color: var(--ink);
   font: 500 13px var(--sans); cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
 .toggle { font-size: 13px; color: var(--mut); display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
 /* "Filed under": one framework tag narrows the view */
-.tag-pick select { min-height: 32px; max-width: 100%; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--rule);
+.tag-pick { display: flex; white-space: nowrap; }
+.tag-pick select { flex: 1 1 auto; min-width: 0; min-height: 32px; max-width: 100%; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--rule);
   background: var(--chip); color: var(--ink); font: 500 13px var(--sans); }
 .tag-how summary { font-size: 13px; color: var(--mut); cursor: pointer; margin-top: 6px; }
 .tag-how .note { margin-top: 6px; }
@@ -181,8 +187,7 @@ button.tri-item { cursor: pointer; }
   .brand-sub, .bar-nav a { display: none; }
   .bar { gap: 8px; padding: 0 8px; }
   .bar-nav .tic-time-btn { font-size: 11.5px; padding: 4px 6px; }
-  .bar-times { font-size: 10.5px; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-  .bar-times .bt { white-space: nowrap; }
+  .bar-times { font-size: 10.5px; line-height: 1.25; -webkit-line-clamp: 3; }
   .bar-times .bt-sep, .bar-times .bt-long { display: none; }
   .bar-times .bt-short { display: inline; }
   .bar-times .bt:first-child::after { content: "\A"; white-space: pre; }
@@ -240,3 +245,4 @@ a.dir-place:hover, a.dir-place:focus-visible { color: var(--acc); text-decoratio
 .badge.claim { border-color: var(--late); color: var(--late); }
 .share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; }
 .share-h { color: var(--mut); font-size: 13px; }
+.embed-code { width: 100%; font: 12px/1.4 ui-monospace, Consolas, monospace; margin-top: 4px; }

@@ -99,7 +99,10 @@ class Place(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             hist = Path(d) / "hist"
             hist.mkdir()
-            (hist / "gulf.json").write_text(json.dumps(history(30)), encoding="utf-8")
+            hd = history(30)
+            hd["changes"] = {"cols": hi.CHANGE_COLS, "since": hd["days"][0], "days": 30,
+                             "rows": [[hd["days"][-1], "in", "noisefloor", "nf:1", "nf:1", "anomaly", "NF", None]]}
+            (hist / "gulf.json").write_text(json.dumps(hd), encoding="utf-8")
             pub = Path(d) / "site" / "data"
             pub.mkdir(parents=True)
             Path(d, "snap.json").write_text(json.dumps(snap), encoding="utf-8")
@@ -109,6 +112,7 @@ class Place(unittest.TestCase):
             self.assertEqual(doc["join"]["inputs"], ["noisefloor"])
             self.assertTrue(doc["history"]["layers"]["noisefloor"]["windows"][0]["enough"])
             self.assertTrue((pub / "places" / "index.json").is_file())
+            self.assertEqual(doc["history"]["changes"]["rows"][0][1], "in", "the change log is passed through")
         self.assertTrue(gate.review(pl.JOIN, doc)["may_publish"])
 
     def test_coverage_counts_independent_groups_read_on_time(self):
@@ -212,8 +216,12 @@ class Place(unittest.TestCase):
         """The page passes the whole row to the kit's coverageClass, so a row with no independent group but sources
         set aside reads "No independent source"; a row from before kit 0.6.17 (no not_counted) still reads."""
         js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
-        self.assertIn("coverageClass(r).label", js)
-        self.assertIn("coverageClass(row).label", js)
+        # The table and a place's own page label through placeClass, which hands the whole row to the kit.
+        self.assertIn("placeClass(r).label", js)
+        self.assertIn("placeClass(row).label", js)
+        helper = (ROOT / "site" / "place-class.js").read_text(encoding="utf-8")
+        self.assertIn("const c = coverageClass(r);", helper)
+        self.assertNotIn(".independent)", helper)
         self.assertNotIn("coverageClass(r.independent)", js)
         self.assertNotIn("coverageClass(row.independent)", js)
         self.assertIn('"Not counted"', js)
@@ -261,6 +269,41 @@ class Place(unittest.TestCase):
         self.assertEqual(gate.cited_ids({"places": [own]}), set(), "not_counted groups are sources, not items")
         self.assertFalse(gate.review(pl.JOIN, doc)["may_publish"], "gdelt is not a COP program")
 
+    def test_embed_cards_may_be_framed_and_say_no_more_than_the_map(self):
+        headers = (ROOT / "site" / "_headers").read_text(encoding="utf-8")
+        site_rule, embed_rule = headers.split("/embed/*")[0], headers.split("/embed/*")[1].split("\n/")[0]
+        self.assertIn("frame-ancestors 'none'", site_rule, "every other page still refuses framing")
+        self.assertIn("! Content-Security-Policy", embed_rule)
+        self.assertIn("frame-ancestors *", embed_rule)
+        self.assertIn("script-src 'self'", embed_rule)
+        self.assertNotIn("unsafe-inline", embed_rule)
+        html = (ROOT / "site" / "embed" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("<style", html)
+        self.assertNotIn("style=", html)
+        js = (ROOT / "site" / "embed" / "embed.js").read_text(encoding="utf-8")
+        self.assertNotIn("innerHTML", js)
+        self.assertIn('target: "_blank", rel: "noopener"', js)
+        cop = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        # The embed's status words are the map card's own.
+        for words in ("Forecast: a probability, not a measurement", "Measured or reported, not a judgment",
+                      "Routine: a record, not measured against a baseline", "Measured, not a warning"):
+            self.assertIn(words, js)
+            self.assertIn(words, cop)
+        self.assertIn('embedBlock(`embed/?item=${encodeURIComponent(p.id)}`', cop)
+        self.assertIn('embedBlock("embed/", "COP: today\'s picks"', cop)
+
+    def test_each_line_offers_svg_and_csv_downloads(self):
+        js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
+        self.assertIn('import { addChartDownloads } from "./vendor/tic-doctrine.js";', js)
+        self.assertIn("...withDownloads(chart(w, name), w, name)", js)
+        self.assertIn('columns: ["day_utc", "items", "unusual", "note"]', js)
+        kit = (ROOT / "site" / "vendor" / "tic-doctrine.js").read_text(encoding="utf-8")
+        self.assertIn("export function addChartDownloads(", kit)
+        # A saved SVG has no page stylesheet: each mark carries its own colour as an attribute.
+        for mark in ('class: "pl-line", fill: "none", stroke:', 'class: "pl-hit", fill: "none"', 'class: "pl-axis", stroke:'):
+            self.assertIn(mark, js)
+        self.assertIn(".tic-chart-downloads button", (ROOT / "site" / "place.css").read_text(encoding="utf-8"))
+
     def test_the_page_shows_the_coverage_table(self):
         js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
         self.assertIn('import { coverageClass } from "./vendor/tic-doctrine.js";', js)
@@ -269,6 +312,8 @@ class Place(unittest.TestCase):
             self.assertIn(f'"{col}"', js)
         self.assertIn("each count is a lower bound", js)
         self.assertIn("coverageBox(doc.coverage", js, "each area shows its own row")
+        self.assertIn("changesBox(hist.changes", js, "each area shows what came in and went out")
+        self.assertIn("A day a program was not read moves nothing", js)
 
     def test_the_page_puts_text_in_as_text(self):
         js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")

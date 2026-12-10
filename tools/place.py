@@ -162,7 +162,8 @@ def place_doc(snapshot, area, programs, hist=None):
             "coverage": coverage, "coverage_method": coverage_method(),
             "history": {"available": hist is not None, "first_day": (hist or {}).get("days", [None])[0] if hist else None,
                         "last_day": (hist or {}).get("days", [None])[-1] if hist else None,
-                        "trend_share": TREND_SHARE, "layers": trends(hist)}}
+                        "trend_share": TREND_SHARE, "layers": trends(hist),
+                        "changes": (hist or {}).get("changes")}}
 
 
 def build(snapshot, history_folder=None):

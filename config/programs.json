@@ -113,14 +113,14 @@
       "color": { "fill": "#999933", "outline_light": "#4D4D19", "outline_dark": "#E6E6B3" }
     },
     {
-      "id": "launch", "source_health": true, "lane_map": { "faa-tfr": "tfr", "faa-nms": "nms", "ll2-thespacedevs": "schedule", "rocketlaunch-live": "rll", "cordon-feed": "cordon", "orbit-snapshot": "orbit" },
+      "id": "launch", "source_health": true, "lane_map": { "faa-tfr": "tfr", "faa-nms": "nms", "ll2-thespacedevs": "schedule", "rocketlaunch-live": "rll", "cordon-feed": "cordon", "orbit-snapshot": "orbit", "gcat-mcdowell": "orbit" },
       "preset": "spectrum",
       "freshness": "feed", "items_max_hours": 168,
       "mark": "areas",
       "country_mark": "halo",
       "area_style": "dashed",
       "routine_in_preset": true,
-      "routine_label": "FAA space-operations TFRs and launch closure areas that coincide with scheduled launches",
+      "routine_label": "FAA space-operations TFRs, launch closure areas that coincide with scheduled launches, and launches flown in the last 7 days at the pad",
       "strength": [],
       "color": {
         "fill": "#9933FF",
@@ -198,6 +198,12 @@
     "economy": "Economic stress",
     "maritime": "Maritime",
     "society": "Society"
+  },
+  "theatres": {
+    "gulf": { "label": "Gulf", "area": "gulf", "bounds": [47, 19, 66, 35],
+      "countries": ["IR", "AE", "OM", "QA", "BH", "KW", "SA", "IQ", "YE"] },
+    "ukraine": { "label": "Ukraine", "area": "ukraine", "bounds": [21, 43.5, 41, 53],
+      "countries": ["UA"] }
   },
   "basemaps": {
     "light": { "style": "https://tiles.openfreemap.org/styles/positron", "land": "#F2F3F0", "water": "#C2C8CA" },

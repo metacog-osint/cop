@@ -119,6 +119,19 @@ class GhStore:
     def __init__(self, repo: str = REPO, runner=None):
         self.repo = repo
         self.run = runner or self._run
+        self._private = False
+
+    def check_private(self) -> None:
+        """Raise ArchiveError unless GitHub reports the target repo as private. Asked once, before the first write:
+        release assets in a public repo can be downloaded by anyone, and the licences behind these lanes bar public
+        redistribution. TIC_ARCHIVE_REPO can point the tool anywhere, so the target is checked, not assumed."""
+        if self._private:
+            return
+        vis = self.run(["api", f"repos/{self.repo}", "--jq", ".visibility"]).strip()
+        if vis != "private":
+            raise ArchiveError(f"{self.repo} is not a private repository (GitHub reports visibility "
+                               f"{vis or 'unknown'!r}); nothing is written to it")
+        self._private = True
 
     @staticmethod
     def _run(args: list[str]) -> str:
@@ -144,6 +157,7 @@ class GhStore:
         return found
 
     def create(self, tag: str) -> None:
+        self.check_private()
         try:
             self.run(["release", "create", tag, "-R", self.repo, "--title", tag, "--latest=false", "--notes",
                       "TIC private archive (tools/tic_archive.py). Licence-restricted: never redistribute."])
@@ -153,6 +167,7 @@ class GhStore:
                 raise
 
     def upload(self, tag: str, paths: list[Path]) -> None:
+        self.check_private()
         self.run(["release", "upload", tag, "-R", self.repo, *[str(p) for p in paths]])
 
     def download(self, tag: str, name: str, dest_dir: Path) -> Path:
@@ -559,21 +574,24 @@ class Archive:
                 members.setdefault(f["member"], []).append((out, f["sha256"]))
             for (release, asset), members in wanted.items():
                 left = dict(members)
-                with tarfile.open(self.store.download(release, asset, work), "r|gz") as tf:
-                    for ti in tf:
-                        outs = left.pop(ti.name, None)
-                        if outs is None:
-                            continue
-                        r = tf.extractfile(ti)
-                        data = r.read() if r else b""
-                        digest = hashlib.sha256(data).hexdigest()
-                        for out, sha in outs:
-                            if digest != sha:
-                                raise ArchiveError(f"sha256 mismatch for a member of {asset}")
-                            out.parent.mkdir(parents=True, exist_ok=True)
-                            out.write_bytes(data)
-                        if not left:
-                            break
+                try:
+                    with tarfile.open(self.store.download(release, asset, work), "r|gz") as tf:
+                        for ti in tf:
+                            outs = left.pop(ti.name, None)
+                            if outs is None:
+                                continue
+                            r = tf.extractfile(ti)
+                            data = r.read() if r else b""
+                            digest = hashlib.sha256(data).hexdigest()
+                            for out, sha in outs:
+                                if digest != sha:
+                                    raise ArchiveError(f"sha256 mismatch for a member of {asset}")
+                                out.parent.mkdir(parents=True, exist_ok=True)
+                                out.write_bytes(data)
+                            if not left:
+                                break
+                except (tarfile.TarError, EOFError, zlib.error) as e:   # a truncated or corrupt stream
+                    raise ArchiveError(f"cannot read {asset}: {e}") from e
                 if left:
                     raise ArchiveError(f"{len(left)} member(s) missing from {asset}")
         log(f"restored snapshot {doc['stamp']} of {self.prefix}*: {len(doc['files'])} files")

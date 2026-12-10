@@ -4,7 +4,15 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=()
   Strict-Transport-Security: max-age=31536000
+/embed/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors *; base-uri 'self'; form-action 'none'
 /data/*
   Cache-Control: no-cache
-/data/history/*
+  Access-Control-Allow-Origin: *
+/openapi.json
+  Cache-Control: no-cache
+  Access-Control-Allow-Origin: *
+/feeds/*
+  Cache-Control: no-cache
   Access-Control-Allow-Origin: *

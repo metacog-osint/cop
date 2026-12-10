@@ -1,6 +1,8 @@
 // Place pages: draws site/data/places/<area>.json (tools/place.py). Text goes in as text, never as HTML.
 import * as ml from "./vendor/maplibre-gl/maplibre-gl.mjs";
 import { coverageClass } from "./vendor/tic-doctrine.js";
+import { addChartDownloads } from "./vendor/tic-doctrine.js";
+import { placeClass, HELD_NONE } from "./place-class.js";
 import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 
 const T = window.TicTime;
@@ -85,25 +87,25 @@ function chart(w, name) {
   const y = (v) => H - P.b - (v * (H - P.t - P.b)) / max;
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "pl-chart", role: "img",
     "aria-label": `${name}: items a day from ${day(w.start)} to ${day(w.end)} (UTC dates); the table below gives each day.` });
-  w.notes.forEach((note, i) => { if (note) svg.append(s("rect", { class: "pl-noted", x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: P.t, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H - P.t - P.b })); });
-  svg.append(s("line", { class: "pl-axis", x1: P.l, x2: W - P.r, y1: y(0), y2: y(0) }));
+  w.notes.forEach((note, i) => { if (note) svg.append(s("rect", { class: "pl-noted", fill: "#DCDED9", "fill-opacity": 0.55, x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: P.t, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H - P.t - P.b })); });
+  svg.append(s("line", { class: "pl-axis", stroke: "#DCDED9", x1: P.l, x2: W - P.r, y1: y(0), y2: y(0) }));
   for (const v of [0, max]) {
-    const t = s("text", { class: "pl-tick", x: P.l - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = String(v); svg.append(t);
+    const t = s("text", { class: "pl-tick", fill: "#5A6472", "font-size": 11, "font-family": "sans-serif", x: P.l - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = String(v); svg.append(t);
   }
   for (const i of [0, n - 1]) {
-    const t = s("text", { class: "pl-tick", x: x(i), y: H - 4, "text-anchor": i ? "end" : "start" }); t.textContent = day(i ? w.end : w.start); svg.append(t);
+    const t = s("text", { class: "pl-tick", fill: "#5A6472", "font-size": 11, "font-family": "sans-serif", x: x(i), y: H - 4, "text-anchor": i ? "end" : "start" }); t.textContent = day(i ? w.end : w.start); svg.append(t);
   }
   let d = "", pen = false;
   vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
-  svg.append(s("path", { class: "pl-line", d }));
+  svg.append(s("path", { class: "pl-line", fill: "none", stroke: "#0B5F87", "stroke-width": 2, d }));
   vals.forEach((v, i) => {
-    if (v != null && (i === n - 1 || vals[i + 1] == null) && (i === 0 || vals[i - 1] == null)) svg.append(s("circle", { class: "pl-dot", cx: x(i), cy: y(v), r: 3 }));
+    if (v != null && (i === n - 1 || vals[i + 1] == null) && (i === 0 || vals[i - 1] == null)) svg.append(s("circle", { class: "pl-dot", fill: "#0B5F87", cx: x(i), cy: y(v), r: 3 }));
   });
   // Hover: one hit band per day, wider than the mark, with the day's figures.
   const date0 = new Date(`${w.start}T00:00:00Z`);
   vals.forEach((v, i) => {
     const dd = new Date(date0.getTime() + i * 864e5).toISOString().slice(0, 10);
-    const r = s("rect", { class: "pl-hit", x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: 0, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H });
+    const r = s("rect", { class: "pl-hit", fill: "none", x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: 0, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H });
     const t = s("title");
     t.textContent = v == null ? `${day(dd)}: not read` : `${day(dd)}: ${v} item${v === 1 ? "" : "s"}, ${w.anomalies[i]} unusual${w.notes[i] ? ` · ${w.notes[i]}` : ""}`;
     r.append(t); svg.append(r);
@@ -129,7 +131,18 @@ function trendBlock(w, name, share) {
   const noted = w.notes.filter(Boolean);
   return h("div", { class: "pl-trend" }, h("h4", { text: `${label}, items a day` }),
     h("p", { class: "rr-meta", text: `${day(w.start)} to ${day(w.end)} (UTC dates) · read on ${w.read_days} of ${w.days} days · median ${w.median} a day${noted.length ? ` · shaded days carry a note: ${[...new Set(noted)].join("; ")}` : ""}` }),
-    chart(w, name), table(w));
+    ...withDownloads(chart(w, name), w, name), table(w));
+}
+// "Download SVG" and "Download CSV" under a line: the picture as drawn, and the same days as the table below it.
+function withDownloads(svg, w, name) {
+  const holder = h("div", {}, svg);
+  const date0 = new Date(`${w.start}T00:00:00Z`);
+  const rows = w.items.map((v, i) => ({ day_utc: new Date(date0.getTime() + i * 864e5).toISOString().slice(0, 10),
+    items: v == null ? "not read" : v, unusual: v == null ? "" : w.anomalies[i], note: w.notes[i] || "" }));
+  const stem = `cop-${id || "place"}-${name}-${w.days}d`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  addChartDownloads(svg, rows, { columns: ["day_utc", "items", "unusual", "note"], name: stem,
+    title: `${name}, items a day, ${w.start} to ${w.end} (UTC). COP, The Intelligence Company.` });
+  return [...holder.childNodes];
 }
 // "Structural fragility: Name" for each of an item's first three countries (V-Dem's yearly indices, fragility.html).
 function fragilityLinks(countries) {
@@ -174,6 +187,9 @@ function coverageNote(method) {
     + `${coverageClass(0, 1).label}: none, but COP holds items for the place from sources it sets aside or does not `
     + "count, so the place was read. "
     + `${coverageClass(0).label}: COP holds no item for the place from a source read on time. `
+    + `${HELD_NONE}: the same count of none, where the place's own programs were read on time and hold no item `
+    + "there at this picture. It is not a count of events: the front page's weekly counts also include items that "
+    + "have since left the picture. "
     + "A source group is one publisher, or outlets that share one origin (all of GDELT's readings, for example), "
     + "counted once however many programs carry it. The count is made from the sources behind the items COP holds "
     + "for the place at this snapshot, from programs and sources read on time; stale copies and items their program "
@@ -220,7 +236,7 @@ function coverageTable(cov, names, order = []) {
   }
   const rows = cov.places.map((r) => h("tr", {},
     h("th", { scope: "row" }, h("a", { href: `place.html?area=${encodeURIComponent(r.place)}`, text: r.name })),
-    h("td", { text: coverageClass(r).label }),
+    h("td", { text: placeClass(r).label }),
     h("td", { class: "pl-num", text: String(r.independent) }),
     h("td", { text: progNames(r.programs, names) || "none" }),
     h("td", { class: "pl-num", text: String(r.set_aside.length) }),
@@ -237,7 +253,7 @@ function coverageTable(cov, names, order = []) {
 }
 function coverageBox(row, method, names) {
   const kids = [h("h3", { text: "Coverage" }),
-    h("p", { class: "pl-now" }, h("strong", { text: coverageClass(row).label }),
+    h("p", { class: "pl-now" }, h("strong", { text: placeClass(row).label }),
       `: ${groupsText(row.independent)} behind what COP holds here now.`)];
   if (row.groups.length) {
     kids.push(h("ul", { class: "rr-items" }, row.groups.map((g) => h("li", {}, h("span", { text: g.label }),
@@ -255,6 +271,40 @@ function coverageBox(row, method, names) {
   }
   kids.push(coverageNote(method));
   return h("section", { class: "rr-layer pl-coverage" }, kids);
+}
+
+// --- came in and went out (history set, tools/history.py area_changes) ----------------------------------------------
+const SHOWN = 10;
+function changesBox(ch, names) {
+  if (!ch || !Array.isArray(ch.rows)) return null;
+  const rows = ch.rows.map((r) => Object.fromEntries(ch.cols.map((c, i) => [c, r[i]])));
+  const head = h("h2", { id: "changes-h", text: "Came in and went out" });
+  const rule = h("p", { class: "rr-meta", text: `Items each program placed in this area, by the UTC day they came in or went out, since ${day(ch.since)}. An item comes in on the first day its program placed it here after a day it did not, and goes out on the first day its program was read and no longer placed it here: the item ended, or moved out. A day a program was not read moves nothing. These are changes in what the programs report, not events on the ground.` });
+  if (!rows.length) return h("section", { class: "pl-changes", "aria-labelledby": "changes-h" }, head, rule, h("p", { class: "rr-meta", text: "Nothing came in or went out in these days." }));
+  const only = h("input", { type: "checkbox", id: "changes-unusual" });
+  const more = h("button", { type: "button", class: "pl-more" });
+  const body = h("tbody", {});
+  let all = false;
+  const draw = () => {
+    const pick = rows.filter((r) => !only.checked || r.tier === "anomaly" || r.tier === "warning");
+    const shown = all ? pick : pick.slice(0, SHOWN);
+    body.replaceChildren(...shown.map((r) => h("tr", {}, h("td", { text: r.date }), h("td", { text: r.change === "in" ? "Came in" : "Went out" }),
+      h("td", { text: names[r.program] || r.program }),
+      h("td", {}, /^https:\/\//.test(r.link || "") ? h("a", { href: r.link, rel: "noopener", text: r.title || r.subject_id }) : h("span", { text: r.title || r.subject_id })),
+      h("td", { text: r.tier || "" }))));
+    if (!pick.length) body.replaceChildren(h("tr", {}, h("td", { colspan: "5", text: "No unusual item came in or went out in these days." })));
+    more.hidden = pick.length <= SHOWN;
+    more.textContent = all ? "Show fewer" : `Show all ${pick.length}`;
+  };
+  only.addEventListener("change", draw);
+  more.addEventListener("click", () => { all = !all; draw(); });
+  draw();
+  const cin = rows.filter((r) => r.change === "in").length;
+  return h("section", { class: "pl-changes", "aria-labelledby": "changes-h" }, head, rule,
+    h("p", { class: "rr-meta", text: `${cin} came in and ${rows.length - cin} went out.` }),
+    h("p", { class: "rr-meta" }, only, " ", h("label", { for: "changes-unusual", text: "Only items unusual against their program's own baseline" })),
+    h("div", { class: "pl-table" }, h("table", {}, h("thead", {}, h("tr", {}, ["Day (UTC)", "Change", "Layer", "Item", "Tier"].map((c) => h("th", { text: c })))), body)),
+    more);
 }
 
 // --- the page -------------------------------------------------------------------------------------------------------
@@ -280,6 +330,7 @@ async function place(id) {
     hist.available ? h("p", { class: "rr-meta", text: `History: closed UTC days ${day(hist.first_day)} to ${day(hist.last_day)}, from COP's daily snapshots, its ledger and the programs' own logs. A day a program was not read has no value, never a zero.` })
       : h("p", { class: "note", text: "COP's history set was not available in this build, so no lines are drawn. That says nothing about the place." }),
     doc.coverage ? coverageBox(doc.coverage, doc.coverage_method, Object.fromEntries(Object.entries(doc.layers).map(([p, l]) => [p, l.name || p]))) : null,
+    changesBox(hist.changes, Object.fromEntries(Object.entries(doc.layers).map(([p, l]) => [p, l.name || p]))),
     ...layers.map(([p, l]) => layerBox(p, l, hist.layers && hist.layers[p], hist.trend_share || 0.8)),
     none.length ? h("p", { class: "rr-meta", text: `Nothing placed here now or since 31 Oct 2026: ${none.join(", ")}.` }) : null);
   $("bar-times").replaceChildren("Picture built ", timeEl(doc.snapshot_generated_at));

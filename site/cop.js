@@ -7,9 +7,12 @@
 // rest; and the sentences that count or describe findings are written from the snapshot, not fixed in the page.
 import * as ml from "./vendor/maplibre-gl/maplibre-gl.mjs";
 import { judgmentChips, asOfDateLabel, eventState } from "./vendor/tic-doctrine.js";
+import { embedSnippet } from "./vendor/tic-doctrine.js";
 import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
+import { keyClearance, widestSpan, picksThatFit } from "./map-fit.js";
+import { inTheatre } from "./theatres.js";
 import { tagLines, tagString, hasTag, tagChoices, sameTopic, TAG_NOTE, SAME_TOPIC_NOTE, TAG_LABEL } from "./tags.js";
 
 const T = window.TicTime;
@@ -139,7 +142,8 @@ const VOCAB = await vocabP;
 const TAG_CHOICES = tagChoices(today.features, VOCAB);
 const TAG_KEYS = new Set(TAG_CHOICES.flatMap((g) => g.values.map((v) => v.key)));
 
-const state = { preset: "all", tag: null, routine: false, selected: null, showAllAlso: false, showAllOff: false, showAllWarn: false,
+const THEATRES = CFG.theatres || {};
+const state = { preset: "all", theatre: "", tag: null, routine: false, selected: null, showAllAlso: false, showAllOff: false, showAllWarn: false,
   here: null, hereAll: false };
 readHash();
 
@@ -166,6 +170,20 @@ function dotFor(pid, props = {}) {
 const presetProgram = (pid) => state.preset === "all" || PROGS[pid].preset === state.preset;
 // One framework tag chosen under "Filed under" narrows the view further: only items that carry it.
 const tagOk = (p) => hasTag(p, state.tag);
+// A theatre (Gulf, Ukraine) narrows the lists to its box and countries, and flies the map there.
+const theatreOk = (f) => inTheatre(THEATRES[state.theatre], f.properties, f.geometry ? placeOf(f) : null);
+function flyToTheatre() {
+  const t = THEATRES[state.theatre];
+  if (!t || map.noMap) return;
+  const [w, s, e, n] = t.bounds;
+  map.fitBounds([[w, s], [e, n]], { padding: padding(), duration: 600 });
+}
+function setTheatre(k) {
+  state.theatre = k; state.showAllAlso = state.showAllOff = state.showAllWarn = false;
+  renderPanel(); renderDirection(); drawPins(); updateTitle();
+  if (k) flyToTheatre();
+  writeHash();
+}
 const visibleProgram = presetProgram;
 // Standing notices are routine by nature: show them whenever their own preset is chosen.
 const routineShown = (pid) => state.routine || (state.preset !== "all" && PROGS[pid].routine_in_preset && visibleProgram(pid));
@@ -392,25 +410,31 @@ function drawPins() {
   for (const p of PICKS) {
     const f = BY_ID.get(p.id);
     const at = placeOf(f);
-    if (!at || !visibleProgram(p.program) || !standsOut(f.properties) || !tagOk(f.properties)) continue;  // a pick that has expired loses its pin
+    if (!at || !visibleProgram(p.program) || !standsOut(f.properties) || !tagOk(f.properties) || !theatreOk(f)) continue;  // a pick that has expired loses its pin
     const el = h("button", { type: "button", class: "pin", "data-id": p.id, "aria-label": `Pick ${p.n}: ${f.properties.title}`,
       onclick: (e) => { e.stopPropagation(); select(p.id); } }, String(p.n));
     if (state.selected === p.id) el.setAttribute("aria-current", "true");
     pins.push(new ml.Marker({ element: el }).setLngLat(at).addTo(map));
   }
 }
+// Room the map keeps clear when it fits or centres: the panel on the left and, while it is open, the map key on the
+// right (map-fit.js).
 function padding() {
-  return phone.matches ? { top: 40, right: 30, left: 30, bottom: Math.round(window.innerHeight * 0.5) }
-    : { top: 40, right: 40, bottom: 40, left: PANEL_W + 24 };
+  if (phone.matches) return { top: 40, right: 30, left: 30, bottom: Math.round(window.innerHeight * 0.5) };
+  const key = $("legend"), d = key.querySelector("details");
+  return { top: 40, right: keyClearance(key.getBoundingClientRect().left, !!(d && d.open), window.innerWidth, PANEL_W + 24), bottom: 40, left: PANEL_W + 24 };
 }
 function fitPicks() {
   const pts = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && standsOut(BY_ID.get(p.id).properties)
     && tagOk(BY_ID.get(p.id).properties))
     .map((p) => placeOf(BY_ID.get(p.id))).filter(Boolean);
   if (!pts.length) return;
-  const b = new ml.LngLatBounds(pts[0], pts[0]);
-  pts.forEach((pt) => b.extend(pt));
-  map.fitBounds(b, { padding: padding(), maxZoom: 4, duration: 0 });
+  // Only the picks the map can show at once, in pick order (map-fit.js): the rest are a tap away in the panel.
+  const pad = padding(), box = $("map").getBoundingClientRect();
+  const shown = picksThatFit(pts, widestSpan(box.width - pad.left - pad.right, box.height));
+  const b = new ml.LngLatBounds(shown[0], shown[0]);
+  shown.forEach((pt) => b.extend(pt));
+  map.fitBounds(b, { padding: pad, maxZoom: 4, duration: 0 });
 }
 
 // ---------------------------------------------------------------- selection and the detail card
@@ -598,6 +622,7 @@ function renderCard(f) {
   const https = (u) => typeof u === "string" && /^https:\/\//.test(u);
   const href = [p.link, p.visual && p.visual.url].find(https) || prog.site;
   card.append(shareBlock(p, prog, [...badges.children].map((e) => e.textContent), pubs));
+  card.append(embedBlock(`embed/?item=${encodeURIComponent(p.id)}`, `COP: ${String(p.title || p.id).slice(0, 120)}`, 300, "Embed this item:"));
   card.append(h("a", { class: "card-open", href, rel: "noopener" }, `Open in ${prog.name} →`));
   renderTimes(card);
 }
@@ -629,6 +654,19 @@ function sameTopicBlock(p) {
       ...(st.more ? [h("li", { class: "more", text: `${count(st.more, "more item")} on this topic in other layers.` })] : [])));
 }
 
+// Embed code (embed/): an iframe of COP's card that a reader pastes into their own page. Copied to the clipboard; where
+// the browser refuses that, the code is shown to copy by hand.
+const EMBED_BASE = "https://cop.theintelligence.company/";
+function embedBlock(path, title, height, label) {
+  const code = embedSnippet(EMBED_BASE + path, { title, height });
+  const box = h("div", { class: "share" }, h("span", { class: "share-h", text: label }));
+  const btn = h("button", { type: "button", class: "chip", onclick: async () => {
+    try { await navigator.clipboard.writeText(code); btn.textContent = "Copied"; }
+    catch (e) { box.append(h("textarea", { class: "embed-code", readonly: "", rows: "3", "aria-label": "Embed code" }, code)); btn.disabled = true; }
+  } }, "Copy embed code");
+  box.append(btn);
+  return box;
+}
 // A PNG of this item in two sizes (site/share-card.js): its status words as the card shows them, its data time with
 // the zone named, the publishers, each source's credit and licence, and the link that opens this item here.
 function shareInfo(p, prog, status, pubs) {
@@ -691,9 +729,13 @@ function renderPanel() {
     h("button", { type: "button", class: "chip", "aria-pressed": String(state.preset === k),
       onclick: () => { state.preset = k; state.showAllAlso = state.showAllOff = state.showAllWarn = false; refreshLayers(); renderPanel(); writeHash(); } }, label)));
   $("show-routine").checked = state.routine;
+  $("theatres").replaceChildren(h("button", { type: "button", class: "chip", "aria-pressed": String(!state.theatre),
+    onclick: () => setTheatre("") }, "All theatres"),
+    ...Object.entries(THEATRES).map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(state.theatre === k),
+      onclick: () => setTheatre(k) }, t.label)));
   $("tag-filter").value = state.tag || "";
 
-  const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program) && tagOk(f.properties));
+  const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program) && tagOk(f.properties) && theatreOk(f));
   const out = inView.filter((f) => standsOut(f.properties));
 
   // Warnings first, with or without a place: the only judgments in the picture. They used to be marks with no row.
@@ -713,7 +755,7 @@ function renderPanel() {
   const offAnom = off.filter((f) => f.properties.tier === "anomaly" && standsOut(f.properties));
 
   // Picks are chosen when the picture is built; one that has since passed its valid-until time is named, not listed.
-  const picksInView = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && tagOk(BY_ID.get(p.id).properties));
+  const picksInView = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && tagOk(BY_ID.get(p.id).properties) && theatreOk(BY_ID.get(p.id)));
   const picks = picksInView.filter((p) => standsOut(BY_ID.get(p.id).properties)).map((p) => BY_ID.get(p.id));
   const lapsed = picksInView.filter((p) => !standsOut(BY_ID.get(p.id).properties)).map((p) => p.n);
   const standing = CFG.programs.filter((p) => routineShown(p.id) && p.routine_in_preset)
@@ -814,12 +856,13 @@ function renderDirection() {
   const sec = $("direction-sec");
   sec.hidden = !direction || state.preset !== "all";
   if (sec.hidden) return;
+  const tArea = (THEATRES[state.theatre] || {}).area;
   $("direction-note").textContent = [direction.what, direction.chance?.text, direction.not_a_warning].filter(Boolean).join(" ");
-  $("direction-problems").replaceChildren(...direction.problems.map((x) => h("li", { class: "tri dir-card" },
+  $("direction-problems").replaceChildren(...direction.problems.filter((x) => !tArea || x.area === tArea).map((x) => h("li", { class: "tri dir-card" },
     h("div", { class: "dir-head" }, placeLink(x, "tri-outage dir-place"), dirBadge(x)),
     h("p", { class: "tri-text", text: dirMoved(x) + dirSince(x) }),
     h("dl", { class: "tri-layers" }, ...x.layers.map(directionLayer)))));
-  const areas = [...direction.areas].sort((a, b) => DIR_ORDER.indexOf(a.direction) - DIR_ORDER.indexOf(b.direction));
+  const areas = direction.areas.filter((x) => !tArea || x.area === tArea).sort((a, b) => DIR_ORDER.indexOf(a.direction) - DIR_ORDER.indexOf(b.direction));
   const moving = areas.filter((x) => !["steady", "building"].includes(x.direction));
   const shown = state.showAllAreas ? areas : moving;
   const rest = areas.length - moving.length;
@@ -1129,6 +1172,7 @@ function renderCredits() {
   for (const hp of health.programs) if (hp.attribution) box.append(h("p", { class: "prog-credit", text: hp.attribution }));
   box.querySelectorAll(".updated").forEach((e) => e.remove());
   box.append(h("p", { class: "updated" }, "Updated ", timeEl(health.generated_at), ". Not for navigation or safety decisions."));
+  if (!box.querySelector(".share")) box.append(embedBlock("embed/", "COP: today's picks", 320, "Embed today's picks:"));
 }
 // "How COP reads", first line: what today's picture holds, counted from the snapshot (15 Nov 2026). The page used to
 // say every finding was a measurement outside its usual range, while it carried forecasts and mostly routine items.
@@ -1174,6 +1218,7 @@ function readHash() {
   const q = new URLSearchParams(location.hash.slice(1));
   if (q.get("p") && CFG.presets[q.get("p")]) state.preset = q.get("p");
   state.tag = TAG_KEYS.has(q.get("t")) ? q.get("t") : null;
+  state.theatre = THEATRES[q.get("th")] ? q.get("th") : "";
   state.routine = q.get("r") === "1";
   if (q.get("i")) state.selected = q.get("i");
   const m = /^(-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)$/.exec(q.get("map") || "");
@@ -1185,7 +1230,7 @@ const HOME_TITLE = document.title;
 function updateTitle() {
   const f = state.selected && BY_ID.get(state.selected);
   const t = f ? String(f.properties.title || "").trim() : "";
-  const label = state.preset !== "all" ? CFG.presets[state.preset] : "";
+  const label = state.theatre ? THEATRES[state.theatre].label : state.preset !== "all" ? CFG.presets[state.preset] : "";
   const short = t.length > 70 ? t.slice(0, 69).trimEnd() + "…" : t;
   document.title = short ? `${short} · COP` : label ? `${label} · COP` : HOME_TITLE;
 }
@@ -1198,6 +1243,7 @@ function writeHash() {
     if (!map.noMap) q.set("map", `${map.getZoom().toFixed(2)}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}`);
     if (state.preset !== "all") q.set("p", state.preset);
     if (state.tag) q.set("t", state.tag);
+    if (state.theatre) q.set("th", state.theatre);
     if (state.routine) q.set("r", "1");
     if (state.selected) q.set("i", state.selected);
     history.replaceState(null, "", "#" + q.toString());
@@ -1209,7 +1255,7 @@ window.addEventListener("hashchange", () => {
   const prev = state.selected;
   state.preset = "all"; state.selected = null;
   readHash();
-  refreshLayers(); renderPanel();
+  refreshLayers(); renderPanel(); renderDirection();
   if (state.selected && BY_ID.has(state.selected)) select(state.selected, { fly: true });
   else { if (prev) closeCard(); state.selected = null; }
   if (state.view) map.jumpTo(state.view);
@@ -1245,5 +1291,6 @@ renderLegend();
 renderPanel();
 updateTitle();
 if (state.view) map.jumpTo(state.view);
+else if (state.theatre) map.once("load", flyToTheatre);
 else map.once("load", fitPicks);
 if (state.selected && BY_ID.has(state.selected)) map.once("load", () => select(state.selected, { fly: !state.view }));

@@ -31,3 +31,10 @@
 .pl-grid .pl-cov-several { font-weight: 600; color: var(--ink); }
 .pl-grid .pl-cov-none, .pl-grid .pl-na { color: var(--mut); }
 @media (max-width: 600px) { .doc-table.pl-grid tbody th { white-space: normal; min-width: 7em; max-width: 9em; } }
+.pl-changes { margin-top: 18px; }
+.pl-changes .pl-table { overflow-x: auto; }
+.pl-more { margin-top: 6px; font: inherit; font-size: 13px; }
+.tic-chart-downloads { display: flex; gap: 8px; margin: 2px 0 6px; }
+.tic-chart-downloads button { font: 12px var(--sans); color: var(--acc); background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.tic-chart-downloads button:hover { border-color: var(--acc); }
+.tic-chart-downloads button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

@@ -1,0 +1,339 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "COP static data",
+    "version": "1.0.0",
+    "summary": "The JSON files behind COP's map and MCP server: read-only, keyless, rebuilt about every two hours.",
+    "description": "COP (The Intelligence Company's common operational picture) publishes its picture as static JSON files. There is no query API: each path is a file, rebuilt and redeployed by COP's build about every two hours. No key, account or sign-in is needed. Every file carries its own build time (generated_at or an equivalent); check it before using the data. Items keep their own program's licence and attribution (see each item's sources and the cop_programs block of today.geojson). Public information only; non-commercial. Files marked x-cop-optional may be absent when the step that builds them failed: the map and the MCP server then say so. For AI agents the same data is served through the MCP server at https://cop.theintelligence.company/mcp (Streamable HTTP, also keyless).",
+    "license": { "name": "Each item keeps its program's licence; COP's code is AGPL-3.0", "url": "https://github.com/metacog-osint/cop/blob/main/LICENSE" },
+    "contact": { "name": "COP", "url": "https://cop.theintelligence.company/" }
+  },
+  "servers": [{ "url": "https://cop.theintelligence.company" }],
+  "security": [],
+  "externalDocs": { "description": "How COP scores and picks (every threshold)", "url": "https://cop.theintelligence.company/scoring.html" },
+  "tags": [
+    { "name": "picture", "description": "The merged snapshot and what the map draws." },
+    { "name": "joins", "description": "COP's own readings across layers. Measurements side by side with base rates; not warnings, forecasts or findings of cause." },
+    { "name": "agent", "description": "Compact files built for the MCP server: an index, item shards, programs, Verdict and dated events." },
+    { "name": "history", "description": "What each layer showed per place and week." }
+  ],
+  "paths": {
+    "/data/today.geojson": {
+      "get": {
+        "tags": ["picture"],
+        "operationId": "getToday",
+        "summary": "The merged snapshot (the bus)",
+        "description": "Every live program's latest items in one GeoJSON FeatureCollection, feed contract tic-feed/2. Other programs read this file too. A program whose feed failed keeps its last good items, marked cop_stale.",
+        "responses": { "200": { "description": "The snapshot.", "content": { "application/geo+json": { "schema": { "$ref": "#/components/schemas/Today" } }, "application/json": { "schema": { "$ref": "#/components/schemas/Today" } } } } }
+      }
+    },
+    "/data/picks.json": {
+      "get": {
+        "tags": ["picture"],
+        "operationId": "getPicks",
+        "summary": "Today's picks",
+        "description": "Each program's strongest placed anomaly by its own rules, at most five, with the reason. Labelled measurements, never warnings; never compared across programs.",
+        "responses": { "200": { "description": "The picks.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Picks" } } } } }
+      }
+    },
+    "/data/health.json": {
+      "get": {
+        "tags": ["picture"],
+        "operationId": "getHealth",
+        "summary": "Each program's feed health at COP's last build",
+        "description": "Per program: state (fresh, late or stale), data time, item counts, fetch report, lint and refresh schedule.",
+        "responses": { "200": { "description": "Feed health.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } } } }
+      }
+    },
+    "/data/countries-today.geojson": {
+      "get": {
+        "tags": ["picture"],
+        "operationId": "getCountriesToday",
+        "summary": "Country shapes with items today",
+        "responses": { "200": { "description": "Country shapes.", "content": { "application/geo+json": { "schema": { "$ref": "#/components/schemas/FeatureCollection" } }, "application/json": { "schema": { "$ref": "#/components/schemas/FeatureCollection" } } } } }
+      }
+    },
+    "/data/direction.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["joins"],
+        "operationId": "getDirection",
+        "summary": "Direction of concern",
+        "description": "For each warning problem and conflict zone, whether each layer moved in the last 7 days against the 14 before, and a word counting the layers moving (Rising, Easing, Mixed, Edging up, Edging down, Steady). The word never adds measurements. Not a warning, a forecast or a finding of cause.",
+        "responses": { "200": { "description": "The direction board.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Direction" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
+    "/data/direction-months.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["joins"],
+        "operationId": "getDirectionMonths",
+        "summary": "Direction of concern by month",
+        "description": "Each month's locked direction words per place, from the hash-chained direction log: the weekly words in order, the group (rose, fell, both, steady, building) and the place-weeks each layer moved. Counts layers moving and never adds measurements. Not a warning, a forecast or a finding of cause.",
+        "responses": { "200": { "description": "The months, newest first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DirectionMonths" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
+    "/data/triage.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["joins"],
+        "operationId": "getTriage",
+        "summary": "Outage triage",
+        "description": "For each internet outage Blackout reports, what hazards (Elements), notices (Cordon) and press attention (Watchfloor) show around that hour, with base rates and a descriptive reading; and US state power outages against hazards. Not a finding of cause.",
+        "responses": { "200": { "description": "The triage readings.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Triage" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
+    "/data/three-signal.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["joins"],
+        "operationId": "getThreeSignal",
+        "summary": "The four-signal join (Strait of Hormuz and the Gulf)",
+        "description": "Whether GPS interference, a new notice, a confirmed internet outage and unusual press reporting of violence fall in the area within 48 hours of each other, each against its own rate there. Not a warning, a forecast or a finding of cause.",
+        "responses": { "200": { "description": "The join's readings.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ThreeSignal" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
+    "/data/lanes.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["joins"],
+        "operationId": "getLanes",
+        "summary": "Lane records",
+        "description": "For each lane (one kind of item from one program): how many it flagged, how many Verdict has scored, its tests and second source. Counts only; no rate before 30 scored items.",
+        "responses": { "200": { "description": "Lane records.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Lanes" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
+    "/data/agent/index.json": {
+      "get": {
+        "tags": ["agent"],
+        "operationId": "getAgentIndex",
+        "summary": "Columnar index of every item",
+        "description": "One row per item in columns (fields), with coded labels (codes) and the shard that holds the full item. Per-program state, data time and attribution under programs.",
+        "responses": { "200": { "description": "The index.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentIndex" } } } } }
+      }
+    },
+    "/data/agent/items/{shard}.json": {
+      "get": {
+        "tags": ["agent"],
+        "operationId": "getItemShard",
+        "summary": "Full items, one shard",
+        "parameters": [{ "name": "shard", "in": "path", "required": true, "description": "Two digits, 00 to 31, from the index's shard column.", "schema": { "type": "string", "pattern": "^[0-3][0-9]$" } }],
+        "responses": { "200": { "description": "The shard's items in full (tic-feed/2).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ItemShard" } } } } }
+      }
+    },
+    "/data/agent/programs.json": {
+      "get": {
+        "tags": ["agent"],
+        "operationId": "getPrograms",
+        "summary": "Every program in the suite",
+        "description": "Live and planned programs: what each watches, site, feed, terms, freshness windows, COP's health for live ones and the hub's last page check.",
+        "responses": { "200": { "description": "The programs.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Programs" } } } } }
+      }
+    },
+    "/data/agent/verdict.json": {
+      "get": {
+        "tags": ["agent"],
+        "operationId": "getVerdict",
+        "summary": "Verdict's forecasts, scores and calendar",
+        "description": "Verdict's public forecast ledger as COP last read it. Each part is null when never read (listed in missing) or a last good copy with stale true.",
+        "responses": { "200": { "description": "Verdict's ledger.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Verdict" } } } } }
+      }
+    },
+    "/data/agent/events.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["agent"],
+        "operationId": "getEvents",
+        "summary": "Dated events from the programs' own feeds",
+        "description": "Scheduled orbital launches and launch-site closures with no listed launch, beside Verdict's calendar.",
+        "responses": { "200": { "description": "The events.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Events" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
+    "/data/history/manifest.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["history"],
+        "operationId": "getHistoryManifest",
+        "summary": "What the history set holds",
+        "description": "Per program: days read, method versions and their dates, fields missing from the feeds, named breaks; the Parquet files and their sizes.",
+        "responses": { "200": { "description": "The manifest.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Open" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
+    "/data/history/place/{place}/{week}.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["history"],
+        "operationId": "getHistoryPlaceWeek",
+        "summary": "One place's week",
+        "description": "Runs of unchanged readings and the new, changed and ended events for one place and week (Monday to Sunday). A week with no rows has no file.",
+        "parameters": [
+          { "name": "place", "in": "path", "required": true, "description": "A two-letter ISO country code (IR) or an area key from the direction board (gulf).", "schema": { "type": "string", "pattern": "^([A-Z]{2}|[a-z0-9-]{3,40})$" } },
+          { "name": "week", "in": "path", "required": true, "description": "The week's Monday, YYYY-MM-DD.", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": { "200": { "description": "The week.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Open" } } } }, "404": { "description": "No rows for that place and week." } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Open": { "type": "object", "additionalProperties": true },
+      "Time": { "type": ["string", "null"], "format": "date-time", "description": "ISO 8601, UTC." },
+      "FeatureCollection": {
+        "type": "object",
+        "required": ["type", "features"],
+        "properties": { "type": { "const": "FeatureCollection" }, "features": { "type": "array", "items": { "type": "object" } } }
+      },
+      "Item": {
+        "type": "object",
+        "description": "One item (feed contract tic-feed/2) as a GeoJSON Feature's properties, plus COP's own cop_* fields.",
+        "required": ["id", "program", "kind", "tier", "title"],
+        "properties": {
+          "id": { "type": "string" },
+          "program": { "type": "string" },
+          "kind": { "type": "string", "enum": ["observation", "assessment", "forecast"] },
+          "tier": { "type": "string", "enum": ["routine", "anomaly", "warning"], "description": "anomaly: unusual against the program's own baseline; not a warning." },
+          "title": { "type": "string" },
+          "data_as_of": { "$ref": "#/components/schemas/Time" },
+          "published_at": { "$ref": "#/components/schemas/Time" },
+          "valid_until": { "$ref": "#/components/schemas/Time" },
+          "countries": { "type": "array", "items": { "type": "string" } },
+          "link": { "type": ["string", "null"] },
+          "sources": { "type": "array", "items": { "type": "object" }, "description": "Publisher, licence and grade of each source." },
+          "us_person_data": { "description": "Whether the item names US organizations or individuals." },
+          "cop_program": { "type": "string" },
+          "cop_stale": { "type": "boolean", "description": "A last good copy: the program's feed was not read fresh." },
+          "cop_pick": { "description": "Set on today's picks." }
+        },
+        "additionalProperties": true
+      },
+      "Today": {
+        "type": "object",
+        "required": ["type", "contract", "generated_at", "cop_programs", "features"],
+        "properties": {
+          "type": { "const": "FeatureCollection" },
+          "contract": { "type": "string" },
+          "generated_at": { "$ref": "#/components/schemas/Time" },
+          "licence": { "type": "string" },
+          "attribution": { "type": "string" },
+          "cop_programs": {
+            "type": "object",
+            "description": "Per program id: name, state (fresh, late or stale), data_as_of, last_read, attribution, licence, site.",
+            "additionalProperties": { "type": "object" }
+          },
+          "dropped": { "type": "object" },
+          "features": { "type": "array", "items": { "type": "object", "properties": { "type": { "const": "Feature" }, "geometry": { "type": ["object", "null"] }, "properties": { "$ref": "#/components/schemas/Item" } } } }
+        }
+      },
+      "Picks": {
+        "type": "object",
+        "required": ["generated_at", "picks"],
+        "properties": {
+          "generated_at": { "$ref": "#/components/schemas/Time" },
+          "picks": { "type": "array", "items": { "type": "object", "required": ["id", "program", "reason"], "properties": { "id": { "type": "string" }, "n": { "type": "integer" }, "program": { "type": "string" }, "reason": { "type": "string" }, "readings": { "type": "array" }, "voice": {} } } }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["generated_at", "programs"],
+        "properties": {
+          "generated_at": { "$ref": "#/components/schemas/Time" },
+          "programs": { "type": "array", "items": { "type": "object", "required": ["id", "state"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "state": { "type": "string", "enum": ["fresh", "late", "stale"] }, "data_as_of": { "$ref": "#/components/schemas/Time" }, "age_hours": { "type": ["number", "null"] }, "items": { "type": "integer" }, "anomalies": { "type": "integer" }, "from_previous": { "type": "boolean" } } } }
+        }
+      },
+      "Direction": {
+        "type": "object",
+        "required": ["join", "generated_at", "windows", "problems", "areas", "not_a_warning"],
+        "properties": {
+          "join": { "type": "object" },
+          "generated_at": { "$ref": "#/components/schemas/Time" },
+          "not_a_warning": { "type": "string" },
+          "windows": { "type": "object", "properties": { "recent_days": { "type": "integer" }, "prior_days": { "type": "integer" } } },
+          "problems": { "type": "array", "items": { "$ref": "#/components/schemas/DirectionPlace" } },
+          "areas": { "type": "array", "items": { "$ref": "#/components/schemas/DirectionPlace" } },
+          "rising": { "type": "array", "items": { "type": "string" } },
+          "easing": { "type": "array", "items": { "type": "string" } },
+          "summary": { "type": "string" }
+        }
+      },
+      "DirectionPlace": {
+        "type": "object",
+        "required": ["area", "name", "word", "up", "down", "layers"],
+        "properties": {
+          "area": { "type": "string" },
+          "name": { "type": "string" },
+          "direction": { "type": "string" },
+          "word": { "type": "string", "enum": ["Rising", "Easing", "Mixed", "Edging up", "Edging down", "Steady", "Building a baseline"] },
+          "up": { "type": "array", "items": { "type": "string" } },
+          "down": { "type": "array", "items": { "type": "string" } },
+          "layers": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "DirectionMonths": {
+        "type": "object",
+        "required": ["contract", "generated_at", "months"],
+        "properties": {
+          "contract": { "const": "cop-direction-month/1" },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "rule": { "type": "string" },
+          "groups": { "type": "object", "additionalProperties": { "type": "string" } },
+          "months": { "type": "array", "items": { "type": "object", "required": ["month", "weeks", "places", "layers"], "properties": {
+            "month": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+            "complete": { "type": "boolean", "description": "False while a Monday of the month is still to be locked." },
+            "weeks": { "type": "array", "items": { "type": "string", "format": "date" } },
+            "pending": { "type": "array", "items": { "type": "string", "format": "date" } },
+            "places": { "type": "array", "items": { "type": "object", "properties": {
+              "area": { "type": "string" }, "name": { "type": "string" },
+              "group": { "enum": ["rose", "fell", "both", "steady", "building"] },
+              "scored": { "type": "boolean" }, "weeks": { "type": "array" } } } },
+            "layers": { "type": "array" } } } }
+        }
+      },
+      "Triage": {
+        "type": "object",
+        "required": ["join", "what", "not_a_warning", "readings", "snapshot_generated_at"],
+        "properties": { "join": { "type": "object" }, "what": { "type": "string" }, "not_a_warning": { "type": "string" }, "readings": { "type": "array", "items": { "type": "object" } }, "power_readings": { "type": "array", "items": { "type": "object" } }, "snapshot_generated_at": { "$ref": "#/components/schemas/Time" }, "base_rates": {} },
+        "additionalProperties": true
+      },
+      "ThreeSignal": {
+        "type": "object",
+        "required": ["join", "what", "not_a_warning", "readings", "snapshot_generated_at"],
+        "properties": { "join": { "type": "object" }, "what": { "type": "string" }, "not_a_warning": { "type": "string" }, "readings": { "type": "array", "items": { "type": "object" } }, "snapshot_generated_at": { "$ref": "#/components/schemas/Time" }, "windows": { "type": "object" } },
+        "additionalProperties": true
+      },
+      "Lanes": {
+        "type": "object",
+        "required": ["schema", "generated_at", "min_scored_for_rate", "lanes"],
+        "properties": { "schema": { "type": "string" }, "generated_at": { "$ref": "#/components/schemas/Time" }, "min_scored_for_rate": { "type": "integer" }, "lanes": { "type": "array", "items": { "type": "object", "required": ["id", "program", "flagged", "scored"] } } }
+      },
+      "AgentIndex": {
+        "type": "object",
+        "required": ["contract", "generated_at", "bus_generated_at", "programs", "fields", "codes", "rows"],
+        "properties": { "contract": { "type": "string" }, "generated_at": { "$ref": "#/components/schemas/Time" }, "bus_generated_at": { "$ref": "#/components/schemas/Time" }, "programs": { "type": "object", "additionalProperties": { "type": "object" } }, "fields": { "type": "array", "items": { "type": "string" } }, "codes": { "type": "object" }, "rows": { "type": "array", "items": { "type": "array" } } }
+      },
+      "ItemShard": {
+        "type": "object",
+        "required": ["contract", "shard", "items"],
+        "properties": { "contract": { "type": "string" }, "shard": { "type": "integer" }, "items": { "type": "array", "items": { "type": "object" } } }
+      },
+      "Programs": {
+        "type": "object",
+        "required": ["contract", "generated_at", "bus_generated_at", "programs"],
+        "properties": { "contract": { "type": "string" }, "generated_at": { "$ref": "#/components/schemas/Time" }, "bus_generated_at": { "$ref": "#/components/schemas/Time" }, "bus_refresh_hours": { "type": ["number", "null"] }, "page_check": {}, "programs": { "type": "array", "items": { "type": "object", "required": ["id", "name", "status"] } } }
+      },
+      "Verdict": {
+        "type": "object",
+        "required": ["contract", "generated_at", "attribution", "missing", "forecasts", "scores", "calendar"],
+        "properties": { "contract": { "type": "string" }, "generated_at": { "$ref": "#/components/schemas/Time" }, "attribution": { "type": "string" }, "missing": { "type": "array", "items": { "type": "string" } }, "forecasts": { "$ref": "#/components/schemas/VerdictPart" }, "scores": { "$ref": "#/components/schemas/VerdictPart" }, "calendar": { "$ref": "#/components/schemas/VerdictPart" } }
+      },
+      "VerdictPart": {
+        "type": ["object", "null"],
+        "properties": { "stale": { "type": "boolean" }, "fetched_at": { "$ref": "#/components/schemas/Time" }, "data": {} }
+      },
+      "Events": {
+        "type": "object",
+        "required": ["contract", "generated_at", "events"],
+        "properties": { "contract": { "type": "string" }, "generated_at": { "$ref": "#/components/schemas/Time" }, "bus_generated_at": { "$ref": "#/components/schemas/Time" }, "programs": { "type": "object" }, "events": { "type": "array", "items": { "type": "object" } } }
+      }
+    }
+  }
+}

@@ -220,3 +220,94 @@ test("named_join's list of joins matches config/joins.json", async () => {
     }
   }
 });
+
+test("every tool result names its data gaps, and an empty list means none", async () => {
+  const c = await client();
+  for (const name of ORDER) {
+    const args = name === "get_item"
+      ? { id: body(await c.callTool({ name: "search_items", arguments: { limit: 1 } })).items[0].id }
+      : name === "history" ? { place: "IR" } : name === "named_join" ? { id: "three-signal" } : {};
+    const res = await c.callTool({ name, arguments: args });
+    if (res.isError) continue; // a refusal says why in its own words (history: no history set beside the fixtures)
+    const r = body(res);
+    assert.ok(Array.isArray(r.data_gaps), `${name} has data_gaps`);
+    for (const g of r.data_gaps) {
+      assert.ok(g.domain && ["stale", "absent"].includes(g.state) && g.note, `${name}: ${JSON.stringify(g)}`);
+    }
+  }
+  await c.close();
+});
+
+test("data_gaps names a stale program and a file that was not built, and leaves out what the tool does not read", async () => {
+  const base = makeData(diskAssets(dir));
+  const index = await base.index();
+  const stale = { ...index, programs: { ...index.programs, noisefloor: { ...index.programs.noisefloor, state: "stale" } } };
+  const connect = async (data) => {
+    const h = makeHandler(data, clock);
+    const transport = new StreamableHTTPClientTransport(new URL("https://cop.test/mcp"), {
+      fetch: (url, init) => h.fetch(new Request(url, init)),
+    });
+    const c = new Client({ name: "cop-test", version: "0" });
+    await c.connect(transport);
+    return c;
+  };
+  const c = await connect({ ...base, index: async () => stale });
+  const d = body(await c.callTool({ name: "direction", arguments: {} }));
+  assert.deepEqual(d.data_gaps.map((g) => [g.domain, g.state]), [["noisefloor", "stale"]]);
+  assert.match(d.data_gaps[0].note, /last good copy/);
+  const tri = body(await c.callTool({ name: "outage_triage", arguments: {} }));
+  assert.ok(!tri.data_gaps.some((g) => g.domain === "noisefloor"), "triage does not read Noisefloor");
+  const cordon = body(await c.callTool({ name: "search_items", arguments: { program: ["cordon"], limit: 1 } }));
+  assert.deepEqual(cordon.data_gaps, []);
+  await c.close();
+  const c2 = await connect({ ...base, direction: async () => null });
+  const picks = body(await c2.callTool({ name: "top_picks", arguments: {} }));
+  assert.ok(picks.data_gaps.some((g) => g.domain === "direction" && g.state === "absent"), "top_picks names direction.json");
+  await c2.close();
+});
+
+test("the prompts are research recipes, listed in a fixed order, that follow the voice rule", async () => {
+  const c = await client();
+  const { prompts } = await c.listPrompts();
+  assert.deepEqual(prompts.map((p) => p.name), ["weekly_gulf_call", "outage_check", "place_brief", "what_changed_today"]);
+  const gulf = await c.getPrompt({ name: "weekly_gulf_call" });
+  const text = gulf.messages[0].content.text;
+  assert.match(text, /direction with area "gulf"/);
+  assert.match(text, /voice rule/);
+  assert.match(text, /data_gaps/);
+  const outage = await c.getPrompt({ name: "outage_check", arguments: { country: "ir" } });
+  assert.match(outage.messages[0].content.text, /outage_triage with country "IR"/);
+  assert.match(outage.messages[0].content.text, /never call an outage a shutdown/);
+  const place = await c.getPrompt({ name: "place_brief", arguments: { place: "ukraine" } });
+  assert.match(place.messages[0].content.text, /direction with area "ukraine"/);
+  // Every tool a prompt names exists.
+  for (const p of prompts) {
+    const args = p.name === "outage_check" ? { country: "IR" } : p.name === "place_brief" ? { place: "IR" } : undefined;
+    const t = (await c.getPrompt({ name: p.name, ...(args ? { arguments: args } : {}) })).messages[0].content.text;
+    for (const m of t.matchAll(/^\d\. ([a-z_]+)/gm)) assert.ok(ORDER.includes(m[1]), `${p.name} names ${m[1]}`);
+  }
+  await c.close();
+});
+
+test("the resources give the voice rule, the glossary and the live source health", async () => {
+  const c = await client();
+  const { resources } = await c.listResources();
+  assert.deepEqual(resources.map((r) => r.uri).sort(),
+    ["cop://guide/glossary", "cop://guide/voice-rule", "cop://status/source-health"]);
+  const voice = await c.readResource({ uri: "cop://guide/voice-rule" });
+  assert.match(voice.contents[0].text, /never states the\s+inference in its own voice/);
+  const glossary = await c.readResource({ uri: "cop://guide/glossary" });
+  assert.match(glossary.contents[0].text, /Building a baseline/);
+  const health = JSON.parse((await c.readResource({ uri: "cop://status/source-health" })).contents[0].text);
+  assert.ok(health.programs.length > 0 && health.as_of);
+  await c.close();
+});
+
+test("the help page and the instructions say access is keyless and point to the OpenAPI file", async () => {
+  const res = await handle(new Request("https://cop.test/mcp", { headers: { Accept: "text/html" } }), fakeEnv(dir), clock);
+  const help = await res.text();
+  assert.match(help, /Access is keyless: no API key, account, OAuth or sign-in/);
+  assert.match(help, /openapi\.json/);
+  assert.match(INSTRUCTIONS, /Access is keyless/);
+  assert.match(INSTRUCTIONS, /data_gaps/);
+});

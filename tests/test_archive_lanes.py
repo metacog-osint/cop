@@ -478,6 +478,57 @@ class TestEveryBuildFileIsArchived(unittest.TestCase):
                     out[tag.name[len(PROGRAM) + 1:].rsplit("-", 2)[0]] = p.name
         return out
 
+    def test_truncated_tar_is_an_archive_error(self):
+        """A cut-off tar asset fails the restore with ArchiveError (exit 1), not a raw tarfile or zlib error."""
+        store = self.work / "cut-store"
+        shutil.copytree(self.store, store)
+        lane = "snapshots"
+        (argv,) = [a for a in put_calls() if lane_of(a) == lane]
+        tar = next(p for t in store.iterdir() if t.name.startswith(f"{PROGRAM}-{lane}-")
+                   for p in t.iterdir() if p.name.endswith(".tar.gz"))
+        data = tar.read_bytes()
+        tar.write_bytes(data[: len(data) // 2])
+        dest = self.work / "cut-dest"
+        cmd = ["restore", "--program", PROGRAM, "--lane", lane, "--dest", str(dest)]
+        self.assertEqual(run_archive(cmd, self.root, store), 1)
+
+    def restore_with_a_rewritten_tar(self, name: str, rewrite) -> list[str]:
+        """Restore the snapshots lane from a copy of the store whose first tar was rewritten member by member:
+        rewrite(index, tarinfo, data) returns the bytes to keep, or None to leave the member out. Returns the error
+        lines; the restore must exit 1."""
+        import io
+        import tarfile
+        store = self.work / f"{name}-store"
+        shutil.copytree(self.store, store)
+        lane = "snapshots"
+        tar = sorted(p for t in store.iterdir() if t.name.startswith(f"{PROGRAM}-{lane}-")
+                     for p in t.iterdir() if p.name.endswith(".tar.gz"))[0]
+        members = []
+        with tarfile.open(tar, "r:gz") as tf:
+            for i, ti in enumerate(m for m in tf if m.isfile()):
+                members.append((ti, rewrite(i, ti, tf.extractfile(ti).read())))
+        self.assertGreater(len(members), 1, "the tar holds more than one file")
+        with tarfile.open(tar, "w:gz") as tf:
+            for ti, data in members:
+                if data is not None:
+                    ti.size = len(data)
+                    tf.addfile(ti, io.BytesIO(data))
+        said = []
+        cmd = ["restore", "--program", PROGRAM, "--lane", lane, "--dest", str(self.work / f"{name}-dest")]
+        with mock.patch.object(ta, "error", said.append):
+            self.assertEqual(run_archive(cmd, self.root, store), 1)
+        return said
+
+    def test_a_tar_missing_a_listed_member_is_an_archive_error(self):
+        said = self.restore_with_a_rewritten_tar("gap", lambda i, ti, data: None if i == 0 else data)
+        self.assertEqual(len(said), 1)
+        self.assertIn("1 member(s) missing from", said[0])
+
+    def test_a_member_whose_bytes_changed_is_an_archive_error(self):
+        said = self.restore_with_a_rewritten_tar("changed", lambda i, ti, data: data + b"x" if i == 0 else data)
+        self.assertEqual(len(said), 1)
+        self.assertIn("sha256 mismatch for a member of", said[0])
+
     def test_every_put_succeeded(self):
         self.assertEqual(self.results, {"snapshots": 0, "run": 0, "site": 0, "history": 0})
         tags = {t.name for t in self.store.iterdir()}

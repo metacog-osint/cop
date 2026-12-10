@@ -1016,8 +1016,9 @@ class GdeltVoice(unittest.TestCase):
             self.assertLess(path.stat().st_size, 20000)
 
 
-class Review818(unittest.TestCase):
-    """Fixes from the 7 Dec 2026 review (ideas#818)."""
+class FreshnessAndSift(unittest.TestCase):
+    """Freshness ignores wrong dates, ended items are never picks, sift drops what is not the program's own, a last
+    good copy retires, and the workflow and card rules that go with them."""
 
     def test_a_month_item_dated_late_in_the_month_does_not_stop_the_build(self):
         for day in (29, 30, 31):
@@ -1072,6 +1073,31 @@ class Review818(unittest.TestCase):
         soon = build(dead=("noisefloor",), previous=prev, now=NOW + timedelta(hours=1))[2]
         self.assertEqual(health_of(soon, "noisefloor")["retired"], 0)
 
+    def test_a_copy_with_only_future_dated_items_retires_from_when_its_feed_was_last_read(self):
+        def all_future(f):
+            for item in f["noisefloor"]["features"]:
+                item["properties"]["data_as_of"] = "2031-01-01T00:00:00Z"
+        prev, _, health, _ = build(mutate=all_future)
+        self.assertEqual(prev["cop_programs"]["noisefloor"]["last_read"], snap.iso(NOW))
+        self.assertEqual(health_of(health, "noisefloor")["last_read"], snap.iso(NOW))
+        prog = next(p for p in snap.CONFIG["programs"] if p["id"] == "noisefloor")
+        cap = timedelta(hours=snap.RETIRE_MULTIPLE * prog["stale_hours"])
+        # down for a while: the copy is kept and the time it was last read is carried forward, not reset
+        mid, _, mid_health, _ = build(dead=("noisefloor",), previous=prev, now=NOW + cap - timedelta(hours=1))
+        self.assertEqual(health_of(mid_health, "noisefloor")["retired"], 0)
+        self.assertGreater(health_of(mid_health, "noisefloor")["items"], 0)
+        self.assertEqual(mid["cop_programs"]["noisefloor"]["last_read"], snap.iso(NOW))
+        # past the cap, counted from that read
+        late, _, late_health, _ = build(dead=("noisefloor",), previous=mid, now=NOW + cap + timedelta(hours=1))
+        h = health_of(late_health, "noisefloor")
+        self.assertEqual((h["items"], h["from_previous"]), (0, False))
+        self.assertGreater(h["retired"], 0)
+        self.assertFalse([f for f in late["features"] if f["properties"]["cop_program"] == "noisefloor"])
+        # a picture written before the field existed starts the clock at its own time
+        del prev["cop_programs"]["noisefloor"]["last_read"]
+        old = build(dead=("noisefloor",), previous=prev, now=NOW + cap + timedelta(hours=1))[2]
+        self.assertGreater(health_of(old, "noisefloor")["retired"], 0)
+
     def test_the_card_link_must_be_https(self):
         js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
         self.assertIn("const href = [p.link, p.visual && p.visual.url].find(https) || prog.site;", js)
@@ -1105,6 +1131,66 @@ class Review818(unittest.TestCase):
                 if use.startswith("metacog-osint/"):
                     continue          # the suite's own reusable workflows
                 self.assertRegex(use, r"@[0-9a-f]{40}$", f"{wf.name}: {use}")
+
+
+class SameLaunch(unittest.TestCase):
+    """Launch's flown-launch items (launch-1.4) and Orbit's launch items name the same launches while both run."""
+
+    @staticmethod
+    def add_flown(f, tag="2026-255", iid="launch:flown:ll2:abc"):
+        base = next(x for x in f["launch"]["features"] if x["properties"]["id"].startswith("launch:upcoming:ll2:"))
+        item = copy.deepcopy(base)
+        item["properties"].update({"id": iid, "subject_id": iid, "measures": {"gcat_tag": tag, "provisional": False}})
+        f["launch"]["features"].append(item)
+
+    def test_orbits_copy_gives_way_to_launchs(self):
+        before, _, health0, _ = build()
+        today, _, health, _ = build(mutate=self.add_flown)
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("launch:flown:ll2:abc", ids)
+        self.assertNotIn("orbit:launch:2026-255", ids)
+        self.assertIn("orbit:launch:2026-254", ids)
+        row = next(d for d in today["dropped"] if d["id"] == "orbit:launch:2026-255")
+        self.assertEqual((row["program"], row["index"]), ("orbit", None))
+        self.assertIn("launch:flown:ll2:abc", row["reason"])
+        self.assertEqual(len(today["features"]), sum(health_of(health, p)["items"] for p in IDS))
+        self.assertEqual(health_of(health, "orbit")["items"], health_of(health0, "orbit")["items"] - 1)
+        # Not a malformed item: the dropped-items log does not take it, and Orbit's dropped count is unchanged.
+        self.assertEqual(health_of(health, "orbit")["dropped"], health_of(health0, "orbit")["dropped"])
+        f, _ = feeds()
+        self.add_flown(f)
+        self.assertFalse([r for r in snap.dropped_rows(today, f, NOW) if r.get("id") == "orbit:launch:2026-255"])
+
+    def test_without_a_flown_item_orbit_keeps_its_launches(self):
+        today, _, _, _ = build(mutate=lambda f: self.add_flown(f, tag="2099-001"))
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("orbit:launch:2026-255", ids)
+        self.assertFalse([d for d in today["dropped"] if str(d.get("id")).startswith("orbit:launch:")])
+
+    def test_a_dead_launch_feed_still_counts_its_last_copy(self):
+        prev, _, _, _ = build(mutate=self.add_flown)
+        today, _, _, _ = build(dead=("launch",), previous=prev)
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("launch:flown:ll2:abc", ids)
+        self.assertNotIn("orbit:launch:2026-255", ids)
+
+    def test_orbits_off_map_object_item_stays(self):
+        def off_map(f):
+            self.add_flown(f)
+            item = next(x for x in f["orbit"]["features"] if x["properties"]["id"] == "orbit:launch:2026-255")
+            item["geometry"] = None
+            item["properties"]["precision_class"] = "none"
+        today, _, _, _ = build(mutate=off_map)
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("orbit:launch:2026-255", ids)
+        self.assertIn("launch:flown:ll2:abc", ids)
+        self.assertFalse([d for d in today["dropped"] if d.get("id") == "orbit:launch:2026-255"])
+
+    def test_tags_are_read_as_orbit_writes_them(self):
+        items = [{"properties": {"id": "launch:flown:gcat:2026 S1", "measures": {"gcat_tag": "2026 S1"}}},
+                 {"properties": {"id": "launch:flown:ll2:x", "measures": {}}},
+                 {"properties": {"id": "launch:upcoming:ll2:y", "measures": {"gcat_tag": "2026-1"}}}]
+        self.assertEqual(snap.flown_launches(items), {"orbit:launch:2026-s1": "launch:flown:gcat:2026 S1"})
 
 
 if __name__ == "__main__":

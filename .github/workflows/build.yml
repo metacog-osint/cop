@@ -257,7 +257,12 @@ jobs:
           fi
           python tools/direction.py --memory out/memory --archive out/rates-archive --snapshot site/data/today.geojson \
             --verdict site/data/agent/verdict.json --picks site/data/picks.json --publish site/data || skip "the direction join failed"
-      # Lane records (tools/lane_log.py, ideas#330): every outage triage reads and every three-signal reading that
+      # Subscribable feeds (tools/feeds.py, kit 0.6.36): Atom and JSON Feed of the suite's anomalies and each area's
+      # direction of concern, under site/feeds/. A failure never fails the build: the page's feed links then 404.
+      - name: Feeds (site/feeds/)
+        timeout-minutes: 2
+        run: python tools/feeds.py --snapshot site/data/today.geojson --direction site/data/direction.json --out site/feeds || echo "::warning::feeds not written on this build"
+      # Lane records (tools/lane_log.py): every outage triage reads and every three-signal reading that
       # flags is logged once, before its outcome can be known, to lane-log.jsonl on the branch lane-log (append-only,
       # hash-chained, never forced, does not deploy), then site/data/lanes.json gives one record line per lane, counts
       # only, for the page and the MCP server. The direction log is read, never written, here. Verdict scores the
@@ -437,6 +442,18 @@ jobs:
             rm -f site/data/direction-log.jsonl
             echo "::warning::direction log: neither the branch nor the live copy could be read; none on the site this build"
           fi
+      # Direction by month (tools/direction_month.py, site/direction/): each month's locked words per place, grouped as
+      # rose, fell, both ways or steady, with the layers moving. Rebuilt in full from the log above on every build.
+      # Without the log there are no month pages this build. A failure never fails the build.
+      - name: Direction by month (site/direction/, from the direction log)
+        run: |
+          if [ -s site/data/direction-log.jsonl ]; then
+            python tools/direction_month.py --log site/data/direction-log.jsonl --publish site/direction \
+              --data site/data/direction-months.json \
+              || { rm -rf site/direction site/data/direction-months.json; echo "::warning::direction by month failed"; }
+          else
+            echo "direction by month: no log on the site this build"
+          fi
       - name: Join check (stops the deploy if a refused or unpublished join sits in site/, functions/ or mcp/)
         run: python tools/gate.py --check
       - name: Site file count (warns past 15,000 files; Cloudflare Pages takes 20,000 on the Free plan)
@@ -586,7 +603,7 @@ jobs:
             up memory "out/memory/$MONTH" || { echo "::error::the month's copy of the memory could not be kept"; exit 1; }
           fi
           up memory out/memory/memory.json.gz --clobber || { echo "::error::the memory could not be uploaded"; exit 1; }
-      # The direction log (tools/direction_log.py, ideas#126): each Monday's word per place and, ten days later, the
+      # The direction log (tools/direction_log.py): each Monday's word per place and, ten days later, the
       # numbers for the week that followed, appended to direction-log.jsonl on the branch direction-log. Each line
       # carries the hash of the one before and the push is never forced, so a word cannot be changed once its week has
       # begun. The branch does not deploy. Verdict reads it and does the scoring. A failure here is red and holds nothing.

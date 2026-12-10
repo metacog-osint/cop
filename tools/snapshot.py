@@ -75,7 +75,7 @@ def utc(s):
 
 
 # A clock a little ahead is skew; a time further ahead than this is a wrong date and says nothing about freshness
-# (one 2027 item made a ten-day-old program read fresh, ideas#818). The watchdog reports future times on its own.
+# (one 2027 item made a ten-day-old program read fresh). The watchdog reports future times on its own.
 FUTURE_SKEW = timedelta(hours=2)
 
 
@@ -383,7 +383,8 @@ def unsound(feature):
 
 # A last good copy is kept while a feed is down, drawn grey, but not for ever: once its newest item is older than this
 # many times the program's stale window, its items are retired from the picture (health counts them as "retired").
-# The archived daily snapshots keep them.
+# The archived daily snapshots keep them. A copy none of whose items carries a usable time (every one dated in the
+# future) is aged from when its feed was last read (cop_programs' last_read), so it retires too.
 RETIRE_MULTIPLE = 7
 
 
@@ -543,6 +544,26 @@ def source_summary(feed, prog) -> dict | None:
                                           for k, v in sorted(off.items())]}
 
 
+# Launch's feed carries flown launches from its method launch-1.4 (launch:flown:*, with the GCAT tag in
+# measures.gcat_tag). While Orbit still emits its own item for the same launch (orbit:launch:<tag>), Orbit's copy gives
+# way, so no launch is marked twice. Only its launch-at-pad form gives way (an item with a place): once Orbit's item
+# for the launch is off-map (what GCAT cataloged from it), it stays. The copy is listed in today's `dropped` with no place in the feed: the suite ledger
+# does not end it (it left the picture, not Orbit's feed), and the dropped-items log, which is for malformed items,
+# does not take it.
+FLOWN_PREFIX, ORBIT_LAUNCH_PREFIX = "launch:flown:", "orbit:launch:"
+
+
+def flown_launches(items) -> dict:
+    """{Orbit's launch item id: Launch's flown-launch item id} for each of Launch's items that names a GCAT tag."""
+    out = {}
+    for f in items:
+        p = f.get("properties") or {}
+        tag = (p.get("measures") or {}).get("gcat_tag")
+        if str(p.get("id") or "").startswith(FLOWN_PREFIX) and isinstance(tag, str) and tag.strip():
+            out[ORBIT_LAUNCH_PREFIX + tag.strip().lower().replace(" ", "-")] = p["id"]
+    return out
+
+
 def build(feeds, reports, previous, now):
     """feeds: {program id: feed or None}. Returns (today, picks, health, countries)."""
     features, health, attributions = [], [], []
@@ -551,6 +572,13 @@ def build(feeds, reports, previous, now):
     all_dropped = []
     previous = previous if isinstance(previous, dict) else {}
     previous_items, _, previous_dropped = sift(features_of(previous))
+    # When each feed was last read: now for one read in this run, else what the last picture says, else that picture's
+    # own time (the first run after this field arrived), which starts the clock.
+    last_read = {pid: (v or {}).get("last_read") or previous.get("generated_at")
+                 for pid, v in (previous.get("cop_programs") or {}).items() if isinstance(v, dict)}
+    launch_items = (sift(features_of(feeds["launch"]), "launch")[0] if feeds.get("launch") is not None
+                    else [f for f in previous_items if f["properties"].get("cop_program") == "launch"])
+    same_launch = flown_launches(launch_items)
     for prog in CONFIG["programs"]:
         pid = prog["id"]
         feed, rep = feeds.get(pid), reports[pid]
@@ -567,6 +595,7 @@ def build(feeds, reports, previous, now):
             sources = ((previous.get("cop_programs") or {}).get(pid) or {}).get("sources") if prog.get("source_health") else None
             items = [f for f in previous_items if f["properties"].get("cop_program") == pid]
             kept_until = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
+            kept_until = kept_until or not_future(utc(last_read.get(pid)), now)
             if kept_until and (now - kept_until).total_seconds() / 3600 > RETIRE_MULTIPLE * prog["stale_hours"]:
                 retired, items = len(items), []
             dropped = [d for d in previous_dropped if d["program"] == pid]
@@ -575,6 +604,12 @@ def build(feeds, reports, previous, now):
             prev_prog = (previous.get("cop_programs") or {}).get(pid) or {}
             attribution, licence = header_text(prev_prog.get("attribution")), header_text(prev_prog.get("licence"))
         all_dropped += dropped
+        if pid == "orbit" and same_launch:
+            gave_way = [i for i in items if i["properties"].get("id") in same_launch and i.get("geometry")]
+            items = [i for i in items if not any(i is g for g in gave_way)]
+            all_dropped += [{"id": i["properties"]["id"], "program": pid, "index": None,
+                             "reason": f"the same launch as Launch's {same_launch[i['properties']['id']]}, shown instead"}
+                            for i in gave_way]
         newest = max((t for t in (not_future(utc(i.get("properties", {}).get("data_as_of")), now) for i in items)
                       if t), default=None)
         covered = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
@@ -617,9 +652,11 @@ def build(feeds, reports, previous, now):
         candidates[pid] = [f for *_, f in sorted(ranked, key=lambda r: r[:4])]
         if attribution:
             attributions.append(attribution)
+        if feed is not None:
+            last_read[pid] = iso(now)
         health.append({
             "id": pid, "name": prog["name"], "state": state, "fetch": rep, "from_previous": from_previous,
-            "retired": retired,
+            "retired": retired, "last_read": last_read.get(pid),
             "items": len(items), "anomalies": sum(1 for i in items if i.get("properties", {}).get("tier") == "anomaly"),
             "placed": sum(1 for i in items if i.get("geometry")),
             "data_as_of": iso(newest) if newest else None, "age_hours": age,
@@ -672,6 +709,7 @@ def build(feeds, reports, previous, now):
 
     countries = country_shapes(features)
     programs_block = {h["id"]: {"name": h["name"], "state": h["state"], "data_as_of": h["data_as_of"],
+                                "last_read": h["last_read"],
                                 "attribution": h["attribution"], "licence": h["licence"], "site": h["site"]}
                       | (lanes_by_program.get(h["id"]) or {})
                       | ({"sources": h["sources"]} if h.get("sources") is not None else {})
@@ -694,7 +732,7 @@ def build(feeds, reports, previous, now):
                                    for r in p["strength"]],
                "pick_admits": [r["why"] for r in p.get("pick_admits") or []]} for p in CONFIG["programs"]]
     health_doc = {"generated_at": iso(now), "programs": health, "config": {
-        "programs": public, "presets": CONFIG["presets"], "basemaps": CONFIG["basemaps"],
+        "programs": public, "presets": CONFIG["presets"], "theatres": CONFIG.get("theatres", {}), "basemaps": CONFIG["basemaps"],
         "stale_color": CONFIG["stale_color"], "max_picks": CONFIG["max_picks"]},
         "refresh": {"cop": refreshtool.cop_clock(now), "method": refreshtool.method()}}
     return today, {"generated_at": iso(now), "picks": picks}, health_doc, countries
