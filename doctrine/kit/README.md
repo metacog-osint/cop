@@ -186,6 +186,9 @@ the changed fields and the content hashes before and after (`docs/history-log.md
 one. `valid_until` and `data_as_of` join `published_at` as fields that change on every run, so `updates` counts
 content edits, not runs. Without the option a program's log is unchanged.
 
+
+**0.6.37 (10 Dec 2026): chart downloads and embeds for web pages.** `js/tic-doctrine.js` adds `chartCsv` (the chart's numbers as CSV, with spreadsheet-formula guarding), `chartSvg` (a standalone SVG file with scripts and handlers stripped), `addChartDownloads` (two buttons after a chart) and `embedSnippet` (an https-only iframe for a page or card). The kit's own code, written to the common pattern of a download button per chart; nothing is copied from another site's chart library.
+
 **0.6.36 (10 Dec 2026): feeds a reader can subscribe to.** `feeds.py` and `tic.py feeds` write Atom 1.0 and
 JSON Feed 1.1 files from a program's tic-feed/2 feed: one pair for every item, one per `--view` (the items whose
 property or id part has one of the listed values) and one per value of each `--by` group (per region, zone or kind),

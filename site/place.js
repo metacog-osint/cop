@@ -1,6 +1,7 @@
 // Place pages: draws site/data/places/<area>.json (tools/place.py). Text goes in as text, never as HTML.
 import * as ml from "./vendor/maplibre-gl/maplibre-gl.mjs";
 import { coverageClass } from "./vendor/tic-doctrine.js";
+import { addChartDownloads } from "./vendor/tic-doctrine.js";
 import { placeClass, HELD_NONE } from "./place-class.js";
 import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 
@@ -86,25 +87,25 @@ function chart(w, name) {
   const y = (v) => H - P.b - (v * (H - P.t - P.b)) / max;
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "pl-chart", role: "img",
     "aria-label": `${name}: items a day from ${day(w.start)} to ${day(w.end)} (UTC dates); the table below gives each day.` });
-  w.notes.forEach((note, i) => { if (note) svg.append(s("rect", { class: "pl-noted", x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: P.t, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H - P.t - P.b })); });
-  svg.append(s("line", { class: "pl-axis", x1: P.l, x2: W - P.r, y1: y(0), y2: y(0) }));
+  w.notes.forEach((note, i) => { if (note) svg.append(s("rect", { class: "pl-noted", fill: "#DCDED9", "fill-opacity": 0.55, x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: P.t, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H - P.t - P.b })); });
+  svg.append(s("line", { class: "pl-axis", stroke: "#DCDED9", x1: P.l, x2: W - P.r, y1: y(0), y2: y(0) }));
   for (const v of [0, max]) {
-    const t = s("text", { class: "pl-tick", x: P.l - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = String(v); svg.append(t);
+    const t = s("text", { class: "pl-tick", fill: "#5A6472", "font-size": 11, "font-family": "sans-serif", x: P.l - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = String(v); svg.append(t);
   }
   for (const i of [0, n - 1]) {
-    const t = s("text", { class: "pl-tick", x: x(i), y: H - 4, "text-anchor": i ? "end" : "start" }); t.textContent = day(i ? w.end : w.start); svg.append(t);
+    const t = s("text", { class: "pl-tick", fill: "#5A6472", "font-size": 11, "font-family": "sans-serif", x: x(i), y: H - 4, "text-anchor": i ? "end" : "start" }); t.textContent = day(i ? w.end : w.start); svg.append(t);
   }
   let d = "", pen = false;
   vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
-  svg.append(s("path", { class: "pl-line", d }));
+  svg.append(s("path", { class: "pl-line", fill: "none", stroke: "#0B5F87", "stroke-width": 2, d }));
   vals.forEach((v, i) => {
-    if (v != null && (i === n - 1 || vals[i + 1] == null) && (i === 0 || vals[i - 1] == null)) svg.append(s("circle", { class: "pl-dot", cx: x(i), cy: y(v), r: 3 }));
+    if (v != null && (i === n - 1 || vals[i + 1] == null) && (i === 0 || vals[i - 1] == null)) svg.append(s("circle", { class: "pl-dot", fill: "#0B5F87", cx: x(i), cy: y(v), r: 3 }));
   });
   // Hover: one hit band per day, wider than the mark, with the day's figures.
   const date0 = new Date(`${w.start}T00:00:00Z`);
   vals.forEach((v, i) => {
     const dd = new Date(date0.getTime() + i * 864e5).toISOString().slice(0, 10);
-    const r = s("rect", { class: "pl-hit", x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: 0, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H });
+    const r = s("rect", { class: "pl-hit", fill: "none", x: x(i) - (W - P.l - P.r) / (2 * Math.max(1, n - 1)), y: 0, width: (W - P.l - P.r) / Math.max(1, n - 1), height: H });
     const t = s("title");
     t.textContent = v == null ? `${day(dd)}: not read` : `${day(dd)}: ${v} item${v === 1 ? "" : "s"}, ${w.anomalies[i]} unusual${w.notes[i] ? ` · ${w.notes[i]}` : ""}`;
     r.append(t); svg.append(r);
@@ -130,7 +131,18 @@ function trendBlock(w, name, share) {
   const noted = w.notes.filter(Boolean);
   return h("div", { class: "pl-trend" }, h("h4", { text: `${label}, items a day` }),
     h("p", { class: "rr-meta", text: `${day(w.start)} to ${day(w.end)} (UTC dates) · read on ${w.read_days} of ${w.days} days · median ${w.median} a day${noted.length ? ` · shaded days carry a note: ${[...new Set(noted)].join("; ")}` : ""}` }),
-    chart(w, name), table(w));
+    ...withDownloads(chart(w, name), w, name), table(w));
+}
+// "Download SVG" and "Download CSV" under a line: the picture as drawn, and the same days as the table below it.
+function withDownloads(svg, w, name) {
+  const holder = h("div", {}, svg);
+  const date0 = new Date(`${w.start}T00:00:00Z`);
+  const rows = w.items.map((v, i) => ({ day_utc: new Date(date0.getTime() + i * 864e5).toISOString().slice(0, 10),
+    items: v == null ? "not read" : v, unusual: v == null ? "" : w.anomalies[i], note: w.notes[i] || "" }));
+  const stem = `cop-${id || "place"}-${name}-${w.days}d`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  addChartDownloads(svg, rows, { columns: ["day_utc", "items", "unusual", "note"], name: stem,
+    title: `${name}, items a day, ${w.start} to ${w.end} (UTC). COP, The Intelligence Company.` });
+  return [...holder.childNodes];
 }
 // "Structural fragility: Name" for each of an item's first three countries (V-Dem's yearly indices, fragility.html).
 function fragilityLinks(countries) {
