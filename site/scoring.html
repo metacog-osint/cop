@@ -252,8 +252,17 @@
       days, so a signal that was present on more than half of the area's last <b>30 archived days</b> with every layer
       current counts only on a day its number of items is above its own <b>90th percentile</b> over those days. Until
       the archive holds <b>14 such days</b>, every signal counts as it fires, and the reading says so.</p>
+    <p><strong>Today against its own days</strong> (join 0.5). Each signal shows the share of those 30 days that had
+      fewer of its items than today. The four shares are shown side by side and never added.</p>
+    <p><strong>How often all four would count.</strong> For each signal, the share of those days on which it would have
+      counted (above its own 90th percentile when it fires on more than half of them, present otherwise). The product of
+      the four is how often all four would count on one day if they were independent, given as "about once in N days"
+      beside the number of days the archive replay read converged. It is an upper bound: it ignores the 48-hour span
+      and the signals need not be independent. The same figures are shown for a fixed reference period,
+      <b>13 Nov to 12 Dec 2026</b> (the first full days after Blackout joined COP), beside the trailing 30 days. The
+      reference period is context: what counts is measured on the trailing 30 days.</p>
     <p><strong>Readings:</strong> <em>converged</em> (all four counted within 48 hours), <em>partial</em> (some
-      present), <em>none</em>, or <em>incomplete</em> (a layer with no current data). Converged is the pattern the
+      counted), <em>none</em> (nothing counted: a signal only at its usual rate is listed), or <em>incomplete</em> (a layer with no current data). Converged is the pattern the
       join looks for; it is not a warning, and the call is the analyst's.</p>
     <h3>Base rate <span class="live-tag">live</span></h3>
     <div id="three-rates" class="doc-live"><p>Reading three-signal.json…</p></div>

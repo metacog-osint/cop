@@ -4,7 +4,7 @@
  "joins": [
   {
    "id": "three-signal",
-   "version": "0.4",
+   "version": "0.5",
    "published": true,
    "inputs": [
     "noisefloor",
@@ -75,7 +75,7 @@
    "base_rate_days": 30,
    "reading": {
     "incomplete": "A layer has no current data, so this area cannot be read. Silence is not quiet.",
-    "none": "None of the four signals is present in this area.",
+    "none": "None of the four signals counts in this area. A signal at its usual rate here is listed, not counted.",
     "partial": "Some of the four signals are present, not all counted within the window. Each has an innocent explanation alone.",
     "converged": "All four signals fall in this area within the window, each above its own usual rate where the archive gives one. That is the pattern this join looks for; it is not a warning, and the call is the analyst's."
    }

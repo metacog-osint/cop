@@ -324,6 +324,7 @@ class ThreeSignal(unittest.TestCase):
         r = hormuz(ts.read(snapshot(jam(), jam(n="2"), vis()), None, None, rows))
         self.assertEqual((r["signals_present"], r["signals_at_usual_rate"]), ([], ["interference"]))
         self.assertEqual(r["reading"], "none")
+        self.assertIn("listed, not counted", r["reading_text"])
 
     def test_a_saturated_signal_counts_only_when_it_rises_above_its_own_rate(self):
         """Gap 7 (a): interference fired on every archived day, so it separated nothing."""
@@ -351,6 +352,51 @@ class ThreeSignal(unittest.TestCase):
                                "counts": {"interference": 9, "notice": 0, "connectivity": 0, "press": 0}}]
         self.assertEqual(ts.signal_rates(late, "hormuz", "2026-11-13")["signals"]["interference"]["p90_count"], 2)
         self.assertEqual(ts.signal_rates(rows(20, 2), "hormuz", "2026-12-30")["days"], 0)
+
+    def test_percentile_today_and_implied_frequency_per_signal(self):
+        """Join 0.5: today's count against the window's days, and how often all four would count."""
+        def day(i):
+            return f"2026-11-{12 - i:02d}" if 12 - i > 0 else f"2026-10-{31 + 12 - i:02d}"
+        rows = [{"day": day(i), "area": "hormuz", "reading": "converged" if i == 1 else "partial",
+                 "counts": {"interference": 2 if i % 4 else 5, "notice": 1 if i % 2 else 0,
+                            "connectivity": 1 if i % 5 == 0 else 0, "press": 1}} for i in range(1, 21)]
+        r = hormuz(ts.read(snapshot(jam(), jam(n="2"), jam(n="3"), navwarn(), outage(), press(), vis()), None, None, rows))
+        s = r["signals"]
+        # interference: 3 today; 15 of 20 days had 2 (fewer), 5 had 5.
+        self.assertEqual(s["interference"]["percentile_today"], 0.75)
+        self.assertEqual(s["notice"]["percentile_today"], 0.5)
+        self.assertEqual(s["press"]["percentile_today"], 0.0)
+        # Saturated interference would have counted only above its p90 (5): never. Press saturated, p90 1: never.
+        f = r["frequency"]["trailing"]
+        self.assertEqual(f["would_count_share"]["interference"], 0.0)
+        self.assertEqual((f["all_four_share_if_independent"], f["once_in_days"], f["converged_days_observed"]), (0.0, None, 1))
+        self.assertIn("at least one signal would never have counted", r["frequency"]["text"])
+        # Unsaturated, every signal counts as present: the product of the shares present.
+        thin = [x for x in rows if x["day"] >= "2026-10-30"][:10]
+        f = hormuz(ts.read(snapshot(jam(), vis()), None, None, thin))["frequency"]["trailing"]
+        self.assertFalse(f["enough"])
+        w = f["would_count_share"]
+        self.assertEqual((w["interference"], w["notice"], w["press"]), (1.0, 0.5, 1.0))
+        self.assertEqual(f["once_in_days"], round(1 / f["all_four_share_if_independent"]))
+        self.assertNotIn("daily_counts", json.dumps(ts.public({"records": [], "join": ts.JOIN, "snapshot_generated_at": NOW,
+                                                               "windows": {}, "archive_given": False})))
+        self.assertNotIn("daily_counts", json.dumps(hormuz(ts.public(ts.read(snapshot(jam(), vis()), None, None, rows)))))
+
+    def test_the_reference_period_is_fixed_and_never_reads_ahead(self):
+        rows = [{"day": d, "area": "hormuz", "reading": "partial",
+                 "counts": {"interference": 1, "notice": 0, "connectivity": 0, "press": 0}}
+                for d in ("2026-11-12", "2026-11-13", "2026-11-20", "2026-12-01", "2026-12-12", "2026-12-13")]
+        ref = ts.signal_rates(rows, "hormuz", "2026-12-20", *ts.REFERENCE)
+        self.assertEqual((ref["days"], ref["from"], ref["to"]), (4, "2026-11-13", "2026-12-12"))
+        self.assertEqual(ts.signal_rates(rows, "hormuz", "2026-12-01", *ts.REFERENCE)["days"], 2)
+        self.assertEqual(ts.REFERENCE, ("2026-11-13", "2026-12-12"))
+        snap = snapshot(jam(), vis(), at="2026-12-20T00:21:12Z")
+        r = hormuz(ts.read(snap, None, None, rows))
+        self.assertEqual(r["frequency"]["reference"]["days"], 4)
+        self.assertEqual(r["signals"]["interference"]["reference_rate"]["days_present"], 4)
+        self.assertIn("Reference period 2026-11-13 to 2026-12-12", r["frequency"]["text"])
+        for phrase in ("probability", "likely", "likelihood"):
+            self.assertNotIn(phrase, (r["frequency"]["text"] + r["frequency"]["caution"]).lower())
 
     def test_replay_rows_keep_raw_counts(self):
         got = ts.replay([snapshot(jam(), jam(n="2"), vis())])["rows"][0]

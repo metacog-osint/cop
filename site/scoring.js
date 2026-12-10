@@ -89,6 +89,8 @@ function threeRates(s) {
   box.replaceChildren(
     h("p", { text: b ? b.text : "No archive was given, so there is no base rate yet." }),
     b && b.caution ? h("p", { class: "note", text: b.caution }) : null,
+    rec.frequency ? h("p", { text: rec.frequency.text }) : null,
+    rec.frequency ? h("p", { class: "note", text: rec.frequency.caution }) : null,
     h("p", { class: "note" }, `Now: ${rec.reading}. Snapshot `, timeEl(s.snapshot_generated_at), "."));
 }
 
