@@ -442,6 +442,18 @@ jobs:
             rm -f site/data/direction-log.jsonl
             echo "::warning::direction log: neither the branch nor the live copy could be read; none on the site this build"
           fi
+      # Direction by month (tools/direction_month.py, site/direction/): each month's locked words per place, grouped as
+      # rose, fell, both ways or steady, with the layers moving. Rebuilt in full from the log above on every build.
+      # Without the log there are no month pages this build. A failure never fails the build.
+      - name: Direction by month (site/direction/, from the direction log)
+        run: |
+          if [ -s site/data/direction-log.jsonl ]; then
+            python tools/direction_month.py --log site/data/direction-log.jsonl --publish site/direction \
+              --data site/data/direction-months.json \
+              || { rm -rf site/direction site/data/direction-months.json; echo "::warning::direction by month failed"; }
+          else
+            echo "direction by month: no log on the site this build"
+          fi
       - name: Join check (stops the deploy if a refused or unpublished join sits in site/, functions/ or mcp/)
         run: python tools/gate.py --check
       - name: Site file count (warns past 15,000 files; Cloudflare Pages takes 20,000 on the Free plan)

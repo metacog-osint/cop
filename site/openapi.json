@@ -63,6 +63,16 @@
         "responses": { "200": { "description": "The direction board.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Direction" } } } }, "404": { "description": "Not built on this deployment." } }
       }
     },
+    "/data/direction-months.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["joins"],
+        "operationId": "getDirectionMonths",
+        "summary": "Direction of concern by month",
+        "description": "Each month's locked direction words per place, from the hash-chained direction log: the weekly words in order, the group (rose, fell, both, steady, building) and the place-weeks each layer moved. Counts layers moving and never adds measurements. Not a warning, a forecast or a finding of cause.",
+        "responses": { "200": { "description": "The months, newest first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DirectionMonths" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
     "/data/triage.json": {
       "x-cop-optional": true,
       "get": {
@@ -256,6 +266,26 @@
           "up": { "type": "array", "items": { "type": "string" } },
           "down": { "type": "array", "items": { "type": "string" } },
           "layers": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "DirectionMonths": {
+        "type": "object",
+        "required": ["contract", "generated_at", "months"],
+        "properties": {
+          "contract": { "const": "cop-direction-month/1" },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "rule": { "type": "string" },
+          "groups": { "type": "object", "additionalProperties": { "type": "string" } },
+          "months": { "type": "array", "items": { "type": "object", "required": ["month", "weeks", "places", "layers"], "properties": {
+            "month": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+            "complete": { "type": "boolean", "description": "False while a Monday of the month is still to be locked." },
+            "weeks": { "type": "array", "items": { "type": "string", "format": "date" } },
+            "pending": { "type": "array", "items": { "type": "string", "format": "date" } },
+            "places": { "type": "array", "items": { "type": "object", "properties": {
+              "area": { "type": "string" }, "name": { "type": "string" },
+              "group": { "enum": ["rose", "fell", "both", "steady", "building"] },
+              "scored": { "type": "boolean" }, "weeks": { "type": "array" } } } },
+            "layers": { "type": "array" } } } }
         }
       },
       "Triage": {
