@@ -11,6 +11,7 @@ import { withCountryNames, countryName, fragilityHref } from "./country-names.js
 import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
 import { keyClearance, widestSpan, picksThatFit } from "./map-fit.js";
+import { inTheatre } from "./theatres.js";
 import { tagLines, tagString, hasTag, tagChoices, sameTopic, TAG_NOTE, SAME_TOPIC_NOTE, TAG_LABEL } from "./tags.js";
 
 const T = window.TicTime;
@@ -140,7 +141,8 @@ const VOCAB = await vocabP;
 const TAG_CHOICES = tagChoices(today.features, VOCAB);
 const TAG_KEYS = new Set(TAG_CHOICES.flatMap((g) => g.values.map((v) => v.key)));
 
-const state = { preset: "all", tag: null, routine: false, selected: null, showAllAlso: false, showAllOff: false, showAllWarn: false,
+const THEATRES = CFG.theatres || {};
+const state = { preset: "all", theatre: "", tag: null, routine: false, selected: null, showAllAlso: false, showAllOff: false, showAllWarn: false,
   here: null, hereAll: false };
 readHash();
 
@@ -167,6 +169,20 @@ function dotFor(pid, props = {}) {
 const presetProgram = (pid) => state.preset === "all" || PROGS[pid].preset === state.preset;
 // One framework tag chosen under "Filed under" narrows the view further: only items that carry it.
 const tagOk = (p) => hasTag(p, state.tag);
+// A theatre (Gulf, Ukraine) narrows the lists to its box and countries, and flies the map there.
+const theatreOk = (f) => inTheatre(THEATRES[state.theatre], f.properties, f.geometry ? placeOf(f) : null);
+function flyToTheatre() {
+  const t = THEATRES[state.theatre];
+  if (!t || map.noMap) return;
+  const [w, s, e, n] = t.bounds;
+  map.fitBounds([[w, s], [e, n]], { padding: padding(), duration: 600 });
+}
+function setTheatre(k) {
+  state.theatre = k; state.showAllAlso = state.showAllOff = state.showAllWarn = false;
+  renderPanel(); renderDirection(); drawPins(); updateTitle();
+  if (k) flyToTheatre();
+  writeHash();
+}
 const visibleProgram = presetProgram;
 // Standing notices are routine by nature: show them whenever their own preset is chosen.
 const routineShown = (pid) => state.routine || (state.preset !== "all" && PROGS[pid].routine_in_preset && visibleProgram(pid));
@@ -393,7 +409,7 @@ function drawPins() {
   for (const p of PICKS) {
     const f = BY_ID.get(p.id);
     const at = placeOf(f);
-    if (!at || !visibleProgram(p.program) || !standsOut(f.properties) || !tagOk(f.properties)) continue;  // a pick that has expired loses its pin
+    if (!at || !visibleProgram(p.program) || !standsOut(f.properties) || !tagOk(f.properties) || !theatreOk(f)) continue;  // a pick that has expired loses its pin
     const el = h("button", { type: "button", class: "pin", "data-id": p.id, "aria-label": `Pick ${p.n}: ${f.properties.title}`,
       onclick: (e) => { e.stopPropagation(); select(p.id); } }, String(p.n));
     if (state.selected === p.id) el.setAttribute("aria-current", "true");
@@ -698,9 +714,13 @@ function renderPanel() {
     h("button", { type: "button", class: "chip", "aria-pressed": String(state.preset === k),
       onclick: () => { state.preset = k; state.showAllAlso = state.showAllOff = state.showAllWarn = false; refreshLayers(); renderPanel(); writeHash(); } }, label)));
   $("show-routine").checked = state.routine;
+  $("theatres").replaceChildren(h("button", { type: "button", class: "chip", "aria-pressed": String(!state.theatre),
+    onclick: () => setTheatre("") }, "All theatres"),
+    ...Object.entries(THEATRES).map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(state.theatre === k),
+      onclick: () => setTheatre(k) }, t.label)));
   $("tag-filter").value = state.tag || "";
 
-  const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program) && tagOk(f.properties));
+  const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program) && tagOk(f.properties) && theatreOk(f));
   const out = inView.filter((f) => standsOut(f.properties));
 
   // Warnings first, with or without a place: the only judgments in the picture. They used to be marks with no row.
@@ -720,7 +740,7 @@ function renderPanel() {
   const offAnom = off.filter((f) => f.properties.tier === "anomaly" && standsOut(f.properties));
 
   // Picks are chosen when the picture is built; one that has since passed its valid-until time is named, not listed.
-  const picksInView = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && tagOk(BY_ID.get(p.id).properties));
+  const picksInView = PICKS.filter((p) => visibleProgram(p.program) && BY_ID.has(p.id) && tagOk(BY_ID.get(p.id).properties) && theatreOk(BY_ID.get(p.id)));
   const picks = picksInView.filter((p) => standsOut(BY_ID.get(p.id).properties)).map((p) => BY_ID.get(p.id));
   const lapsed = picksInView.filter((p) => !standsOut(BY_ID.get(p.id).properties)).map((p) => p.n);
   const standing = CFG.programs.filter((p) => routineShown(p.id) && p.routine_in_preset)
@@ -820,12 +840,13 @@ function renderDirection() {
   const sec = $("direction-sec");
   sec.hidden = !direction || state.preset !== "all";
   if (sec.hidden) return;
+  const tArea = (THEATRES[state.theatre] || {}).area;
   $("direction-note").textContent = `${direction.what} ${direction.not_a_warning}`;
-  $("direction-problems").replaceChildren(...direction.problems.map((x) => h("li", { class: "tri dir-card" },
+  $("direction-problems").replaceChildren(...direction.problems.filter((x) => !tArea || x.area === tArea).map((x) => h("li", { class: "tri dir-card" },
     h("div", { class: "dir-head" }, placeLink(x, "tri-outage dir-place"), dirBadge(x)),
     h("p", { class: "tri-text", text: dirMoved(x) + dirSince(x) }),
     h("dl", { class: "tri-layers" }, ...x.layers.map(directionLayer)))));
-  const areas = [...direction.areas].sort((a, b) => DIR_ORDER.indexOf(a.direction) - DIR_ORDER.indexOf(b.direction));
+  const areas = direction.areas.filter((x) => !tArea || x.area === tArea).sort((a, b) => DIR_ORDER.indexOf(a.direction) - DIR_ORDER.indexOf(b.direction));
   const moving = areas.filter((x) => !["steady", "building"].includes(x.direction));
   const shown = state.showAllAreas ? areas : moving;
   const rest = areas.length - moving.length;
@@ -1180,6 +1201,7 @@ function readHash() {
   const q = new URLSearchParams(location.hash.slice(1));
   if (q.get("p") && CFG.presets[q.get("p")]) state.preset = q.get("p");
   state.tag = TAG_KEYS.has(q.get("t")) ? q.get("t") : null;
+  state.theatre = THEATRES[q.get("th")] ? q.get("th") : "";
   state.routine = q.get("r") === "1";
   if (q.get("i")) state.selected = q.get("i");
   const m = /^(-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)$/.exec(q.get("map") || "");
@@ -1191,7 +1213,7 @@ const HOME_TITLE = document.title;
 function updateTitle() {
   const f = state.selected && BY_ID.get(state.selected);
   const t = f ? String(f.properties.title || "").trim() : "";
-  const label = state.preset !== "all" ? CFG.presets[state.preset] : "";
+  const label = state.theatre ? THEATRES[state.theatre].label : state.preset !== "all" ? CFG.presets[state.preset] : "";
   const short = t.length > 70 ? t.slice(0, 69).trimEnd() + "…" : t;
   document.title = short ? `${short} · COP` : label ? `${label} · COP` : HOME_TITLE;
 }
@@ -1204,6 +1226,7 @@ function writeHash() {
     if (!map.noMap) q.set("map", `${map.getZoom().toFixed(2)}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}`);
     if (state.preset !== "all") q.set("p", state.preset);
     if (state.tag) q.set("t", state.tag);
+    if (state.theatre) q.set("th", state.theatre);
     if (state.routine) q.set("r", "1");
     if (state.selected) q.set("i", state.selected);
     history.replaceState(null, "", "#" + q.toString());
@@ -1215,7 +1238,7 @@ window.addEventListener("hashchange", () => {
   const prev = state.selected;
   state.preset = "all"; state.selected = null;
   readHash();
-  refreshLayers(); renderPanel();
+  refreshLayers(); renderPanel(); renderDirection();
   if (state.selected && BY_ID.has(state.selected)) select(state.selected, { fly: true });
   else { if (prev) closeCard(); state.selected = null; }
   if (state.view) map.jumpTo(state.view);
@@ -1251,5 +1274,6 @@ renderLegend();
 renderPanel();
 updateTitle();
 if (state.view) map.jumpTo(state.view);
+else if (state.theatre) map.once("load", flyToTheatre);
 else map.once("load", fitPicks);
 if (state.selected && BY_ID.has(state.selected)) map.once("load", () => select(state.selected, { fly: !state.view }));

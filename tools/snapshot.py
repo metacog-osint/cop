@@ -732,7 +732,7 @@ def build(feeds, reports, previous, now):
                                    for r in p["strength"]],
                "pick_admits": [r["why"] for r in p.get("pick_admits") or []]} for p in CONFIG["programs"]]
     health_doc = {"generated_at": iso(now), "programs": health, "config": {
-        "programs": public, "presets": CONFIG["presets"], "basemaps": CONFIG["basemaps"],
+        "programs": public, "presets": CONFIG["presets"], "theatres": CONFIG.get("theatres", {}), "basemaps": CONFIG["basemaps"],
         "stale_color": CONFIG["stale_color"], "max_picks": CONFIG["max_picks"]},
         "refresh": {"cop": refreshtool.cop_clock(now), "method": refreshtool.method()}}
     return today, {"generated_at": iso(now), "picks": picks}, health_doc, countries

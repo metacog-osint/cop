@@ -199,6 +199,12 @@
     "maritime": "Maritime",
     "society": "Society"
   },
+  "theatres": {
+    "gulf": { "label": "Gulf", "area": "gulf", "bounds": [47, 19, 66, 35],
+      "countries": ["IR", "AE", "OM", "QA", "BH", "KW", "SA", "IQ", "YE"] },
+    "ukraine": { "label": "Ukraine", "area": "ukraine", "bounds": [21, 43.5, 41, 53],
+      "countries": ["UA"] }
+  },
   "basemaps": {
     "light": { "style": "https://tiles.openfreemap.org/styles/positron", "land": "#F2F3F0", "water": "#C2C8CA" },
     "dark": { "style": "https://tiles.openfreemap.org/styles/dark", "land": "#0C0C0C", "water": "#1B1B1D" }
