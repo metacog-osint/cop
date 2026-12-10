@@ -6,5 +6,8 @@
   Strict-Transport-Security: max-age=31536000
 /data/*
   Cache-Control: no-cache
+/feeds/*
+  Cache-Control: no-cache
+  Access-Control-Allow-Origin: *
 /data/history/*
   Access-Control-Allow-Origin: *

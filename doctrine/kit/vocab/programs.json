@@ -114,7 +114,7 @@
       "feed": "https://orbit.theintelligence.company/data/feed.geojson", "site": "https://orbit.theintelligence.company",
       "terms": "GCAT data CC BY 4.0 (J. McDowell, planet4589.org/space/gcat); Space-Track element sets and TIP messages redistributed under USSPACECOM's blanket approval for basic SSA data, with citation; CelesTrak element sets from the 18th Space Defense Squadron's GP data; Secure World Foundation data CC BY-NC 4.0",
       "fresh_hours": 24, "stale_hours": 72, "warning_problem_prefix": "OR-WP",
-      "owns": ["orbital launches (GCAT launch list)",
+      "owns": ["objects cataloged from each launch (GCAT satcat): its payloads and other pieces, and the orbits they reached; the launch itself is Launch's",
                "reentries (GCAT) and reentry predictions (Space-Track TIP messages)",
                "satellite catalog changes between Orbit's own readings of GCAT, and objects in orbit by owner code",
                "listed orbit changes of watched satellites (Space-Track)",
@@ -131,6 +131,7 @@
       "owns": ["FAA space-operations temporary flight restrictions (tfr.faa.gov)",
                "launches scheduled worldwide (Launch Library 2, and RocketLaunch.Live's next five), held as multi-source records, with closures that have no listed launch",
                "launch news headlines (Spaceflight News, links only)",
+               "flown launches: each launch of the last 7 days at its pad, from Launch's own record (GCAT's launch list joined with Launch Library 2 and the closure areas kept with the launch)",
                "the launch ledger: flown launches checked against Launch Library 2, with launches GCAT has not yet dated kept as provisional rows",
                "scheduled launches that coincide with a closure area in time and place, or that GCAT has dated inside its window",
                "launch and reentry closure history: Launch's charted notices (2022 onward), GCAT's launches since 2023, NotamForChina's Chinese launches since 2012, Joey0609/notams' launch NOTAMs since Dec 2020, and Internet Archive copies of FAA TFRs and NGA warnings, with per-pad azimuth corridors and recurring drop zones"]
