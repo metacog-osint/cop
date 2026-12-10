@@ -1174,6 +1174,18 @@ class SameLaunch(unittest.TestCase):
         self.assertIn("launch:flown:ll2:abc", ids)
         self.assertNotIn("orbit:launch:2026-255", ids)
 
+    def test_orbits_off_map_object_item_stays(self):
+        def off_map(f):
+            self.add_flown(f)
+            item = next(x for x in f["orbit"]["features"] if x["properties"]["id"] == "orbit:launch:2026-255")
+            item["geometry"] = None
+            item["properties"]["precision_class"] = "none"
+        today, _, _, _ = build(mutate=off_map)
+        ids = {x["properties"]["id"] for x in today["features"]}
+        self.assertIn("orbit:launch:2026-255", ids)
+        self.assertIn("launch:flown:ll2:abc", ids)
+        self.assertFalse([d for d in today["dropped"] if d.get("id") == "orbit:launch:2026-255"])
+
     def test_tags_are_read_as_orbit_writes_them(self):
         items = [{"properties": {"id": "launch:flown:gcat:2026 S1", "measures": {"gcat_tag": "2026 S1"}}},
                  {"properties": {"id": "launch:flown:ll2:x", "measures": {}}},
