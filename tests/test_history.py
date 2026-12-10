@@ -125,6 +125,7 @@ class HistoryTest(unittest.TestCase):
         self.assertIn("context", {r[0] for r in iran["runs"]["rows"]})
         gulf = json.loads((self.out / "areas" / "gulf.json").read_text(encoding="utf-8"))
         self.assertEqual(gulf["days"], ["2026-11-16", "2026-11-17", "2026-11-18"])
+        self.assertEqual(gulf["changes"]["cols"], h.CHANGE_COLS)
 
     def test_before_keeps_closed_days_only(self):
         doc = h.build(self.archive, Path(self.tmp.name) / "o2", self.ledger, self.logs, before="2026-11-18")
@@ -231,6 +232,44 @@ class HistoryTest(unittest.TestCase):
         (self.logs / "elements" / "meteoalarm").mkdir(parents=True)
         files = [str(f) for _, f in h.log_files(self.logs / "elements" / "log")]
         self.assertTrue(all("meteoalarm" not in f for f in files))
+
+
+class AreaChanges(unittest.TestCase):
+    """The enter/leave log per area: only read days count, a stale copy moves nothing, the start is not a coming-in."""
+
+    def row(self, day, subject, program="cordon", tier="routine", stale=False):
+        return {"date": day, "program": program, "subject_id": subject, "item_id": f"{subject}:{day}", "tier": tier,
+                "title": subject.upper(), "link": "https://example.org/x", "stale": stale}
+
+    def changes(self, rows, read, keep=30):
+        days = sorted({d for ds in read.values() for d in ds})
+        doc = h.area_changes(rows, days, read, keep)
+        return doc, [dict(zip(doc["cols"], r)) for r in doc["rows"]]
+
+    def test_in_and_out_on_read_days(self):
+        read = {"cordon": ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"]}
+        rows = [self.row("2026-11-01", "a"), self.row("2026-11-02", "a"),            # a is there from the start
+                self.row("2026-11-02", "b"), self.row("2026-11-03", "b")]            # b comes in, then goes out
+        doc, ch = self.changes(rows, read)
+        got = {(c["date"], c["change"], c["subject_id"]) for c in ch}
+        self.assertEqual(got, {("2026-11-03", "out", "a"), ("2026-11-02", "in", "b"), ("2026-11-04", "out", "b")})
+        out_b = next(c for c in ch if c["subject_id"] == "b" and c["change"] == "out")
+        self.assertEqual(out_b["item_id"], "b:2026-11-03", "an out row describes the item as last seen here")
+        self.assertEqual([c["date"] for c in ch], sorted([c["date"] for c in ch], reverse=True), "newest first")
+
+    def test_an_unread_day_and_a_stale_copy_move_nothing(self):
+        read = {"cordon": ["2026-11-01", "2026-11-03", "2026-11-04"]}               # 2 Nov not read
+        rows = [self.row("2026-11-01", "a"), self.row("2026-11-03", "a"),
+                self.row("2026-11-04", "a", stale=True)]                           # last good copy only
+        self.assertEqual(self.changes(rows, read)[1], [])
+
+    def test_only_the_last_days_are_kept(self):
+        days = [f"2026-11-{d:02d}" for d in range(1, 11)]
+        read = {"cordon": days}
+        rows = [self.row(d, "a") for d in days[1:3]] + [self.row(d, "b") for d in days[8:]]
+        doc, ch = self.changes(rows, read, keep=5)
+        self.assertEqual(doc["since"], "2026-11-06")
+        self.assertEqual({(c["date"], c["subject_id"]) for c in ch}, {("2026-11-09", "b")})
 
 
 if __name__ == "__main__":

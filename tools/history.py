@@ -38,7 +38,8 @@ Output in --publish (a join through tools/gate.py; site/data/history):
                                                        Sunday): runs of unchanged readings and the events, for the
                                                        MCP server's history tool
     areas/<area>.json                                  per area, per program, per day: items and anomalies, for the
-                                                       place pages
+                                                       place pages; and `changes`, the items that came into the area
+                                                       and went out of it over the last 30 days (area_changes)
 """
 
 import argparse
@@ -72,6 +73,8 @@ RUN_COLS = ["program", "subject_id", "item_id", "from", "to", "days", "kind", "t
             "method_version", "note", "link"]
 PLACE_EVENT_COLS = ["at", "program", "subject_id", "item_id", "change", "tier", "title", "method_version", "churn",
                     "note", "source"]
+CHANGE_COLS = ["date", "change", "program", "subject_id", "item_id", "tier", "title", "link"]
+CHANGE_DAYS = 30     # the change log keeps the last 30 days of each area's file
 FIELDS_WATCHED = ("subject_id", "countries", "measures", "method_version", "valid_until")
 
 
@@ -370,6 +373,38 @@ def area_series(rows, days, read_days, area):
             "countries": area.get("countries") or [], "days": days, "layers": layers}
 
 
+def area_changes(rows, days, read_days, keep=CHANGE_DAYS):
+    """Each subject that came into the area or went out of it, by day, over the last `keep` days of the set.
+
+    Only the days a subject's program was read count: a subject comes in ("in") on the first read day its program
+    places it here after a read day it did not, and goes out ("out") on the first read day its program no longer places
+    it here, because the item ended or moved. A day its program was not read, or a day it carried only a last good copy
+    of the subject (stale: its source was not read), moves nothing. The first read day of a program's history is where
+    the log starts, not a coming-in. An out row describes the subject as it was last seen here.
+    """
+    since = days[-keep] if len(days) >= keep else (days[0] if days else "")
+    by = defaultdict(dict)
+    for r in rows:
+        by[(r["program"], r["subject_id"])][r["date"]] = r
+    out = []
+    for (program, subject), present in by.items():
+        prev_in, last = None, None
+        for d in read_days.get(program) or sorted(present):
+            r = present.get(d)
+            if r is not None and r.get("stale"):
+                continue
+            now_in = r is not None
+            if prev_in is not None and now_in != prev_in and d >= since:
+                seen = r if now_in else last
+                out.append([d, "in" if now_in else "out", program, subject, seen["item_id"], seen["tier"],
+                            seen["title"], seen["link"]])
+            prev_in = now_in
+            if r is not None:
+                last = r
+    out.sort(key=lambda x: (x[0], x[2], x[1], x[3]), reverse=True)
+    return {"cols": CHANGE_COLS, "since": since, "days": keep, "rows": out}
+
+
 # --- the build ------------------------------------------------------------------------------------------------------
 
 def collect(archive, ledger=None, logs=None, config=None):
@@ -577,6 +612,7 @@ def build(archive, publish, ledger=None, logs=None, now=None, before=None):
     for a in data["areas"]:
         rows = _dedupe_place([r for r in data["readings"] if a["area"] in r["zones"].split(",")])
         doc = area_series(rows, days, data["read_days"], a)
+        doc["changes"] = area_changes(rows, days, data["read_days"])
         doc["gate"] = stamp
         (out / "areas" / f"{a['area']}.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")),
                                                          encoding="utf-8", newline="\n")

@@ -31,3 +31,6 @@
 .pl-grid .pl-cov-several { font-weight: 600; color: var(--ink); }
 .pl-grid .pl-cov-none, .pl-grid .pl-na { color: var(--mut); }
 @media (max-width: 600px) { .doc-table.pl-grid tbody th { white-space: normal; min-width: 7em; max-width: 9em; } }
+.pl-changes { margin-top: 18px; }
+.pl-changes .pl-table { overflow-x: auto; }
+.pl-more { margin-top: 6px; font: inherit; font-size: 13px; }

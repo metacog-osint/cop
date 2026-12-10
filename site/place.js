@@ -261,6 +261,40 @@ function coverageBox(row, method, names) {
   return h("section", { class: "rr-layer pl-coverage" }, kids);
 }
 
+// --- came in and went out (history set, tools/history.py area_changes) ----------------------------------------------
+const SHOWN = 10;
+function changesBox(ch, names) {
+  if (!ch || !Array.isArray(ch.rows)) return null;
+  const rows = ch.rows.map((r) => Object.fromEntries(ch.cols.map((c, i) => [c, r[i]])));
+  const head = h("h2", { id: "changes-h", text: "Came in and went out" });
+  const rule = h("p", { class: "rr-meta", text: `Items each program placed in this area, by the UTC day they came in or went out, since ${day(ch.since)}. An item comes in on the first day its program placed it here after a day it did not, and goes out on the first day its program was read and no longer placed it here: the item ended, or moved out. A day a program was not read moves nothing. These are changes in what the programs report, not events on the ground.` });
+  if (!rows.length) return h("section", { class: "pl-changes", "aria-labelledby": "changes-h" }, head, rule, h("p", { class: "rr-meta", text: "Nothing came in or went out in these days." }));
+  const only = h("input", { type: "checkbox", id: "changes-unusual" });
+  const more = h("button", { type: "button", class: "pl-more" });
+  const body = h("tbody", {});
+  let all = false;
+  const draw = () => {
+    const pick = rows.filter((r) => !only.checked || r.tier === "anomaly" || r.tier === "warning");
+    const shown = all ? pick : pick.slice(0, SHOWN);
+    body.replaceChildren(...shown.map((r) => h("tr", {}, h("td", { text: r.date }), h("td", { text: r.change === "in" ? "Came in" : "Went out" }),
+      h("td", { text: names[r.program] || r.program }),
+      h("td", {}, /^https:\/\//.test(r.link || "") ? h("a", { href: r.link, rel: "noopener", text: r.title || r.subject_id }) : h("span", { text: r.title || r.subject_id })),
+      h("td", { text: r.tier || "" }))));
+    if (!pick.length) body.replaceChildren(h("tr", {}, h("td", { colspan: "5", text: "No unusual item came in or went out in these days." })));
+    more.hidden = pick.length <= SHOWN;
+    more.textContent = all ? "Show fewer" : `Show all ${pick.length}`;
+  };
+  only.addEventListener("change", draw);
+  more.addEventListener("click", () => { all = !all; draw(); });
+  draw();
+  const cin = rows.filter((r) => r.change === "in").length;
+  return h("section", { class: "pl-changes", "aria-labelledby": "changes-h" }, head, rule,
+    h("p", { class: "rr-meta", text: `${cin} came in and ${rows.length - cin} went out.` }),
+    h("p", { class: "rr-meta" }, only, " ", h("label", { for: "changes-unusual", text: "Only items unusual against their program's own baseline" })),
+    h("div", { class: "pl-table" }, h("table", {}, h("thead", {}, h("tr", {}, ["Day (UTC)", "Change", "Layer", "Item", "Tier"].map((c) => h("th", { text: c })))), body)),
+    more);
+}
+
 // --- the page -------------------------------------------------------------------------------------------------------
 async function index() {
   const ix = await getJSON("data/places/index.json");
@@ -284,6 +318,7 @@ async function place(id) {
     hist.available ? h("p", { class: "rr-meta", text: `History: closed UTC days ${day(hist.first_day)} to ${day(hist.last_day)}, from COP's daily snapshots, its ledger and the programs' own logs. A day a program was not read has no value, never a zero.` })
       : h("p", { class: "note", text: "COP's history set was not available in this build, so no lines are drawn. That says nothing about the place." }),
     doc.coverage ? coverageBox(doc.coverage, doc.coverage_method, Object.fromEntries(Object.entries(doc.layers).map(([p, l]) => [p, l.name || p]))) : null,
+    changesBox(hist.changes, Object.fromEntries(Object.entries(doc.layers).map(([p, l]) => [p, l.name || p]))),
     ...layers.map(([p, l]) => layerBox(p, l, hist.layers && hist.layers[p], hist.trend_share || 0.8)),
     none.length ? h("p", { class: "rr-meta", text: `Nothing placed here now or since 31 Oct 2026: ${none.join(", ")}.` }) : null);
   $("bar-times").replaceChildren("Picture built ", timeEl(doc.snapshot_generated_at));

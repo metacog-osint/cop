@@ -99,7 +99,10 @@ class Place(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             hist = Path(d) / "hist"
             hist.mkdir()
-            (hist / "gulf.json").write_text(json.dumps(history(30)), encoding="utf-8")
+            hd = history(30)
+            hd["changes"] = {"cols": hi.CHANGE_COLS, "since": hd["days"][0], "days": 30,
+                             "rows": [[hd["days"][-1], "in", "noisefloor", "nf:1", "nf:1", "anomaly", "NF", None]]}
+            (hist / "gulf.json").write_text(json.dumps(hd), encoding="utf-8")
             pub = Path(d) / "site" / "data"
             pub.mkdir(parents=True)
             Path(d, "snap.json").write_text(json.dumps(snap), encoding="utf-8")
@@ -109,6 +112,7 @@ class Place(unittest.TestCase):
             self.assertEqual(doc["join"]["inputs"], ["noisefloor"])
             self.assertTrue(doc["history"]["layers"]["noisefloor"]["windows"][0]["enough"])
             self.assertTrue((pub / "places" / "index.json").is_file())
+            self.assertEqual(doc["history"]["changes"]["rows"][0][1], "in", "the change log is passed through")
         self.assertTrue(gate.review(pl.JOIN, doc)["may_publish"])
 
     def test_coverage_counts_independent_groups_read_on_time(self):
@@ -273,6 +277,8 @@ class Place(unittest.TestCase):
             self.assertIn(f'"{col}"', js)
         self.assertIn("each count is a lower bound", js)
         self.assertIn("coverageBox(doc.coverage", js, "each area shows its own row")
+        self.assertIn("changesBox(hist.changes", js, "each area shows what came in and went out")
+        self.assertIn("A day a program was not read moves nothing", js)
 
     def test_the_page_puts_text_in_as_text(self):
         js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
