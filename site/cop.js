@@ -7,6 +7,7 @@
 // rest; and the sentences that count or describe findings are written from the snapshot, not fixed in the page.
 import * as ml from "./vendor/maplibre-gl/maplibre-gl.mjs";
 import { judgmentChips, asOfDateLabel, eventState } from "./vendor/tic-doctrine.js";
+import { embedSnippet } from "./vendor/tic-doctrine.js";
 import { withCountryNames, countryName, fragilityHref } from "./country-names.js";
 import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
@@ -621,6 +622,7 @@ function renderCard(f) {
   const https = (u) => typeof u === "string" && /^https:\/\//.test(u);
   const href = [p.link, p.visual && p.visual.url].find(https) || prog.site;
   card.append(shareBlock(p, prog, [...badges.children].map((e) => e.textContent), pubs));
+  card.append(embedBlock(`embed/?item=${encodeURIComponent(p.id)}`, `COP: ${String(p.title || p.id).slice(0, 120)}`, 300, "Embed this item:"));
   card.append(h("a", { class: "card-open", href, rel: "noopener" }, `Open in ${prog.name} →`));
   renderTimes(card);
 }
@@ -652,6 +654,19 @@ function sameTopicBlock(p) {
       ...(st.more ? [h("li", { class: "more", text: `${count(st.more, "more item")} on this topic in other layers.` })] : [])));
 }
 
+// Embed code (embed/): an iframe of COP's card that a reader pastes into their own page. Copied to the clipboard; where
+// the browser refuses that, the code is shown to copy by hand.
+const EMBED_BASE = "https://cop.theintelligence.company/";
+function embedBlock(path, title, height, label) {
+  const code = embedSnippet(EMBED_BASE + path, { title, height });
+  const box = h("div", { class: "share" }, h("span", { class: "share-h", text: label }));
+  const btn = h("button", { type: "button", class: "chip", onclick: async () => {
+    try { await navigator.clipboard.writeText(code); btn.textContent = "Copied"; }
+    catch (e) { box.append(h("textarea", { class: "embed-code", readonly: "", rows: "3", "aria-label": "Embed code" }, code)); btn.disabled = true; }
+  } }, "Copy embed code");
+  box.append(btn);
+  return box;
+}
 // A PNG of this item in two sizes (site/share-card.js): its status words as the card shows them, its data time with
 // the zone named, the publishers, each source's credit and licence, and the link that opens this item here.
 function shareInfo(p, prog, status, pubs) {
@@ -1156,6 +1171,7 @@ function renderCredits() {
   for (const hp of health.programs) if (hp.attribution) box.append(h("p", { class: "prog-credit", text: hp.attribution }));
   box.querySelectorAll(".updated").forEach((e) => e.remove());
   box.append(h("p", { class: "updated" }, "Updated ", timeEl(health.generated_at), ". Not for navigation or safety decisions."));
+  if (!box.querySelector(".share")) box.append(embedBlock("embed/", "COP: today's picks", 320, "Embed today's picks:"));
 }
 // "How COP reads", first line: what today's picture holds, counted from the snapshot (15 Nov 2026). The page used to
 // say every finding was a measurement outside its usual range, while it carried forecasts and mostly routine items.

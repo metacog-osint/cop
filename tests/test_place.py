@@ -269,6 +269,29 @@ class Place(unittest.TestCase):
         self.assertEqual(gate.cited_ids({"places": [own]}), set(), "not_counted groups are sources, not items")
         self.assertFalse(gate.review(pl.JOIN, doc)["may_publish"], "gdelt is not a COP program")
 
+    def test_embed_cards_may_be_framed_and_say_no_more_than_the_map(self):
+        headers = (ROOT / "site" / "_headers").read_text(encoding="utf-8")
+        site_rule, embed_rule = headers.split("/embed/*")[0], headers.split("/embed/*")[1].split("\n/")[0]
+        self.assertIn("frame-ancestors 'none'", site_rule, "every other page still refuses framing")
+        self.assertIn("! Content-Security-Policy", embed_rule)
+        self.assertIn("frame-ancestors *", embed_rule)
+        self.assertIn("script-src 'self'", embed_rule)
+        self.assertNotIn("unsafe-inline", embed_rule)
+        html = (ROOT / "site" / "embed" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("<style", html)
+        self.assertNotIn("style=", html)
+        js = (ROOT / "site" / "embed" / "embed.js").read_text(encoding="utf-8")
+        self.assertNotIn("innerHTML", js)
+        self.assertIn('target: "_blank", rel: "noopener"', js)
+        cop = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        # The embed's status words are the map card's own.
+        for words in ("Forecast: a probability, not a measurement", "Measured or reported, not a judgment",
+                      "Routine: a record, not measured against a baseline", "Measured, not a warning"):
+            self.assertIn(words, js)
+            self.assertIn(words, cop)
+        self.assertIn('embedBlock(`embed/?item=${encodeURIComponent(p.id)}`', cop)
+        self.assertIn('embedBlock("embed/", "COP: today\'s picks"', cop)
+
     def test_each_line_offers_svg_and_csv_downloads(self):
         js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
         self.assertIn('import { addChartDownloads } from "./vendor/tic-doctrine.js";', js)
