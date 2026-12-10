@@ -1,7 +1,7 @@
 {
   "kit": "tic-doctrine",
-  "version": "0.6.36",
-  "commit": "859afd8ad01edfc90346bdf49b3a2dafab9f6d0e",
+  "version": "0.6.37",
+  "commit": null,
   "files": {
     "tic.py": "7a6dd587199c20cd6c450c5111b1fef9e876ec80902105613733ee7b6e47ed89",
     "vocab/actors.json": "7e74fbdd51641ee798480285f341329fc97216da0cb1f68a40d6ea46ef809193",
@@ -19,7 +19,7 @@
     "geo/points.json": "369b66ee628c6753d43b114770875cb27a2008da200b58bf76932a50b3cff994",
     "geo/seas.json": "c4c7befdf0d997428f79a30a92cd3e1570c626a9cd6476f59439d3bf8d3eaad3",
     "geo/subdivisions.json": "f2bf0186fdbf45563427e2163190f13c85476377e891c09c55d9f56864dc1ecf",
-    "python/tic_doctrine/__init__.py": "628a0f8773801a5375786cc7b5297e4f74f8cf34b8ddbb429c01e49c5c11774a",
+    "python/tic_doctrine/__init__.py": "41f117dba2f8f0f619eaadbb0d3eb5fb0814d1fc24a7e011b61ee419918dc3d8",
     "python/tic_doctrine/confidence.py": "b207b867af218123a2251f6ca5d185cfe54638cf379bd71bfb8cf53740e286f4",
     "python/tic_doctrine/contract.py": "3aab08eab4d65bc96b66d228b55c033bdfac6336e997adf2be8cd48fe234df48",
     "python/tic_doctrine/feeds.py": "b9a6a5a0dc4adce9a44e67e84b2f5c002cad0aeef206dc9f2b5b22475ca2d057",
@@ -34,7 +34,7 @@
     "python/tic_doctrine/tips.py": "882a7e33b22ee1adea4cda28c554f759ddc08cf21d55bac370372da05e2a1af6",
     "python/tic_doctrine/vocab.py": "a93dd57330149658278feb9f1e40d479ef06da8d5850439748ab933633d1b746",
     "python/tic_doctrine/withhold.py": "1584be5cd5ba8a955159baad9ceeb12dfb4cf5a24db2f44f8a3a9b244a7a4bb5",
-    "js/tic-doctrine.js": "68575d448024c2550ed6d23e7bd1cca0d402ded60c1a78f63ca21c5e17b86d16",
+    "js/tic-doctrine.js": "b1c84ae2f1dc5f0cfd9c62127be40d2b755e78fa564b60b59814e84ff920eace",
     "schema/feed-item-v2.schema.json": "44a8a2efac85339453001a37ff1747e4a951a6e90cd4f10c4bb63e421d55f3a8",
     "docs/confidence-rubric.md": "ef94da3e84530282b21efd86bf6f04b621a1d0009b39bac5b682e63ea91a840b",
     "docs/event-ladder.md": "aa01e7bcabdb8a79c669eeae24ed02159756dd32ffff9550ae892555cb340667",
@@ -44,6 +44,6 @@
     "docs/sources-and-withholding.md": "a496c66b68700450facf9d65008b35d5b5a3e72f495b8c9fa886c325fdb767cf",
     "docs/tradecraft.md": "ff0eeb9a61af07e37945e4c2660ac35b2d83545d0a996c7670521e2fcb53f0eb",
     "LICENSE": "e2fcdaa349fa37ea67fca3787f04878a0579a8fcdcc7f5db615fe15d3f5cf6d7",
-    "README.md": "217a36384f225a0430b195af017c140cb98595442add4f33d2b3c8e275d98885"
+    "README.md": "924201ceba4130ceac24f65abca065e0dfecc33e18e1e8cd11eaf85e05f4d6cc"
   }
 }

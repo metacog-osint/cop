@@ -269,6 +269,18 @@ class Place(unittest.TestCase):
         self.assertEqual(gate.cited_ids({"places": [own]}), set(), "not_counted groups are sources, not items")
         self.assertFalse(gate.review(pl.JOIN, doc)["may_publish"], "gdelt is not a COP program")
 
+    def test_each_line_offers_svg_and_csv_downloads(self):
+        js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
+        self.assertIn('import { addChartDownloads } from "./vendor/tic-doctrine.js";', js)
+        self.assertIn("...withDownloads(chart(w, name), w, name)", js)
+        self.assertIn('columns: ["day_utc", "items", "unusual", "note"]', js)
+        kit = (ROOT / "site" / "vendor" / "tic-doctrine.js").read_text(encoding="utf-8")
+        self.assertIn("export function addChartDownloads(", kit)
+        # A saved SVG has no page stylesheet: each mark carries its own colour as an attribute.
+        for mark in ('class: "pl-line", fill: "none", stroke:', 'class: "pl-hit", fill: "none"', 'class: "pl-axis", stroke:'):
+            self.assertIn(mark, js)
+        self.assertIn(".tic-chart-downloads button", (ROOT / "site" / "place.css").read_text(encoding="utf-8"))
+
     def test_the_page_shows_the_coverage_table(self):
         js = (ROOT / "site" / "place.js").read_text(encoding="utf-8")
         self.assertIn('import { coverageClass } from "./vendor/tic-doctrine.js";', js)
