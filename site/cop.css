@@ -245,3 +245,4 @@ a.dir-place:hover, a.dir-place:focus-visible { color: var(--acc); text-decoratio
 .badge.claim { border-color: var(--late); color: var(--late); }
 .share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; }
 .share-h { color: var(--mut); font-size: 13px; }
+.embed-code { width: 100%; font: 12px/1.4 ui-monospace, Consolas, monospace; margin-top: 4px; }
