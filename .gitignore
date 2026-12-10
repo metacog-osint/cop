@@ -7,3 +7,7 @@ node_modules/
 site/brief/
 site/feeds/
 site/direction/
+# local agent notes, kept outside the repo
+/CLAUDE.md
+/HANDOFF.md
+/GEMINI.md
