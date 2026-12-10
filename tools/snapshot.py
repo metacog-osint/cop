@@ -546,7 +546,8 @@ def source_summary(feed, prog) -> dict | None:
 
 # Launch's feed carries flown launches from its method launch-1.4 (launch:flown:*, with the GCAT tag in
 # measures.gcat_tag). While Orbit still emits its own item for the same launch (orbit:launch:<tag>), Orbit's copy gives
-# way, so no launch is marked twice. The copy is listed in today's `dropped` with no place in the feed: the suite ledger
+# way, so no launch is marked twice. Only its launch-at-pad form gives way (an item with a place): once Orbit's item
+# for the launch is off-map (what GCAT cataloged from it), it stays. The copy is listed in today's `dropped` with no place in the feed: the suite ledger
 # does not end it (it left the picture, not Orbit's feed), and the dropped-items log, which is for malformed items,
 # does not take it.
 FLOWN_PREFIX, ORBIT_LAUNCH_PREFIX = "launch:flown:", "orbit:launch:"
@@ -604,8 +605,8 @@ def build(feeds, reports, previous, now):
             attribution, licence = header_text(prev_prog.get("attribution")), header_text(prev_prog.get("licence"))
         all_dropped += dropped
         if pid == "orbit" and same_launch:
-            gave_way = [i for i in items if i["properties"].get("id") in same_launch]
-            items = [i for i in items if i["properties"].get("id") not in same_launch]
+            gave_way = [i for i in items if i["properties"].get("id") in same_launch and i.get("geometry")]
+            items = [i for i in items if not any(i is g for g in gave_way)]
             all_dropped += [{"id": i["properties"]["id"], "program": pid, "index": None,
                              "reason": f"the same launch as Launch's {same_launch[i['properties']['id']]}, shown instead"}
                             for i in gave_way]
