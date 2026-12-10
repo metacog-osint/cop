@@ -19,6 +19,27 @@ so a missing domain is never read as "nothing found". Four prompts (`weekly_gulf
 **Access is keyless:** no API key, account, OAuth or sign-in, for the MCP server or the JSON files behind it. Those
 files are described in OpenAPI 3.1 at https://cop.theintelligence.company/openapi.json.
 
+## Run your own copy
+
+One command rebuilds the site from the programs' public feeds, with no key or account (Python 3.12+; standard library):
+
+```
+python tools/selfhost.py
+python tools/serve.py
+```
+
+Then open http://127.0.0.1:5071. `selfhost.py` runs the build's own tools in the build's order: the snapshot of every
+program's feed, the files for the MCP server, outage triage, the four-signal join, the Red River view, COP's memory and
+the direction of concern, the feeds and the place pages, then the join check. The joins that compare today with earlier
+days read COP's public release assets (about 50 MB: this month's and last month's daily snapshots, the memory and the
+history set). `--feeds-only` downloads none of them and leaves those joins out; their pages then say so. `--dry-run`
+lists the steps. The private archive, the release uploads, the hash-chained logs and the deploy stay with the hosted
+build.
+
+The MCP server runs under Cloudflare's Pages runtime: `npm ci --ignore-scripts`, then
+`npx --yes wrangler@4.151.3 pages dev --port 8788 --ip 127.0.0.1 --compatibility-date 2026-10-26` serves the site and
+`/mcp` together on port 8788.
+
 ## AI assistance
 
 This repository is built with AI coding assistance (Anthropic's Claude Code). The Intelligence Company is responsible for everything published here.

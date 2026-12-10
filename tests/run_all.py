@@ -45,6 +45,7 @@ SCRIPTS = [
     "test_place.py",
     "test_fragility.py",
     "test_history.py",
+    "test_selfhost.py",
     "test_archive_lanes.py",
     "test_tic_archive_private.py",
     "test_run_all.py",
