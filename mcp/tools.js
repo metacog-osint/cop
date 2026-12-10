@@ -504,7 +504,7 @@ export function topPicks(index, picks, now, direction = null, lanes = null) {
 
 // --- outage_triage --------------------------------------------------------------------------------------------------
 
-const TRIAGE_PROGRAMS = ["blackout", "elements", "cordon", "watchfloor"];
+export const TRIAGE_PROGRAMS = ["blackout", "elements", "cordon", "watchfloor"];
 
 export function outageTriage(index, triage, args, now) {
   if (!triage) {
@@ -613,7 +613,7 @@ export function namedJoin(index, docs, args, now) {
 
 // --- three_signal ---------------------------------------------------------------------------------------------------
 
-const THREE_SIGNAL_PROGRAMS = ["noisefloor", "cordon", "blackout", "vis", "watchfloor", "wake"]; // wake: UKMTO's reports, join 0.4
+export const THREE_SIGNAL_PROGRAMS = ["noisefloor", "cordon", "blackout", "vis", "watchfloor", "wake"]; // wake: UKMTO's reports, join 0.4
 
 export function threeSignal(index, doc, args, now) {
   if (!doc) {
@@ -652,7 +652,7 @@ export function threeSignal(index, doc, args, now) {
 
 // --- direction ------------------------------------------------------------------------------------------------------
 
-const DIRECTION_PROGRAMS = ["noisefloor", "cordon", "blackout", "wake", "watchfloor"];
+export const DIRECTION_PROGRAMS = ["noisefloor", "cordon", "blackout", "wake", "watchfloor"];
 
 export function direction(index, doc, args, now) {
   if (!doc) {

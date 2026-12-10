@@ -1,4 +1,5 @@
-// COP's MCP server: thirteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, served by
+// COP's MCP server: thirteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
+// prompts and three resources (mcp/guide.js), served by
 // functions/mcp.js at https://cop.theintelligence.company/mcp.
 //
 // Built on the official MCP TypeScript SDK v2 (@modelcontextprotocol/server). Its createMcpHandler serves
@@ -9,6 +10,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import * as T from "./tools.js";
 import { makeData } from "./data.js";
+import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
 
 export const VERSION = "0.1.0";
 export const SITE = "https://cop.theintelligence.company";
@@ -31,6 +33,8 @@ How to use these tools well:
 13. lane_record gives each lane's record: a lane is one kind of item from one program (Blackout's internet outages read through triage, COP's direction words, the three-signal join, Vis's forecasts, which Verdict scores against METAR observations in its own record, linked as scored_elsewhere and never added to a lane's counts, and one lane per program with no outside check yet). It counts what the lane flagged since its logging began and, once Verdict scores them, how many a second source confirmed, how many were withdrawn and how many stayed unconfirmed. Counts only: there is no rate or skill figure before 30 independently scored items, and the record never changes the pick order. get_item and top_picks carry the line of the item's own lane as lane_record. A replay figure comes from a labelled past set (Access Now's documented 2025 shutdowns, #KeepItOn STOP; credit "Access Now, #KeepItOn STOP") and is always called replay. A record describes how a measurement has behaved; it is not a warning and gives no likelihood to any single item.
 14. history gives what every layer showed for one place (an ISO country code or a direction-board area key) over up to 31 days: each program's readings as runs of days with the same reading, and its new, changed and ended items, from COP's daily snapshots (since 31 Oct 2026), its ledger and the programs' own logs. days_read says on how many of those days the program was read: a day read with nothing for the place is an absence, a day not read is not. Rows with a note are not comparable with rows outside their period (a change of scope or a named break); compare rows within one method_version. Id churn is left out by default. The full set is Parquet, listed in files.
 15. named_join reads one of COP's named joins by its id (three-signal or outage-triage; the Undertow joins are built but not published), optionally for one place: an area key for three-signal, an ISO country code for outage-triage. It returns what three_signal or outage_triage return, with the same rules for reporting them; those two tools stay as aliases until the next version of this server.
+16. Every tool result has data_gaps: the domains that result could not read in full (a program that is stale or not in the snapshot, a COP file that was not built, a Verdict part that could not be read), each with a note. Name each gap as a gap; never read a missing domain as "nothing found". An empty list means none.
+17. The prompts are research recipes (weekly_gulf_call, outage_check, place_brief, what_changed_today); the resources hold the voice rule, a glossary and the live source health. Access is keyless: no key, account or sign-in. The static JSON files behind these tools are described at ${SITE}/openapi.json.
 Start with suite_status to see what each program covers and how fresh it is, then search_items or top_picks.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -175,6 +179,29 @@ const EventsInput = z.object({
 // each a promise of the parsed file (see data.js; triage(), threeSignal(), direction(), lanes() and events() resolve to
 // null when the file is absent).
 // Older test doubles of `data` have no lanes(); the server then reads as if lanes.json were absent.
+// What each tool reads, for data_gaps (mcp/guide.js): programs (null: every program in the snapshot), optional COP
+// files, Verdict parts. named_join reads as the alias it serves, so both give the same gaps.
+const JOIN_NEEDS = {
+  "three-signal": () => ({ programs: T.THREE_SIGNAL_PROGRAMS, files: ["threeSignal"] }),
+  "outage-triage": () => ({ programs: T.TRIAGE_PROGRAMS, files: ["triage"] }),
+};
+export const NEEDS = {
+  suite_status: () => ({ programs: null }),
+  search_items: (a) => ({ programs: a.program ? [].concat(a.program) : null }),
+  get_item: () => ({ programs: null }),
+  top_picks: () => ({ programs: null, files: ["direction"] }),
+  outage_triage: JOIN_NEEDS["outage-triage"],
+  list_forecasts: () => ({ verdict: ["forecasts"] }),
+  forecast_record: () => ({ verdict: ["forecasts", "scores"] }),
+  upcoming_events: (a) => ({ programs: a.origin ? [a.origin] : ["orbit", "launch"], files: ["events"],
+    verdict: ["calendar"] }),
+  three_signal: JOIN_NEEDS["three-signal"],
+  direction: () => ({ programs: T.DIRECTION_PROGRAMS, files: ["direction"] }),
+  lane_record: () => ({ files: ["lanes"] }),
+  history: (a) => ({ programs: a.program ? [a.program] : null, files: ["history"] }),
+  named_join: (a) => (JOIN_NEEDS[a.id] ? JOIN_NEEDS[a.id]() : {}),
+};
+
 const lanesOf = (data) => (typeof data.lanes === "function" ? data.lanes() : Promise.resolve(null));
 
 export function buildServer(data, clock = Date.now) {
@@ -182,10 +209,12 @@ export function buildServer(data, clock = Date.now) {
     { name: "cop", title: "COP, The Intelligence Company", version: VERSION, websiteUrl: SITE },
     {
       instructions: INSTRUCTIONS,
-      capabilities: { tools: {} },
+      capabilities: { tools: {}, prompts: {}, resources: {} },
       cacheHints: {
         "tools/list": { ttlMs: HOUR_MS, cacheScope: "public" },
         "server/discover": { ttlMs: HOUR_MS, cacheScope: "public" },
+        "prompts/list": { ttlMs: HOUR_MS, cacheScope: "public" },
+        "resources/list": { ttlMs: HOUR_MS, cacheScope: "public" },
       },
     },
   );
@@ -196,7 +225,10 @@ export function buildServer(data, clock = Date.now) {
       { title, description, inputSchema, annotations: { title, ...READ_ONLY } },
       async (args) => {
         try {
-          return ok(await run(args || {}, clock()));
+          const a = args || {};
+          const out = await run(a, clock());
+          out.data_gaps = await dataGaps(data, NEEDS[name](a));
+          return ok(out);
         } catch (e) {
           if (e instanceof T.ToolError) return refuse(e.message);
           throw e;
@@ -349,6 +381,31 @@ export function buildServer(data, clock = Date.now) {
       return T.namedJoin(await data.index(), docs, a, now);
     },
   );
+
+  // Prompts: named research recipes (mcp/guide.js), listed in a fixed order.
+  for (const p of PROMPTS) {
+    const config = { title: p.title, description: p.description, ...(p.args ? { argsSchema: p.args } : {}) };
+    server.registerPrompt(p.name, config, p.args ? (args) => p.run(args) : () => p.run());
+  }
+  // Resources: the voice rule and the glossary (fixed texts), and the live source health.
+  for (const r of RESOURCES) {
+    server.registerResource(r.name, r.uri, { title: r.title, description: r.description, mimeType: r.mimeType },
+      async (uri) => ({ contents: [{ uri: uri.href, mimeType: r.mimeType, text: r.text() }] }));
+  }
+  server.registerResource(
+    "source_health",
+    "cop://status/source-health",
+    {
+      title: "Source health",
+      description: "Each program's freshness in COP's latest snapshot (fresh, late or stale), its last data time and " +
+        "its page check: the same document suite_status returns.",
+      mimeType: "application/json",
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: "application/json",
+        text: JSON.stringify(T.suiteStatus(await data.programs(), clock())) }],
+    }),
+  );
   return server;
 }
 
@@ -369,7 +426,9 @@ const HELP = `This is COP's MCP server, for AI agents (Model Context Protocol, S
 Add it to an MCP client with this address: ${SITE}/mcp
 Claude Code: claude mcp add --transport http cop ${SITE}/mcp
 
-Thirteen read-only tools over COP's current snapshot, its history and Verdict's forecast ledger. Public information only; no sign-in.
+Thirteen read-only tools over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and three reference resources. Public information only.
+Access is keyless: no API key, account, OAuth or sign-in, for the MCP server and for the JSON files behind it.
+The JSON files are described for other clients in OpenAPI: ${SITE}/openapi.json
 The map itself is at ${SITE}/
 `;
 
