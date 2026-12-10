@@ -167,5 +167,23 @@ class RedatedAlerts(unittest.TestCase):
         self.assertEqual(mem["subjects"]["cordon:alert:QA:1"]["at"], ["2026-11-20", "2026-11-26", "2026-12-02"])
 
 
+class ChanceAndHold(unittest.TestCase):
+    def doc(self, day, word):
+        area = {"area": "gulf", "name": "Gulf", "direction": word, "word": d.WORDS[word], "layers": []}
+        return {"generated_at": f"{day}T12:00:00Z", "problems": [], "areas": [area]}
+
+    def test_a_new_word_waits_for_a_second_day(self):
+        mem, shown = {}, []
+        for day, word in (("2026-12-01", "steady"), ("2026-12-02", "rising"), ("2026-12-03", "steady"),
+                          ("2026-12-04", "easing"), ("2026-12-05", "easing")):
+            doc = self.doc(day, word)
+            d.log_directions(mem, doc)
+            shown.append(doc["areas"][0]["direction"])
+        self.assertEqual(shown, ["steady", "steady", "steady", "steady", "easing"])
+
+    def test_chance_moves_are_counted_from_the_test_itself(self):
+        self.assertEqual(d.chance_of_a_move(1, 1, 7, 14), 0)     # below MIN_EVENTS nothing moves
+        self.assertTrue(0 < d.chance_of_a_move(4, 8, 7, 14) < 0.3)
+
 if __name__ == "__main__":
     unittest.main()

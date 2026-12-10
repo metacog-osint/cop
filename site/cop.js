@@ -833,8 +833,9 @@ const dirDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB",
 const placeLink = (x, cls) => h("a", { class: cls, href: `place.html?area=${encodeURIComponent(x.area)}`, text: x.name });
 const dirBadge = (x) => h("span", { class: `dir-word dir-${x.direction}`, text: `${DIR_MARK[x.direction]} ${x.word}` });
 function dirSince(x) {
-  if (!x.since || !x.was) return "";
-  return ` Since ${dirDay(x.since)}, was ${x.was.toLowerCase()}.`;
+  const held = x.reading ? ` Today reads ${x.reading.toLowerCase()}; the word changes when a second day agrees.` : "";
+  if (!x.since || !x.was) return held;
+  return ` Since ${dirDay(x.since)}, was ${x.was.toLowerCase()}.${held}`;
 }
 function dirMoved(x) {
   if (x.direction === "building") return "Not enough history yet to read a direction.";
@@ -856,7 +857,7 @@ function renderDirection() {
   sec.hidden = !direction || state.preset !== "all";
   if (sec.hidden) return;
   const tArea = (THEATRES[state.theatre] || {}).area;
-  $("direction-note").textContent = `${direction.what} ${direction.not_a_warning}`;
+  $("direction-note").textContent = [direction.what, direction.chance?.text, direction.not_a_warning].filter(Boolean).join(" ");
   $("direction-problems").replaceChildren(...direction.problems.filter((x) => !tArea || x.area === tArea).map((x) => h("li", { class: "tri dir-card" },
     h("div", { class: "dir-head" }, placeLink(x, "tri-outage dir-place"), dirBadge(x)),
     h("p", { class: "tri-text", text: dirMoved(x) + dirSince(x) }),
