@@ -10,15 +10,36 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const NOW_ISO = "2026-10-31T20:30:00Z"; // the fixtures' own time, as in tests/test_snapshot.py
 export const NOW = Date.parse(NOW_ISO);
 
+// Noisefloor's space weather file (tests/fixtures/swx/current.json, made for 10 Dec 2026) moved to the fixtures' own
+// time: every date and time in it shifts by the same amount, so the file is 20 minutes old at NOW_ISO, its 7-day Kp
+// record ends on the fixtures' day and one ICAO advisory is in force.
+export const SWX_FIXTURE = path.join(ROOT, "tests", "fixtures", "swx", "current.json");
+export function swxAt(nowIso = NOW_ISO, ageMinutes = 20) {
+  const doc = JSON.parse(readFileSync(SWX_FIXTURE, "utf8"));
+  const shift = Date.parse(nowIso) - ageMinutes * 60000 - Date.parse(doc.generated);
+  const move = (v) => {
+    if (Array.isArray(v)) return v.map(move);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, move(x)]));
+    if (typeof v !== "string") return v;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v)) return new Date(Date.parse(v) + shift).toISOString().replace(".000Z", "Z");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(Date.parse(`${v}T00:00:00Z`) + shift).toISOString().slice(0, 10);
+    return v;
+  };
+  return move(doc);
+}
+
 let built = null;
 
-// tools/snapshot.py over tests/fixtures, then tools/agent_index.py, into a temp folder laid out like site/data/.
+// tools/snapshot.py over tests/fixtures (with the space weather file above), then tools/agent_index.py, into a temp
+// folder laid out like site/data/.
 export function fixtureData() {
   if (built) return built;
   const dir = mkdtempSync(path.join(tmpdir(), "cop-agent-"));
   const py = process.env.PYTHON || "python";
   const run = (args) => execFileSync(py, args, { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
-  run(["tools/snapshot.py", "--fixtures", "tests/fixtures", "--out", dir, "--now", NOW_ISO]);
+  const swx = path.join(mkdtempSync(path.join(tmpdir(), "cop-swx-")), "current.json");
+  writeFileSync(swx, JSON.stringify(swxAt()));
+  run(["tools/snapshot.py", "--fixtures", "tests/fixtures", "--out", dir, "--now", NOW_ISO, "--swx", swx]);
   run(["tools/agent_index.py", "--data", dir, "--verdict", "tests/fixtures/verdict", "--now", NOW_ISO]);
   // Outage triage, as the build runs it. No base rates here: there is no archive beside the fixtures.
   const out = path.join(dir, "triage-work");

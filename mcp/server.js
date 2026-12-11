@@ -10,7 +10,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import * as T from "./tools.js";
 import { makeData } from "./data.js";
-import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
+import { PROMPTS, RESOURCES, SPACE_WEATHER_RULE, dataGaps } from "./guide.js";
 
 export const VERSION = "0.1.0";
 export const SITE = "https://cop.theintelligence.company";
@@ -33,8 +33,9 @@ How to use these tools well:
 13. lane_record gives each lane's record: a lane is one kind of item from one program (Blackout's internet outages read through triage, COP's direction words, the three-signal join, Vis's forecasts, which Verdict scores against METAR observations in its own record, linked as scored_elsewhere and never added to a lane's counts, and one lane per program with no outside check yet). It counts what the lane flagged since its logging began and, once Verdict scores them, how many a second source confirmed, how many were withdrawn and how many stayed unconfirmed. Counts only: there is no rate or skill figure before 30 independently scored items, and the record never changes the pick order. get_item and top_picks carry the line of the item's own lane as lane_record. A replay figure comes from a labelled past set (Access Now's documented 2025 shutdowns, #KeepItOn STOP; credit "Access Now, #KeepItOn STOP") and is always called replay. A record describes how a measurement has behaved; it is not a warning and gives no likelihood to any single item.
 14. history gives what every layer showed for one place (an ISO country code or a direction-board area key) over up to 31 days: each program's readings as runs of days with the same reading, and its new, changed and ended items, from COP's daily snapshots (since 31 Oct 2026), its ledger and the programs' own logs. days_read says on how many of those days the program was read: a day read with nothing for the place is an absence, a day not read is not. Rows with a note are not comparable with rows outside their period (a change of scope or a named break); compare rows within one method_version. Id churn is left out by default. The full set is Parquet, listed in files.
 15. named_join reads one of COP's named joins by its id (three-signal or outage-triage; the Undertow joins are built but not published), optionally for one place: an area key for three-signal, an ISO country code for outage-triage. It returns what three_signal or outage_triage return, with the same rules for reporting them; those two tools stay as aliases until the next version of this server.
-16. Every tool result has data_gaps: the domains that result could not read in full (a program that is stale or not in the snapshot, a COP file that was not built, a Verdict part that could not be read), each with a note. Name each gap as a gap; never read a missing domain as "nothing found". An empty list means none.
+16. Every tool result has data_gaps: the domains that result could not read in full (a program that is stale or not in the snapshot, a COP file that was not built, a Verdict part that could not be read, space weather with no current reading), each with a note. Name each gap as a gap; never read a missing domain as "nothing found". An empty list means none.
 17. The prompts are research recipes (weekly_gulf_call, outage_check, place_brief, what_changed_today); the resources hold the voice rule, a glossary and the live source health. Access is keyless: no key, account or sign-in. The static JSON files behind these tools are described at ${SITE}/openapi.json.
+18. ${SPACE_WEATHER_RULE}
 Start with suite_status to see what each program covers and how fresh it is, then search_items or top_picks.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -186,7 +187,7 @@ const JOIN_NEEDS = {
   "outage-triage": () => ({ programs: T.TRIAGE_PROGRAMS, files: ["triage"] }),
 };
 export const NEEDS = {
-  suite_status: () => ({ programs: null }),
+  suite_status: () => ({ programs: null, spaceWeather: true }),
   search_items: (a) => ({ programs: a.program ? [].concat(a.program) : null }),
   get_item: () => ({ programs: null }),
   top_picks: () => ({ programs: null, files: ["direction"] }),
@@ -226,8 +227,9 @@ export function buildServer(data, clock = Date.now) {
       async (args) => {
         try {
           const a = args || {};
-          const out = await run(a, clock());
-          out.data_gaps = await dataGaps(data, NEEDS[name](a));
+          const now = clock();
+          const out = await run(a, now);
+          out.data_gaps = await dataGaps(data, NEEDS[name](a), now);
           return ok(out);
         } catch (e) {
           if (e instanceof T.ToolError) return refuse(e.message);
@@ -242,7 +244,9 @@ export function buildServer(data, clock = Date.now) {
     "Suite status",
     "Every program in The Intelligence Company's suite (live and planned): what it watches, its site and feed, its " +
       "licence, for live programs how fresh its data is in COP's snapshot, and whether its page passed the hub's " +
-      "last site check. Start here.",
+      "last site check. Also space_weather, the space weather status Noisefloor collects for the suite: NOAA's G, " +
+      "R and S scale levels now, NOAA's 3-day forecast (a forecast), the ICAO space weather advisories in force, " +
+      "the effect lines and the source credits, or \"no current reading\" with the reason (never quiet). Start here.",
     NoInput,
     async (_a, now) => T.suiteStatus(await data.programs(), now),
   );
@@ -262,7 +266,10 @@ export function buildServer(data, clock = Date.now) {
     "Get one item",
     "One item in full (feed contract tic-feed/2): every source with publisher, licence and grade, its measurements, " +
       "baseline, place and links, plus the same topic in other layers: other programs' items that share one of its " +
-      "ncf topic keys (a shared filing, not a link between events).",
+      "ncf topic keys (a shared filing, not a link between events). For the kinds of item space weather can bear " +
+      "on (GPS interference, AIS gaps, satellite providers' status, outages, orbit changes, launches), " +
+      "space_weather_in_its_hours gives what was measured in the item's own hours (NOAA's planetary Kp and G " +
+      "level, ICAO advisories), or NOAA's forecast for an item still ahead: a fact beside the item, never its cause.",
     GetItemInput,
     async (a, now) => {
       const index = await data.index();

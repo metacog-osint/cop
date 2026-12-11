@@ -7,7 +7,8 @@ would still be slow, so this step, run right after snapshot.py, writes small fil
     index.json      one compact row per bus item, naming the shard that holds the full item
     items/NN.json   the full contract-v2 items, in SHARDS files, keyed by id
     programs.json   every program in the suite registry (live and planned), with COP's health for each live one
-                    and the hub's last site check of its page (page_check)
+                    and the hub's last site check of its page (page_check); and the space weather status of the
+                    same build (space_weather, from site/data/swx.json)
     verdict.json    Verdict's forecasts, scores and event calendar; a part that fails to fetch keeps its last
                     published copy, marked stale
     events.json     dated events from the programs' own feeds, beside Verdict's calendar: Orbit's scheduled launches
@@ -226,9 +227,52 @@ def page_checks(doc):
     return summary, by_id
 
 
-def build_programs(registry, health, today, now, sitecheck=None):
+# --- space weather: the status snapshot.py wrote (site/data/swx.json, tools/swx.py), carried for suite_status --------
+SWX_NOT_BUILT = "this build wrote no space weather status"
+SWX_KEEP = ("state", "why", "as_of", "age_hours", "summary", "voice", "collected_by", "source", "page")
+
+
+def build_swx(status):
+    """The `space_weather` block of programs.json, from the status document tools/swx.py makes. Each NOAA scale
+    gains its name and the level in words (so level 0 reads "below G1", never as a bare zero); the effect lines and
+    the credits are carried exactly as stored. A build with no status (older data, or a file that is not a status)
+    gives state "none" with the reason: the server then says space weather was not read, never that it is quiet."""
+    X = snap.swx_tool
+    if not isinstance(status, dict) or status.get("state") not in ("current", "none"):
+        return {"state": "none", "why": SWX_NOT_BUILT, "as_of": None, "age_hours": None,
+                "summary": f"No current space weather reading: {SWX_NOT_BUILT}."}
+    out = {k: status.get(k) for k in SWX_KEEP} | {"max_age_hours": X.CONFIG["max_age_hours"]}
+    if status["state"] != "current":
+        return out
+    scales = {}
+    for s in "GRS":
+        b = (status.get("scales") or {}).get(s)
+        level = b.get("now") if isinstance(b, dict) else None
+        if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 5:
+            why = b.get("unread") if isinstance(b, dict) else None
+            scales[s] = {"unread": why if isinstance(why, str) else "the status does not carry it"}
+        else:
+            scales[s] = {"scale": X.SCALE_NAMES[s], **b, "text": X.level_words(s, level)}
+    adv = status.get("advisories")
+    if isinstance(adv, dict) and isinstance(adv.get("in_force"), list):
+        adv = {"in_force": [a for a in adv["in_force"] if isinstance(a, dict)]}
+    else:
+        why = adv.get("unread") if isinstance(adv, dict) else None
+        adv = {"unread": why if isinstance(why, str) else "the status does not carry them"}
+    effects = status.get("effects")
+    return out | {
+        "scales": scales,
+        "advisories": adv,
+        "effects": {k: v for k, v in effects.items() if isinstance(v, str)} if isinstance(effects, dict) else {},
+        "credits": [c for c in status.get("credits") or [] if isinstance(c, dict)],
+        "stale_sources": [s for s in status.get("stale_sources") or [] if isinstance(s, str)],
+    }
+
+
+def build_programs(registry, health, today, now, sitecheck=None, swx=None):
     """Every program in the suite registry, in registry order, with COP's health for the ones COP carries, and the
-    hub's last site check of its page (page_check, null when the check does not open that program's page)."""
+    hub's last site check of its page (page_check, null when the check does not open that program's page). `swx` is
+    the space weather status of the same build (site/data/swx.json), carried as `space_weather` (build_swx)."""
     checked, pages = page_checks(sitecheck)
     by_id = {h["id"]: h for h in (health or {}).get("programs") or []}
     keep = ("id", "name", "status", "status_note", "family", "site", "feed", "terms", "fresh_hours", "stale_hours",
@@ -251,6 +295,7 @@ def build_programs(registry, health, today, now, sitecheck=None):
         "bus_url": BUS_URL,
         "bus_refresh_hours": (registry.get("bus") or {}).get("refresh_hours"),
         "page_check": checked,
+        "space_weather": build_swx(swx),
         "programs": out,
     }
 
@@ -492,7 +537,12 @@ def main(argv=None):
         sitecheck, report = fetch_json(where) if where.startswith("http") else read_json(where)
         if not report["ok"]:  # never fatal: suite_status then says the page check is unavailable
             print(f"::warning::site check not read ({report.get('error')}); suite_status carries no page_check")
-    snap.write_json(out / "programs.json", build_programs(registry, health, today, now, sitecheck))
+    try:  # the status of this same build; a build that wrote none (or wrote something unreadable) says so
+        swx = read_json(data / "swx.json")[0]
+    except ValueError:
+        swx = None
+    programs = build_programs(registry, health, today, now, sitecheck, swx)
+    snap.write_json(out / "programs.json", programs)
     verdict = build_verdict(docs, reports, previous, now)
     snap.write_json(out / "verdict.json", verdict)
     events = build_events(today, now)
@@ -509,7 +559,8 @@ def main(argv=None):
     print(f"agent index: {len(index['rows'])} items, {size // 1024} KB, {SHARDS} shards; "
           f"verdict: {', '.join(p + ('' if verdict[p] and not verdict[p].get('stale') else ' (stale)' if verdict[p] else ' (missing)') for p in VERDICT_FILES)}; "
           f"program events: {len(events['events'])}"
-          + (f", skipped {events['skipped']}" if events["skipped"] else ""))
+          + (f", skipped {events['skipped']}" if events["skipped"] else "")
+          + f"; space weather: {programs['space_weather']['state']}")
     return 0
 
 

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import * as T from "./tools.js";
-import { NOW, fixtureData, readJson } from "./testkit.js";
+import { NOW, fixtureData, readJson, swxAt } from "./testkit.js";
 
 const dir = fixtureData();
 const index = readJson(dir, "agent/index.json");
@@ -604,4 +604,102 @@ test("get_item lists the same topic in other layers, never its own program, and 
   const none = rows.find((x) => !x.ncf.length);
   const empty = T.getItem(index, shard(none.shard), none.id, NOW).same_topic_in_other_layers;
   assert.deepEqual([empty.matched, empty.items], [0, []]);
+});
+
+// --- space weather ----------------------------------------------------------------------------------------------------
+
+const everyValue = (v) => (v && typeof v === "object" ? Object.values(v).flatMap(everyValue) : [v]);
+
+test("suite status gives the space weather reading: NOAA's levels, the forecast as a forecast, advisories, credits", () => {
+  const file = swxAt(); // what the fixture build read
+  const sw = T.suiteStatus(programs, NOW).space_weather;
+  assert.deepEqual([sw.state, sw.reading, sw.as_of, sw.age_hours], ["current", "current", "2026-10-31T20:10:00Z", 0.3]);
+  assert.match(sw.summary, /^NOAA space weather scales now: G0, R1 \(minor\), S0\./);
+  assert.deepEqual(["G", "R", "S"].map((s) => sw.noaa_scales_now[s].level), [0, 1, 0]);
+  assert.equal(sw.noaa_scales_now.G.text, "below G1, the lowest level of NOAA's geomagnetic storm scale");
+  assert.equal(sw.noaa_scales_now.R.text, "R1 (minor) on NOAA's radio blackout scale");
+  assert.equal(sw.noaa_scales_now.R.max_24h, 2);
+  assert.ok(!("forecast" in sw.noaa_scales_now.G), "the forecast is kept apart from the levels now");
+  assert.match(sw.noaa_forecast.label, /a forecast, not an observation/);
+  assert.deepEqual(sw.noaa_forecast.G, file.scales.G.forecast);
+  assert.deepEqual(sw.noaa_forecast.G[0], { day: "2026-11-01", max: 1, kp_max: 5 });
+  assert.deepEqual(sw.noaa_forecast.R[0], { day: "2026-11-01", p_r1_r2: 55, p_r3_plus: 10 });
+  assert.deepEqual(sw.icao_advisories.in_force.map((a) => [a.centre, a.effect, a.level]), [["ACFJ", "HF COM", "MOD"]]);
+  assert.deepEqual(sw.effects, file.effects, "the effect lines are quoted, never rewritten");
+  assert.deepEqual(sw.credits.map((c) => c.publisher), file.sources.map((s) => s.publisher));
+  assert.equal(sw.rule, T.SWX_RULE, "the rule sentence is the one tools/swx.py writes");
+  assert.equal(sw.collected_by, "Noisefloor, The Intelligence Company");
+  assert.match(sw.note, /quote a level as NOAA's/);
+  assert.match(T.suiteStatus(programs, NOW).note, /space_weather/);
+});
+
+test("a part that was not read says so, beside the parts that were", () => {
+  const doc = structuredClone(programs.space_weather);
+  doc.scales.G = { unread: "its source is stale (noaa-swpc)" };
+  doc.advisories = { unread: "its source is stale (icao-swxc)" };
+  const sw = T.spaceWeather(doc, NOW);
+  assert.deepEqual(sw.noaa_scales_now.G, { not_read: "its source is stale (noaa-swpc)" });
+  assert.deepEqual(sw.noaa_forecast.G, { not_read: "its source is stale (noaa-swpc)" });
+  assert.equal(sw.noaa_scales_now.R.level, 1);
+  assert.deepEqual(sw.icao_advisories, { not_read: "its source is stale (icao-swxc)" });
+});
+
+test("no current reading gives the reason, never levels, zeros or quiet", () => {
+  const why = "Noisefloor's space weather file could not be read (HTTPError: HTTP Error 404: Not Found)";
+  const failed = { state: "none", why, as_of: null, age_hours: null, summary: `No current space weather reading: ${why}.`,
+    voice: T.SWX_RULE, collected_by: "Noisefloor, The Intelligence Company", source: "https://example.test/swx.json",
+    max_age_hours: 3 };
+  const old = T.spaceWeather(programs.space_weather, NOW + 4 * 3600 * 1000); // the same reading, asked 4 hours later
+  const cases = {
+    "the build could not read the file": [T.suiteStatus({ ...programs, space_weather: failed }, NOW).space_weather, /404/],
+    "data built before the status was carried": [T.suiteStatus({ ...programs, space_weather: undefined }, NOW).space_weather,
+      /carries no space weather status/],
+    "a reading too old at the time of the call": [old, /made 4\.3 hours ago; over 3 hours reads as no current reading/],
+  };
+  for (const [name, [sw, reason]] of Object.entries(cases)) {
+    assert.deepEqual([sw.state, sw.reading], ["none", "no current reading"], name);
+    assert.match(sw.why, reason, name);
+    assert.equal(sw.summary, `No current space weather reading: ${sw.why}.`, name);
+    for (const k of ["noaa_scales_now", "noaa_forecast", "icao_advisories", "effects"]) assert.ok(!(k in sw), `${name}: ${k}`);
+    assert.ok(!everyValue(sw).includes(0), `${name}: no zero anywhere`);
+    const { note, ...said } = sw; // the note is the only place the word appears, and only to rule it out
+    assert.match(note, /never report it as quiet/, name);
+    assert.doesNotMatch(JSON.stringify(said).replace(/never as quiet/g, ""), /quiet|calm/i, name);
+    assert.equal(sw.rule, T.SWX_RULE, name);
+  }
+  assert.deepEqual([old.as_of, old.age_hours], ["2026-10-31T20:10:00Z", 4.3], "an old reading keeps its time");
+  assert.equal(cases["the build could not read the file"][0].as_of, null);
+  assert.equal(T.spaceWeather(programs.space_weather, NOW + 2.5 * 3600 * 1000).state, "current", "2 h 50 min is still read");
+});
+
+test("get_item gives the space weather measured in the item's own hours, beside the item and never as its cause", () => {
+  const withReading = (basis) => {
+    for (let n = 0; n < index.shards; n++) {
+      const f = Object.values(shard(n).items).find((x) => x.properties.cop_swx && x.properties.cop_swx.basis === basis);
+      if (f) return f.properties.id;
+    }
+    return null;
+  };
+  const get = (id) => T.getItem(index, shard(T.findRow(index, id).shard), id, NOW);
+  const outage = get("blackout:outage:tn:2026-10-30T20");
+  const sw = outage.space_weather_in_its_hours;
+  assert.deepEqual(sw, outage.item.properties.cop_swx, "as the build stored it");
+  assert.deepEqual([sw.effect, sw.basis, sw.g], ["power", "observed", 0]);
+  assert.ok(sw.kp_max > 0 && sw.from && sw.to);
+  assert.match(sw.text, /NOAA's planetary Kp index reached .* below G1, the lowest level of NOAA's geomagnetic storm scale/);
+  assert.match(sw.text, /COP does not give it as the cause of this item/);
+  assert.match(outage.note, /never present it as the item's cause/);
+  const ahead = get(withReading("forecast")).space_weather_in_its_hours;
+  assert.match(ahead.text, /^NOAA's forecast for 2026-11-0\d \(UTC\).*A forecast, not an observation\.$/);
+  const unread = get(withReading("none")).space_weather_in_its_hours;
+  assert.match(unread.text, /^No space weather reading for this item's hours/);
+  assert.ok(!("g" in unread) && !("kp_max" in unread), "no reading carries no level");
+  const vigil = rows.find((x) => x.program === "vigil");
+  assert.equal(T.getItem(index, shard(vigil.shard), vigil.id, NOW).space_weather_in_its_hours, null);
+});
+
+test("search rows stay compact: the reading is on get_item only", () => {
+  assert.ok(!index.fields.some((f) => /swx|space/.test(f)));
+  const res = T.searchItems(index, { program: ["blackout"], text: "outage", limit: 50 }, NOW);
+  assert.ok(res.items.length > 0 && res.items.every((r) => !("cop_swx" in r) && !("space_weather_in_its_hours" in r)));
 });

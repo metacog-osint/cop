@@ -160,6 +160,102 @@ class Programs(unittest.TestCase):
         self.assertEqual(doc["bus_generated_at"], today["generated_at"])
 
 
+class SpaceWeather(unittest.TestCase):
+    """programs.json carries the space weather status of the same build (tools/swx.py) for suite_status."""
+    X = snap.swx_tool
+    DOC = json.loads((FIX / "swx" / "current.json").read_text(encoding="utf-8"))
+    AT = snap.utc("2026-12-10T20:30:00Z")
+    OK = {"ok": True, "status": 200, "seconds": 0, "bytes": 1}
+
+    def status(self, doc=None):
+        return self.X.status(self.DOC if doc is None else doc, self.OK, self.AT)
+
+    def test_a_current_status_is_carried_with_each_level_in_words(self):
+        st = self.status()
+        sw = ai.build_swx(st)
+        self.assertEqual((sw["state"], sw["as_of"], sw["age_hours"]), ("current", "2026-12-10T20:10:00Z", 0.3))
+        self.assertEqual(sw["max_age_hours"], self.X.CONFIG["max_age_hours"])
+        for k in ("summary", "voice", "collected_by", "source"):
+            self.assertEqual(sw[k], st[k], k)
+        self.assertEqual([sw["scales"][s]["now"] for s in "GRS"], [0, 1, 0])
+        self.assertEqual(sw["scales"]["G"]["text"], "below G1, the lowest level of NOAA's geomagnetic storm scale")
+        self.assertEqual(sw["scales"]["R"]["text"], "R1 (minor) on NOAA's radio blackout scale")
+        self.assertEqual(sw["scales"]["S"]["scale"], "solar radiation storm")
+        self.assertEqual(sw["scales"]["G"]["forecast"], st["scales"]["G"]["forecast"])
+        self.assertEqual(sw["advisories"], st["advisories"])
+        self.assertEqual([a["centre"] for a in sw["advisories"]["in_force"]], ["ACFJ"])
+        self.assertEqual(sw["effects"], self.DOC["effects"])      # quoted, never rewritten
+        self.assertEqual(sw["credits"], st["credits"])
+        self.assertNotIn("fetch", sw)
+
+    def test_a_part_not_read_stays_not_read(self):
+        doc = json.loads(json.dumps(self.DOC))
+        doc["sources"][0]["stale"] = True
+        sw = ai.build_swx(self.status(doc))
+        self.assertTrue(all(set(sw["scales"][s]) == {"unread"} for s in "GRS"))
+        self.assertEqual(set(sw["advisories"]), {"unread"})
+        self.assertEqual(sw["stale_sources"], ["noaa-swpc"])
+
+    def test_no_reading_carries_the_reason_and_no_levels(self):
+        sw = ai.build_swx(self.X.status(None, {"ok": False, "error": "HTTPError: 404"}, self.AT))
+        self.assertEqual(sw["state"], "none")
+        self.assertIn("404", sw["why"])
+        self.assertTrue(sw["summary"].startswith("No current space weather reading"))
+        for k in ("scales", "advisories", "effects", "credits"):
+            self.assertNotIn(k, sw)
+        self.assertIsNone(sw["as_of"])
+        self.assertIsNone(sw["age_hours"])
+
+    def test_a_build_with_no_status_says_it_was_not_read(self):
+        for missing in (None, {}, [], "x", {"state": "quiet"}):
+            sw = ai.build_swx(missing)
+            self.assertEqual((sw["state"], sw["why"]), ("none", ai.SWX_NOT_BUILT), missing)
+            self.assertEqual(sw["summary"], f"No current space weather reading: {ai.SWX_NOT_BUILT}.")
+            self.assertNotIn("scales", sw)
+        today, health = bus()
+        reg = snap.kittips.registry()
+        self.assertEqual(ai.build_programs(reg, health, today, NOW)["space_weather"]["state"], "none")
+        self.assertEqual(ai.build_programs(reg, health, today, NOW, None, self.status())["space_weather"]["state"],
+                         "current")
+
+    def test_main_carries_the_status_and_each_items_reading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            now, out = "2026-10-31T20:30:00Z", Path(tmp) / "out"
+            swx = Path(tmp) / "current.json"
+            swx.write_text(json.dumps(self.DOC | {"generated": "2026-10-31T20:10:00Z"}), encoding="utf-8")
+            args = ["--data", str(out), "--verdict", str(FIX / "verdict"), "--now", now]
+            with redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(snap.main(["--fixtures", str(FIX), "--out", str(out), "--now", now, "--swx", str(swx),
+                                            "--ended-out", str(Path(tmp) / "ended")]), 0)
+                self.assertEqual(ai.main(args), 0)
+            self.assertIn("space weather: current", said.getvalue())
+            programs = json.loads((out / "agent" / "programs.json").read_text(encoding="utf-8"))
+            status = json.loads((out / "swx.json").read_text(encoding="utf-8"))
+            self.assertEqual(programs["space_weather"]["state"], "current")
+            self.assertEqual(programs["space_weather"]["summary"], status["summary"])
+            self.assertFalse((out / "agent" / "swx.json").exists(), "carried in programs.json, not a file of its own")
+            # every reading the build put beside an item is in that item's shard, unchanged, for get_item
+            today = json.loads((out / "today.geojson").read_text(encoding="utf-8"))
+            beside = {f["properties"]["id"]: f["properties"]["cop_swx"] for f in today["features"]
+                      if "cop_swx" in f["properties"]}
+            self.assertTrue(beside)
+            shards = {}
+            for p in (out / "agent" / "items").glob("*.json"):
+                shards.update(json.loads(p.read_text(encoding="utf-8"))["items"])
+            self.assertEqual({i: f["properties"]["cop_swx"] for i, f in shards.items() if "cop_swx" in f["properties"]},
+                             beside)
+            # the same data with no status file (as built before space weather was read), or an unreadable one
+            for spoil in (lambda p: p.unlink(), lambda p: p.write_text("{not json", encoding="utf-8")):
+                (out / "swx.json").write_text(json.dumps(status), encoding="utf-8")
+                spoil(out / "swx.json")
+                with redirect_stdout(io.StringIO()) as said:
+                    self.assertEqual(ai.main(args), 0)
+                self.assertIn("space weather: none", said.getvalue())
+                programs = json.loads((out / "agent" / "programs.json").read_text(encoding="utf-8"))
+                self.assertEqual(programs["space_weather"]["why"], ai.SWX_NOT_BUILT)
+                self.assertTrue(programs["programs"])
+
+
 class Verdict(unittest.TestCase):
     def test_all_parts_fresh(self):
         v = ai.build_verdict(verdict_docs(), {}, None, NOW)

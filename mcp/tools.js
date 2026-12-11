@@ -117,6 +117,100 @@ function busEnvelope(index, now) {
   };
 }
 
+// --- space weather ---------------------------------------------------------------------------------------------------
+
+// Noisefloor collects space weather once for the suite; COP's build reads that one file (tools/swx.py) and
+// tools/agent_index.py carries the status in programs.json as `space_weather`. Here it is only laid out and dated.
+// The rule, as tools/swx.py states it in the status (`voice`); used when a build carried no status at all.
+export const SWX_RULE =
+  "Space weather is shown as measured: NOAA's levels are NOAA's classification, forecasts are labelled forecasts, " +
+  "and a reading beside an item is never given as the item's cause.";
+export const SWX_COLLECTED_BY = "Noisefloor, The Intelligence Company";
+const SWX_NOTE =
+  "Collected by Noisefloor from NOAA SWPC, the ICAO space weather centres and ESA; COP reads Noisefloor's one file. " +
+  "noaa_scales_now is NOAA's own classification at as_of on its G (geomagnetic storm), R (radio blackout) and S " +
+  "(solar radiation storm) scales, level 0 to 5 (0 is below the scale's lowest level): quote a level as NOAA's. " +
+  "noaa_forecast is NOAA's forecast for the next 3 UTC days (G: the highest level and Kp expected that day; R and " +
+  "S: NOAA's probabilities in percent): call it a forecast, never an observation. icao_advisories lists the ICAO " +
+  "space weather advisories in force with the centre that issued each (status forecast marks one issued as a " +
+  "forecast). effects are quoted exactly as Noisefloor's file gives them. A part marked not_read has no current " +
+  "reading, which is never the same as quiet. get_item gives what was measured in one item's own hours.";
+const SWX_NONE_NOTE =
+  "No current reading: space weather was not read, or the last reading is too old to give as current. This says " +
+  "nothing about conditions, so never report it as quiet, calm or level 0.";
+const SWX_FORECAST_LABEL = "NOAA's forecast for the next 3 UTC days: a forecast, not an observation.";
+export const SWX_BESIDE_NOTE =
+  "space_weather_in_its_hours (null for a kind of item COP puts none beside) is the space weather measured in " +
+  "this item's own hours: NOAA's planetary Kp and the G level NOAA gives it, and the ICAO advisories that covered " +
+  "those hours. basis says what it rests on: observed, estimated (NOAA's values not yet final), forecast (NOAA's " +
+  "forecast for an item still ahead: call it a forecast) or none (no reading for those hours, which is never the " +
+  "same as quiet). It is a fact beside the item: never present it as the item's cause.";
+
+function swxNone(doc, why, now) {
+  const asOf = (doc && doc.as_of) || null;
+  return {
+    state: "none",
+    reading: "no current reading",
+    why,
+    as_of: asOf,
+    age_hours: asOf ? ageHours(asOf, now) : null,
+    summary: `No current space weather reading: ${why}.`,
+    note: SWX_NONE_NOTE,
+    collected_by: (doc && doc.collected_by) || SWX_COLLECTED_BY,
+    source: (doc && doc.source) || null,
+    rule: (doc && doc.voice) || SWX_RULE,
+  };
+}
+
+// doc: programs.json's `space_weather` (absent in data built before it was carried). The build judges the reading
+// current when Noisefloor's file is at most max_age_hours old; the same line is held again at the time of the call,
+// since the snapshot itself can be hours old: an old reading is no current reading, never the level "now".
+export function spaceWeather(doc, now) {
+  if (!doc || typeof doc !== "object") return swxNone(null, "this snapshot carries no space weather status", now);
+  if (doc.state !== "current") return swxNone({ ...doc, as_of: null }, doc.why || "the build gave no reason", now);
+  const age = ageHours(doc.as_of, now);
+  if (age === null) return swxNone({ ...doc, as_of: null }, "the reading does not say when it was made", now);
+  const max = Number.isFinite(doc.max_age_hours) ? doc.max_age_hours : null;
+  if (max !== null && age > max) {
+    return swxNone(doc, `the last reading was made ${age} hours ago; over ${max} hours reads as no current ` +
+      "reading, never as quiet", now);
+  }
+  const scales = doc.scales || {};
+  const levels = {};
+  const forecast = { label: SWX_FORECAST_LABEL };
+  for (const s of ["G", "R", "S"]) {
+    const b = scales[s];
+    if (!b || typeof b !== "object" || "unread" in b || !Number.isInteger(b.now)) {
+      const why = (b && b.unread) || "the status does not carry it";
+      levels[s] = { not_read: why };
+      forecast[s] = { not_read: why };
+      continue;
+    }
+    const { now: level, forecast: rows, ...rest } = b;
+    levels[s] = { level, ...rest };
+    forecast[s] = Array.isArray(rows) ? rows : [];
+  }
+  const adv = doc.advisories || {};
+  return {
+    state: "current",
+    reading: "current",
+    as_of: doc.as_of,
+    age_hours: age,
+    summary: doc.summary ?? null,
+    note: SWX_NOTE,
+    collected_by: doc.collected_by || SWX_COLLECTED_BY,
+    source: doc.source ?? null,
+    noaa_scales_now: levels,
+    noaa_forecast: forecast,
+    icao_advisories: Array.isArray(adv.in_force)
+      ? { in_force: adv.in_force }
+      : { not_read: adv.unread || "the status does not carry them" },
+    effects: doc.effects || {},
+    credits: Array.isArray(doc.credits) ? doc.credits : [],
+    rule: doc.voice || SWX_RULE,
+  };
+}
+
 // --- suite_status ---------------------------------------------------------------------------------------------------
 
 export function suiteStatus(programs, now) {
@@ -133,8 +227,10 @@ export function suiteStatus(programs, now) {
       "its scripts or draw its map, whatever its data says; null means the check does not cover that page or was " +
       "not readable at COP's last build. in_cop.refresh is the program's expected schedule (every_hours, runs, UTC " +
       "start times), its last update as COP read it and status: on_time, or late when the last update is more than " +
-      "late_after_hours old at COP's build (a run missed), or not_read; the same table is on the page /refresh.html.",
+      "late_after_hours old at COP's build (a run missed), or not_read; the same table is on the page /refresh.html. " +
+      "space_weather is the space weather status Noisefloor collects for the suite (its own note says how to quote it).",
     page_check: programs.page_check ?? null,
+    space_weather: spaceWeather(programs.space_weather, now),
     programs: programs.programs.map((p) => ({
       id: p.id,
       name: p.name,
@@ -428,14 +524,19 @@ export function getItem(index, shardDoc, id, now, lanes = null) {
     );
   }
   const prog = index.programs[row.program] || {};
+  // COP's build puts `cop_swx` on the kinds of item space weather can bear on (tools/swx.py); it is given beside
+  // the item under its own name, as stored, and stays in the item's properties too.
+  const swx = feature.properties && feature.properties.cop_swx;
   return {
     ...busEnvelope(index, now),
     stale: row.stale,
     program: { id: row.program, name: prog.name ?? null, state: prog.state ?? null, licence: prog.licence ?? null },
     note:
       "properties.sources lists every source with its publisher, licence and grade; cite them. " +
-      "Feed contract: https://github.com/metacog-osint/tic-doctrine (tic-feed/2). " + MEASURED_NOTE,
+      "Feed contract: https://github.com/metacog-osint/tic-doctrine (tic-feed/2). " + MEASURED_NOTE + " " +
+      SWX_BESIDE_NOTE,
     item: feature,
+    space_weather_in_its_hours: swx && typeof swx === "object" ? swx : null,
     lane_record: laneLine(lanes, row.program, id),
     same_topic_in_other_layers: sameTopic(index, row, now),
     attribution: attributionFor(index, [row.program]),
