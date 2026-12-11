@@ -63,7 +63,7 @@
 
   <nav class="doc-toc" aria-label="On this page">
     <a href="#picks">Picks</a> · <a href="#direction">Direction of concern</a> · <a href="#strength">Strength rules</a> · <a href="#freshness">Freshness and expiry</a>
-    · <a href="#triage">Outage triage</a> · <a href="#three">Three signals</a> · <a href="#sources">Where the rules live</a>
+    · <a href="#triage">Outage triage</a> · <a href="#three">Three signals</a> · <a href="#swx">Space weather</a> · <a href="#sources">Where the rules live</a>
   </nav>
 
   <section id="picks" aria-labelledby="picks-h">
@@ -148,6 +148,9 @@
         for that source.</li>
       <li><strong>Expiry.</strong> An item past its own valid-until time stops standing out: it leaves the default
         view, shows where routine items show, and its card says "Expired" with the time.</li>
+      <li><strong>Items on a faster clock.</strong> Noisefloor publishes its space weather items every hour and its
+        interference items once a day. The hourly items are left out of Noisefloor's age, so they cannot make a
+        day-old feed read fresh. They are stored, shown and counted like any other item.</li>
     </ul>
     <div class="doc-table-wrap"><table class="doc-table" id="fresh-table">
       <caption>Each program's windows and its state now <span class="live-tag">live</span></caption>
@@ -422,14 +425,86 @@
       is; it is not a measurement and adds nothing to any tier, pick or direction.</p>
   </section>
 
+  <section class="doc-box" id="swx" aria-labelledby="swx-h">
+    <h2 id="swx-h">Space weather</h2>
+    <p>Space weather is what the Sun's activity does near the Earth: bursts of radiation and disturbances of the
+      Earth's magnetic field that can degrade satellite navigation, radio, satellites and power systems. COP shows it
+      in two places: one line on the picture, and a reading beside the kinds of item it can bear on.</p>
+    <ul>
+      <li><strong>One file, collected by Noisefloor.</strong> Noisefloor collects space weather once for every program
+        and publishes it as one file. COP reads that one file in each build and reads no source behind it. The line
+        names each publisher as the file names it: NOAA's Space Weather Prediction Center and the others listed
+        there.</li>
+      <li><strong>Read like a feed.</strong> A file that cannot be read, that is over 3 hours old, or that rests on a
+        source it marks stale reads as "no current reading" with the reason, never as quiet. So does a file in another
+        format, with no time of its own, or dated in the future. When the file marks one source stale, the levels that
+        rest on that source read "not read"; when the file does not say which levels those are, all of them do. A
+        failed read never stops the build.</li>
+      <li><strong>Levels are NOAA's.</strong> G (geomagnetic storm), R (radio blackout) and S (solar radiation storm)
+        are NOAA's three scales, each from 1 (minor) through 2 (moderate), 3 (strong) and 4 (severe) to 5 (extreme).
+        COP shows the level the file gives. For past hours it takes the G level from NOAA's own thresholds on the
+        planetary Kp index, a 0 to 9 measure of how disturbed the Earth's magnetic field is, given for each 3-hour
+        window: Kp 5 is G1, Kp 6 is G2, Kp 7 is G3, Kp 8 is G4 and Kp 9 is G5. A value between two whole numbers takes
+        the lower one's level, so Kp 7.33 is G3. Under Kp 5 there is no storm level, and COP says "below G1".</li>
+      <li><strong>Forecasts are labelled forecasts.</strong> NOAA's forecast covers the next 3 days. Each is a UTC
+        day, midnight to midnight UTC, and is never moved to the reader's time zone. It is shown as NOAA's forecast:
+        the highest G level NOAA expects, and NOAA's chance of a radio blackout and of a solar radiation storm. An
+        ICAO advisory issued as a forecast says so.</li>
+      <li><strong>ICAO advisories.</strong> The International Civil Aviation Organization (ICAO) has named space
+        weather centres that issue advisories for aviation, on satellite navigation, HF radio, satellite
+        communications and radiation. The line lists the advisories whose own period holds at the build and that the
+        centre has not ended, each with its issuing centre.</li>
+      <li><strong>Effects are quoted.</strong> The lines that say what the levels affect are Noisefloor's, written
+        from NOAA's and ICAO's words. COP prints them exactly as the file gives them.</li>
+      <li><strong>Beside an item: its own hours.</strong> The reading on a card is what was measured in the item's own
+        hours: from its event start to its event end, or to its data time while it has no end. An item dated by day
+        only covers its whole UTC day, and a launch is read at its launch time. COP takes the 3-hour Kp windows that
+        meet those hours and gives the highest Kp among them with NOAA's G level for it. For satellite navigation and
+        satellite communications items it also lists the ICAO advisories on that effect whose period covers those
+        hours. Values NOAA has not made final are called estimates. Hours outside the file's 7-day Kp record get no
+        reading, and an item whose period runs past the record says its reading covers only the part the record holds.
+        For an item still ahead the reading is NOAA's forecast for its UTC day, labelled a forecast; past the 3
+        forecast days there is none.</li>
+      <li><strong>Never the cause.</strong> A reading beside an item says what was measured in the same hours. It is
+        never given as the item's cause, and it changes no tier, strength or pick: the picks are made before the
+        reading is added.</li>
+      <li><strong>The time on the line.</strong> "As of" is the time Noisefloor made the file, shown in the reader's
+        time zone. The age rule is applied when COP builds, about every two hours, so the line always carries that
+        time.</li>
+    </ul>
+    <h3>The items that carry a reading, and why</h3>
+    <ul>
+      <li><strong>GPS interference, spoofing and scintillation readings (Noisefloor).</strong> A geomagnetic storm or
+        ionospheric scintillation can degrade satellite navigation over a wide area in the same hours as interference
+        from a transmitter, so a reader needs both beside each other.</li>
+      <li><strong>AIS gaps near subsea cables and pipelines (Wake).</strong> A ship's AIS position comes from
+        satellite navigation, and satellites receive many AIS reports; both can be disturbed by space weather in the
+        hours of a gap.</li>
+      <li><strong>Satellite internet providers' own status reports (Blackout).</strong> Satellite links and the
+        spacecraft that carry them are exposed to geomagnetic storms and solar radiation storms.</li>
+      <li><strong>Internet and power outages (Blackout).</strong> NOAA's geomagnetic storm scale lists power system
+        effects from its higher levels, so the level measured in an outage's hours belongs beside it.</li>
+      <li><strong>Orbit changes, GEO relocations and reentries (Orbit).</strong> A geomagnetic storm heats the upper
+        atmosphere and raises drag on low satellites, which changes orbits and moves reentry times without any command
+        from the ground.</li>
+      <li><strong>Scheduled and flown launches (Launch).</strong> Launch operators watch space weather for radiation
+        and for drag on newly released satellites. For a launch still ahead, COP shows NOAA's forecast for that UTC
+        day, labelled a forecast.</li>
+    </ul>
+    <p>No item kind in COP is marked as depending on HF radio today, so none carries an HF reading; the status line
+      gives NOAA's radio blackout level (R) for the whole picture.</p>
+  </section>
+
   <section id="sources" aria-labelledby="sources-h">
     <h2 id="sources-h">Where the rules live</h2>
     <p>COP's code is public at <a href="https://github.com/metacog-osint/cop">github.com/metacog-osint/cop</a>. The
       rules on this page are in <code>tools/snapshot.py</code> (picks, strength, freshness),
       <code>config/programs.json</code> (each program's rule and windows, from the suite registry),
-      <code>tools/triage.py</code> and <code>tools/triage_rates.py</code> (outage triage and its base rates) and
-      <code>tools/three_signal.py</code> (the three-signal join). The machine-readable versions of the live figures are
-      <a href="data/triage.json">triage.json</a>, <a href="data/three-signal.json">three-signal.json</a> and
+      <code>tools/triage.py</code> and <code>tools/triage_rates.py</code> (outage triage and its base rates),
+      <code>tools/three_signal.py</code> (the three-signal join) and <code>tools/swx.py</code> with
+      <code>config/swx.json</code> (space weather). The machine-readable versions of the live figures are
+      <a href="data/triage.json">triage.json</a>, <a href="data/three-signal.json">three-signal.json</a>,
+      <a href="data/swx.json">swx.json</a> and
       <a href="data/health.json">health.json</a>; AI agents get the same through COP's MCP server at
       <code>/mcp</code>. Every data file is described in <a href="openapi.json">openapi.json</a> (OpenAPI 3.1).
       Access is keyless: no key, account or sign-in.</p>

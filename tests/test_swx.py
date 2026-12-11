@@ -134,6 +134,9 @@ class Reading(unittest.TestCase):
                       data_as_of="2026-12-10T20:00:00Z"))
         self.assertEqual((r["basis"], r["g"], r["day"]), ("forecast", 1, "2026-12-11"))
         self.assertIn("A forecast, not an observation", r["text"])
+        self.assertIn("up to G1 (minor)", r["text"])
+        calm = read(item("launch:upcoming:ll2:abf", "launch", event_start="2026-12-12T03:10:00Z"))
+        self.assertIn("geomagnetic activity below G1", calm["text"])      # no level forecast: said as NOAA's forecast
         far = read(item("launch:upcoming:ll2:abd", "launch", event_start="2026-12-20T03:10:00Z"))
         self.assertEqual(far["basis"], "none")
         flown = read(item("launch:flown:ll2:abe", "launch", event_start="2026-12-09T04:00:00Z",

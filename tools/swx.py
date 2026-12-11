@@ -387,8 +387,8 @@ def reading(props, rule, doc, st, now, windows=None, adv=None):
                                                    "and NOAA's 3-day forecast in the file does not cover that day."}
         g = int(row["max"])
         return out | {"basis": "forecast", "g": g, "kp_max": row.get("kp_max"), "day": row["day"],
-                      "text": f"NOAA's forecast for {row['day']} (UTC), the day of this item: geomagnetic activity up "
-                              f"to {level_words('G', g)}. A forecast, not an observation."}
+                      "text": f"NOAA's forecast for {row['day']} (UTC), the day of this item: geomagnetic activity "
+                              f"{'up to ' if g else ''}{level_words('G', g)}. A forecast, not an observation."}
     windows = kp_windows(doc) if windows is None else windows
     if "unread" in g_block or not windows:
         return out | {"basis": "none", "text": "No space weather reading for this item's hours: the planetary Kp "
