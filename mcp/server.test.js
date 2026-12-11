@@ -311,3 +311,65 @@ test("the help page and the instructions say access is keyless and point to the 
   assert.match(INSTRUCTIONS, /Access is keyless/);
   assert.match(INSTRUCTIONS, /data_gaps/);
 });
+
+test("space weather: suite_status gives the reading, get_item what was measured in an item's hours, and the rule is stated", async () => {
+  const c = await client();
+  const status = body(await c.callTool({ name: "suite_status", arguments: {} }));
+  assert.equal(status.space_weather.state, "current");
+  assert.equal(status.space_weather.noaa_scales_now.R.level, 1);
+  assert.equal(status.space_weather.icao_advisories.in_force[0].centre, "ACFJ");
+  assert.ok(!status.data_gaps.some((g) => g.domain === "space_weather"), "a current reading is no gap");
+  const item = body(await c.callTool({ name: "get_item", arguments: { id: "blackout:outage:tn:2026-10-30T20" } }));
+  assert.equal(item.space_weather_in_its_hours.basis, "observed");
+  assert.deepEqual(item.space_weather_in_its_hours, item.item.properties.cop_swx);
+  const other = body(await c.callTool({ name: "search_items", arguments: { program: ["vigil"], limit: 1 } })).items[0];
+  assert.equal(body(await c.callTool({ name: "get_item", arguments: { id: other.id } })).space_weather_in_its_hours, null);
+  const health = JSON.parse((await c.readResource({ uri: "cop://status/source-health" })).contents[0].text);
+  assert.equal(health.space_weather.state, "current");
+
+  const { tools } = await c.listTools();
+  const described = Object.fromEntries(tools.map((t) => [t.name, t.description]));
+  assert.match(described.suite_status, /space_weather.*a forecast.*no current reading/);
+  assert.match(described.get_item, /space_weather_in_its_hours.*never its cause/);
+  for (const text of [INSTRUCTIONS, (await c.readResource({ uri: "cop://guide/voice-rule" })).contents[0].text]) {
+    assert.match(text, /collected once for the suite by Noisefloor from NOAA SWPC, the ICAO space weather centres and ESA/);
+    assert.match(text, /NOAA's classification: quote it as NOAA's/);
+    assert.match(text, /A forecast is called a forecast/);
+    assert.match(text, /never present it as the item's cause/);
+    assert.match(text, /never report it as quiet/);
+  }
+  await c.close();
+});
+
+test("a snapshot with no space weather status answers \"no current reading\", not an error and not quiet", async () => {
+  const base = makeData(diskAssets(dir));
+  const { space_weather: _dropped, ...older } = await base.programs();
+  const h = makeHandler({ ...base, programs: async () => older }, clock);
+  const transport = new StreamableHTTPClientTransport(new URL("https://cop.test/mcp"), {
+    fetch: (url, init) => h.fetch(new Request(url, init)),
+  });
+  const c = new Client({ name: "cop-test", version: "0" });
+  await c.connect(transport);
+  const status = body(await c.callTool({ name: "suite_status", arguments: {} }));
+  assert.deepEqual([status.space_weather.state, status.space_weather.reading], ["none", "no current reading"]);
+  assert.match(status.space_weather.why, /carries no space weather status/);
+  assert.equal(status.space_weather.noaa_scales_now, undefined);
+  assert.ok(status.programs.length > 0, "the rest of the status stands");
+  const gap = status.data_gaps.find((g) => g.domain === "space_weather");
+  assert.equal(gap.state, "absent");
+  assert.match(gap.note, /never a reading of quiet/);
+  const search = body(await c.callTool({ name: "search_items", arguments: { limit: 1 } }));
+  assert.ok(!search.data_gaps.some((g) => g.domain === "space_weather"), "only the tool that carries it names the gap");
+  await c.close();
+  // The same reading asked for four hours later is too old to give as current: a stale gap, with its time.
+  const late = makeHandler(base, () => NOW + 4 * 3600 * 1000);
+  const c2 = new Client({ name: "cop-test", version: "0" });
+  await c2.connect(new StreamableHTTPClientTransport(new URL("https://cop.test/mcp"), {
+    fetch: (url, init) => late.fetch(new Request(url, init)),
+  }));
+  const aged = body(await c2.callTool({ name: "suite_status", arguments: {} }));
+  assert.equal(aged.space_weather.state, "none");
+  assert.deepEqual(aged.data_gaps.filter((g) => g.domain === "space_weather").map((g) => [g.state, g.data_as_of]),
+    [["stale", "2026-10-31T20:10:00Z"]]);
+  await c2.close();
+});

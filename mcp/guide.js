@@ -6,6 +6,16 @@
 // named instead of read as "nothing found".
 
 import * as z from "zod";
+import { spaceWeather } from "./tools.js";
+
+// How space weather is reported; the server's instructions and the voice rule both carry this one paragraph.
+export const SPACE_WEATHER_RULE =
+  "Space weather is collected once for the suite by Noisefloor from NOAA SWPC, the ICAO space weather centres and " +
+  "ESA; COP reads that one file (suite_status gives it as space_weather). A level on NOAA's G, R or S scale is " +
+  "NOAA's classification: quote it as NOAA's. A forecast is called a forecast. The reading beside an item " +
+  "(get_item's space_weather_in_its_hours) is what was measured in that item's own hours: never present it as the " +
+  "item's cause. \"No current reading\" (state none, basis none or a part marked not_read) means space weather " +
+  "was not read or the reading is too old: never report it as quiet.";
 
 export const VOICE_RULE = `# COP's voice rule
 
@@ -25,6 +35,7 @@ COP reports measurements, not conclusions.
    say when anything is stale or named in data_gaps.
 7. Absence is not evidence. A program that is stale or absent (data_gaps) has no current data: say so, and never
    read it as "nothing happened".
+8. ${SPACE_WEATHER_RULE}
 `;
 
 export const GLOSSARY = `# COP glossary
@@ -55,6 +66,10 @@ export const GLOSSARY = `# COP glossary
 - **data_gaps**: on every tool result, the domains that result could not read in full: a program that is stale or not
   in the snapshot, or a COP file that was not built. An empty list means none.
 - **US-person label** (us_person_data): whether an item names US organizations or individuals.
+- **Space weather reading**: NOAA's levels on its G (geomagnetic storm), R (radio blackout) and S (solar radiation
+  storm) scales, NOAA's 3-day forecast and the ICAO space weather advisories in force, as Noisefloor collects them.
+  Beside an item it is what was measured in that item's own hours (planetary Kp, the G level NOAA gives it), never
+  the item's cause. No current reading means not read, never quiet.
 `;
 
 // --- data_gaps ------------------------------------------------------------------------------------------------------
@@ -69,9 +84,17 @@ const FILE_LABELS = {
 };
 
 // need: { programs: string[] | null (null: every program in the snapshot) | undefined (none), files: string[],
-// verdict: string[] (parts of verdict.json) }.
-export async function dataGaps(data, need) {
+// verdict: string[] (parts of verdict.json), spaceWeather: true when the result carries the space weather status }.
+export async function dataGaps(data, need, now = Date.now()) {
   const gaps = [];
+  if (need.spaceWeather) {
+    const programs = await data.programs().catch(() => null);
+    const sw = spaceWeather(programs && programs.space_weather, now);
+    if (sw.state !== "current") {
+      gaps.push({ domain: "space_weather", state: sw.as_of ? "stale" : "absent", data_as_of: sw.as_of,
+        note: `No current space weather reading: ${sw.why}. That is no reading at all, never a reading of quiet.` });
+    }
+  }
   if (need.programs !== undefined) {
     const index = await data.index();
     const progs = index.programs || {};
