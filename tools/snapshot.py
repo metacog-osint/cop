@@ -40,6 +40,7 @@ from tic_doctrine import lint as kitlint  # noqa: E402
 from tic_doctrine import tips as kittips  # noqa: E402
 import memory as mem_tool  # noqa: E402
 import rarity as rarity_tool  # noqa: E402
+import swx as swx_tool  # noqa: E402
 
 CONFIG = json.loads((ROOT / "config" / "programs.json").read_text(encoding="utf-8"))
 # Each program's name, family, feed, site and freshness windows come from the suite registry in the doctrine kit
@@ -610,9 +611,14 @@ def build(feeds, reports, previous, now):
             all_dropped += [{"id": i["properties"]["id"], "program": pid, "index": None,
                              "reason": f"the same launch as Launch's {same_launch[i['properties']['id']]}, shown instead"}
                             for i in gave_way]
-        newest = max((t for t in (not_future(utc(i.get("properties", {}).get("data_as_of")), now) for i in items)
+        # Items a program publishes on a faster clock than its main data (config "freshness_skip_prefix": Noisefloor's
+        # hourly space weather items beside its daily interference items) are left out of the program's freshness, so
+        # they cannot make a day-old feed read fresh. They are stored, shown and counted like any item.
+        skip = tuple(prog.get("freshness_skip_prefix") or ())
+        clocked = [i for i in items if not (skip and str(i["properties"].get("id") or "").startswith(skip))]
+        newest = max((t for t in (not_future(utc(i.get("properties", {}).get("data_as_of")), now) for i in clocked)
                       if t), default=None)
-        covered = max((c for c in (covered_until(i.get("properties") or {}, now) for i in items) if c), default=None)
+        covered = max((c for c in (covered_until(i.get("properties") or {}, now) for i in clocked) if c), default=None)
         made = not_future(utc(feed.get("generated_at")), now) if feed is not None else None
         newest_item = covered     # from the items alone, whatever the feed's own time says (suite_watch reads it)
         if made and prog.get("freshness") == "feed":
@@ -935,6 +941,8 @@ def main(argv=None):
                                           "(tools/dropped.py keeps them with the ledger); removed when there are none")
     ap.add_argument("--now", help="pretend the time is this ISO UTC instant (tests)")
     ap.add_argument("--dead", action="append", default=[], help="treat this program's feed as failed (tests)")
+    ap.add_argument("--swx", help="read this copy of Noisefloor's space weather file (contract nf-swx/1) instead of "
+                                  "fetching it; with --fixtures and no --swx, space weather is not read at all")
     ap.add_argument("--memory", help="COP's memory from the last build (memory.json.gz), read only, for each item's "
                                      "comparable rarity; without it, items say COP's history was not read")
     a = ap.parse_args(argv)
@@ -957,7 +965,19 @@ def main(argv=None):
     counts = rarity_tool.add(today["features"], mem, {p["id"]: p["name"] for p in CONFIG["programs"]}, mem_tool.key)
     print(f"rarity: {counts['cop']} from COP's history, {counts['program']} the program's own, {counts['none']} none"
           + ("" if mem is not None else " (COP's memory was not read)"))
+    # Space weather (tools/swx.py): Noisefloor's one file for the suite, read like a feed. A failed or old read gives
+    # "no current reading", never quiet, and never fails the build. The reading goes beside the items whose kinds
+    # config/swx.json lists; it changes no tier, strength or pick (the picks above are already made).
+    swx_doc, swx_rep = (swx_tool.read_local(a.swx) if a.swx else
+                        ((None, None) if a.fixtures else swx_tool.fetch(swx_tool.CONFIG["url"])))
+    swx_status = swx_tool.status(swx_doc, swx_rep, now)
+    swx_counts = swx_tool.add(today["features"], swx_doc, swx_status, now)
+    health["swx"] = swx_tool.health(swx_status)
+    if swx_rep is not None:
+        today["cop_swx"] = {"state": swx_status["state"], "as_of": swx_status["as_of"], "file": "swx.json"}
+    print(f"space weather: {swx_status['summary']} Beside items: {swx_counts or 'none'}")
     out = Path(a.out)
+    write_json(out / "swx.json", swx_status, compact=False)
     write_json(out / "today.geojson", today)
     write_json(out / "picks.json", picks, compact=False)
     write_json(out / "health.json", health, compact=False)

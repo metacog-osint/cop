@@ -86,6 +86,10 @@ try { direction = await getJSON("data/direction.json"); } catch { direction = nu
 // Lane records: each lane's counts, from the locked lane log. The picture stands without them too.
 let lanes = null;
 try { lanes = await getJSON("data/lanes.json"); } catch { lanes = null; }
+// Space weather (tools/swx.py): the status the build writes from Noisefloor's one file for the suite. A build from
+// before that file has none, and the page then shows no space weather line at all.
+let swx = null;
+try { swx = await getJSON("data/swx.json"); } catch { swx = null; }
 // The lane an item belongs to (mirrors tools/lane_log.py lane_for): prefix lanes before a program's catch-all.
 function laneFor(program, id) {
   for (const lane of (lanes && lanes.lanes) || []) {
@@ -598,6 +602,8 @@ function renderCard(f) {
     }
   }
   card.append(facts);
+  const sw = swxItemBlock(p);
+  if (sw) card.append(sw);
   const tg = tagsBlock(p);
   if (tg) card.append(tg);
   const st = sameTopicBlock(p);
@@ -804,6 +810,7 @@ function renderPanel() {
   renderTriage();
   renderThreeSignal();
   renderHormuzStream();
+  renderSwx();
   renderHealth();
   renderBar();
   renderCredits();
@@ -1133,6 +1140,133 @@ function renderHormuzStream() {
   $("hormuz-stream-foot").replaceChildren(
     ...Object.values(hormuzStream.limits).map((t) => h("p", { class: "tri-caveat", text: t })),
     h("p", { class: "tri-rate", text: `Sources: ${hormuzStream.credit.transits}; ${hormuzStream.credit.reports}.` }));
+}
+// ---------------------------------------------------------------- space weather (tools/swx.py, data/swx.json)
+// The line under "Today" and the reading beside an item. Rules kept here: a level is NOAA's and is shown as NOAA's; a
+// forecast is labelled a forecast; the effect lines are printed exactly as the file gives them; and a file or a block
+// that was not read says so with the reason. Missing data is never shown as a level.
+const SWX_SCALES = { G: "geomagnetic storm", R: "radio blackout", S: "solar radiation storm" };
+const SWX_EFFECTS = { gnss: "Satellite navigation (GNSS)", hf: "HF radio", satcom: "Satellite communications",
+  spacecraft: "Spacecraft", power: "Power systems", aviation: "Aviation", radiation: "Radiation" };
+// The centres ICAO (the UN's civil aviation agency) has named to issue space weather advisories, by the code an
+// advisory carries, and the advisory's own words for what is affected, how strongly and where.
+const SWX_CENTRES = { ACFJ: "the Australia, Canada, France and Japan consortium",
+  PECASUS: "the Pan-European Consortium for Aviation Space Weather User Services",
+  SWPC: "NOAA's Space Weather Prediction Center", CRC: "the China and Russia consortium" };
+const SWX_ADVISORY = { GNSS: "satellite navigation", "HF COM": "HF radio", SATCOM: "satellite communications",
+  RADIATION: "radiation at flight altitudes" };
+const SWX_INTENSITY = { MOD: "moderate", SEV: "severe" };
+const SWX_AREAS = { HNH: "high northern latitudes", MNH: "middle northern latitudes", EQN: "equatorial latitudes, north",
+  EQS: "equatorial latitudes, south", MSH: "middle southern latitudes", HSH: "high southern latitudes",
+  "DAYLIGHT SIDE": "the sunlit side of the Earth" };
+const swxWord = (table, v) => (table[v] ? `${v} (${table[v]})` : String(v));
+function swxArea(area) {
+  const parts = String(area).match(/DAYLIGHT SIDE|\S+/g) || [];
+  const words = parts.map((t) => SWX_AREAS[t]);
+  return words.length && words.every(Boolean) ? `${area} (${words.join("; ")})` : String(area);
+}
+// A forecast day is a UTC day, so it is written as its UTC date and never moved to the viewer's zone.
+function swxDay(day) {
+  const d = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? String(day)
+    : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+}
+// One scale on the line: the level and its plain name. Why a scale was not read is given under the fold.
+function swxScaleRow(s, b) {
+  if (!b || b.unread) return h("li", {}, h("b", { text: s }), h("span", { text: `${SWX_SCALES[s]}: not read` }));
+  return h("li", {}, h("b", { text: `${s}${b.now}` }),
+    h("span", { text: `${SWX_SCALES[s]}: ${b.now ? `${b.name || "level"} (level ${b.now} of 5)` : "below level 1"}` }));
+}
+// NOAA's 3-day forecast, one row per UTC day: the highest G level expected, and NOAA's chances for R and S.
+function swxForecastRows(sc) {
+  const days = new Map();
+  const put = (r, text) => { if (typeof r.day === "string") days.set(r.day, [...(days.get(r.day) || []), text]); };
+  const pct = (v) => Number.isFinite(v);
+  for (const r of (sc.G && sc.G.forecast) || []) if (Number.isFinite(r.max)) put(r, r.max ? `G: up to G${r.max}` : "G: below G1");
+  for (const r of (sc.R && sc.R.forecast) || []) {
+    if (pct(r.p_r1_r2)) put(r, `R1 to R2: ${r.p_r1_r2}%`);
+    if (pct(r.p_r3_plus)) put(r, `R3 or higher: ${r.p_r3_plus}%`);
+  }
+  for (const r of (sc.S && sc.S.forecast) || []) if (pct(r.p_s1_plus)) put(r, `S1 or higher: ${r.p_s1_plus}%`);
+  return [...days.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([day, parts]) =>
+    h("li", {}, h("b", {}, h("time", { datetime: day }, swxDay(day)), " UTC"),
+      ...parts.flatMap((t) => [" ", h("span", { class: "swx-part", text: t })])));
+}
+const swxIsForecast = (a) => String(a.status || "").toLowerCase() === "forecast";
+function swxAdvisoryRow(a) {
+  return h("li", {}, h("b", { text: swxWord(SWX_ADVISORY, a.effect) + (a.level ? `, ${swxWord(SWX_INTENSITY, a.level)}` : "") }),
+    swxIsForecast(a) ? ", a forecast" : a.status ? `, ${String(a.status).toLowerCase()}` : "",
+    a.centre ? `, issued by ${swxWord(SWX_CENTRES, a.centre)}` : ", issuing centre not given",
+    a.area ? `; area ${swxArea(a.area)}` : "", "; from ", timeEl(a.valid_from),
+    a.valid_to ? [" to ", timeEl(a.valid_to)] : ", no end given");
+}
+// The same advisory in a few words for the line: what is affected, how strongly, and the issuing centre's code.
+const swxAdvisoryShort = (a) => `${SWX_ADVISORY[a.effect] || a.effect}${a.level ? `, ${SWX_INTENSITY[a.level] || a.level}` : ""}`
+  + `${a.centre ? ` (${a.centre})` : ""}${swxIsForecast(a) ? ", a forecast" : ""}`;
+function renderSwx() {
+  const box = $("swx");
+  if (!box) return;
+  if (!swx || typeof swx !== "object" || typeof swx.state !== "string") { box.hidden = true; return; }
+  const old = box.querySelector("details");
+  const wasOpen = old ? old.open : false;
+  const https = (u) => typeof u === "string" && /^https:\/\//.test(u);
+  const tail = h("p", {}, "Collected by ", https(swx.page) ? h("a", { href: swx.page, rel: "noopener" }, "Noisefloor") : "Noisefloor",
+    ". ", h("a", { href: "scoring.html#swx" }, "How COP reads space weather"));
+  box.hidden = false;
+  if (swx.state !== "current" || !swx.scales) {
+    box.replaceChildren(h("span", { class: "hname", text: "Space weather" }),
+      h("span", { class: "pill stale", text: "No current reading" }),
+      h("div", { class: "hmeta swx-body" },
+        h("p", { text: `No current space weather reading: ${swx.why || "the build gives no reason"}.` }), tail));
+    return;
+  }
+  const sc = swx.scales, adv = swx.advisories || { unread: "the build does not carry them" };
+  const inForce = adv.in_force || [];
+  const scales = ["G", "R", "S"];
+  const highs = scales.filter((s) => sc[s] && Number.isInteger(sc[s].max_24h)).map((s) => `${s}${sc[s].max_24h}`);
+  const unread = scales.filter((s) => !sc[s] || sc[s].unread);
+  const days = swxForecastRows(sc);
+  const effects = Object.entries(swx.effects || {}).filter(([, v]) => typeof v === "string" && v);
+  const pubs = (swx.credits || []).filter((c) => c && typeof c.publisher === "string");
+  const more = h("details", { class: "swx-more" }, h("summary", { text: "Forecast, advisories, effects and sources" }),
+    highs.length ? h("p", {}, h("b", { text: "Highest level in the last 24 hours: " }), `${highs.join(", ")}.`) : null,
+    ...unread.map((s) => h("p", {}, h("b", { text: `${s} (${SWX_SCALES[s]}) was not read: ` }), `${(sc[s] && sc[s].unread) || "the build does not carry it"}.`)),
+    h("p", {}, h("b", { text: "NOAA's forecast for the next 3 UTC days." }), " A forecast, not an observation. Each day "
+      + "runs from midnight to midnight UTC. G is the highest geomagnetic storm level NOAA expects that day. The "
+      + "percentages are NOAA's chance of a radio blackout (R) and of a solar radiation storm (S) at those levels."),
+    days.length ? h("ul", { class: "swx-days" }, ...days) : h("p", { text: "NOAA's forecast was not read." }),
+    h("p", {}, h("b", { text: "ICAO space weather advisories." }), " Issued for aviation by the centres ICAO, the UN's civil "
+      + "aviation agency, has named. ", adv.unread ? `Not read: ${adv.unread}.` : inForce.length ? "In force:" : "None is in force."),
+    !adv.unread && inForce.length ? h("ul", { class: "swx-adv" }, ...inForce.map(swxAdvisoryRow)) : null,
+    ...(effects.length ? [h("p", {}, h("b", { text: "Effects." }), " Quoted as Noisefloor's file gives them:"),
+      h("dl", { class: "swx-effects" }, ...effects.flatMap(([k, v]) => [h("dt", { text: SWX_EFFECTS[k] || k }), h("dd", { text: v })]))] : []),
+    pubs.length ? h("p", {}, h("b", { text: "Sources: " }), ...pubs.flatMap((c, i) => [i ? "; " : null,
+      https(c.url) ? h("a", { href: c.url, rel: "noopener" }, c.publisher) : c.publisher,
+      c.stale ? " (not current)" : null]), ".") : null);
+  more.open = wasOpen;
+  box.replaceChildren(h("span", { class: "hname", text: "Space weather" }),
+    h("span", { class: "swx-asof" }, "as of ", timeEl(swx.as_of)),
+    h("div", { class: "hmeta swx-body" },
+      h("ul", { class: "swx-scales" }, ...scales.map((s) => swxScaleRow(s, sc[s]))),
+      h("p", { text: "Levels are NOAA's, on its own scales of 1 to 5. " + (adv.unread ? "ICAO aviation advisories: not read."
+        : inForce.length ? `ICAO aviation advisories in force: ${inForce.map(swxAdvisoryShort).join("; ")}.`
+          : "No ICAO aviation advisory is in force.") }),
+      more, tail));
+}
+// The space weather measured in an item's own hours (cop_swx, tools/swx.py): plain text in no tier's colour, a fact
+// beside the item and never its cause. For an item still ahead it is NOAA's forecast for that day, labelled so; an
+// item with no reading shows the reason alone.
+function swxItemBlock(p) {
+  const s = p.cop_swx;
+  if (!s || typeof s !== "object" || typeof s.text !== "string") return null;
+  const head = s.basis === "forecast" ? "Space weather forecast for that day" : s.basis === "none" ? null : "Space weather in these hours";
+  const span = head && typeof s.from === "string"
+    ? [": ", timeEl(s.from), typeof s.to === "string" && s.to !== s.from ? [" to ", timeEl(s.to)] : null] : [];
+  return h("div", { class: "ladder swx-item" },
+    head ? h("p", { class: "ladder-h" }, head, ...span.flat()) : null,
+    h("p", { text: s.text }),
+    typeof s.noaa_says === "string" && s.noaa_says ? h("p", {}, "NOAA's description of that level: ", s.noaa_says) : null,
+    h("p", {}, h("a", { href: "scoring.html#swx" }, "How COP reads space weather")));
 }
 function renderHealth() {
   $("health").replaceChildren(...health.programs.map((hp) => {

@@ -158,6 +158,23 @@ button.tri-item { cursor: pointer; }
 .hmeta { grid-column: 1 / -1; font: 400 12px/1.45 var(--mono); color: var(--mut); }
 .hmeta a { color: var(--acc); }
 
+/* Space weather (tools/swx.py): the line under "Today", in the health board's row, and the reading beside an item, in
+   the event ladder's box. Plain text only: a level takes no tier colour and nothing here is styled as a warning. */
+.hrow[hidden] { display: none; }
+.swx { margin: 8px 0 14px; }
+.swx-asof { align-self: center; text-align: right; font: 400 12px/1.45 var(--mono); color: var(--mut); }
+.swx-body p { margin: 6px 0 0; }
+.swx-body b, .swx-effects dt { color: var(--ink); font-weight: 500; }
+.swx-scales, .swx-days, .swx-adv { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 3px; }
+.swx-scales li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 0 6px; }
+.swx-part { white-space: nowrap; margin-left: 8px; }
+.swx-more { margin-top: 6px; }
+.swx-more summary { cursor: pointer; color: var(--ink); }
+.swx-effects { margin: 3px 0 0; }
+.swx-effects dt { margin-top: 4px; }
+.swx-effects dd { margin: 0; overflow-wrap: anywhere; }
+.swx-item { overflow-wrap: anywhere; }
+
 .howto ul { margin: 0; padding-left: 18px; font-size: 13.5px; display: grid; gap: 6px; }
 .howto strong { color: var(--ink); }
 .credits { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--mut); }

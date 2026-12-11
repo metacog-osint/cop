@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "note": "How COP reads space weather. Noisefloor collects it once for the suite and publishes contract nf-swx/1; COP reads that file and never the sources. `context` lists the item kinds that carry the space weather measured in their own hours, and why: it is a fact beside the item, never its cause, and it never changes a tier or a pick. site/scoring.html states the same rules and a test checks the two agree.",
+ "url": "https://noisefloor.theintelligence.company/data/swx/current.json",
+ "page": "https://noisefloor.theintelligence.company/",
+ "contract": "nf-swx/1",
+ "max_age_hours": 3,
+ "block_sources": {"scales": ["noaa-swpc"], "advisories": ["noaa-swpc", "icao-swxc"]},
+ "context": [
+  {
+   "program": "noisefloor",
+   "id_prefix": ["noisefloor-event-", "noisefloor-new-", "noisefloor-rise-", "noisefloor-below-", "noisefloor-spoof-", "noisefloor-limb-s4-", "noisefloor-roti-"],
+   "effect": "gnss",
+   "advisories": ["GNSS"],
+   "label": "GPS interference, spoofing and scintillation readings (Noisefloor)",
+   "why": "A geomagnetic storm or ionospheric scintillation can degrade satellite navigation over a wide area in the same hours as interference from a transmitter, so a reader needs both beside each other."
+  },
+  {
+   "program": "wake",
+   "id_prefix": ["wake:ais-gap:"],
+   "effect": "gnss",
+   "advisories": ["GNSS"],
+   "label": "AIS gaps near subsea cables and pipelines (Wake)",
+   "why": "A ship's AIS position comes from satellite navigation, and satellites receive many AIS reports; both can be disturbed by space weather in the hours of a gap."
+  },
+  {
+   "program": "blackout",
+   "id_prefix": ["blackout:provider-status:", "blackout:provider-concurrent:"],
+   "title_match": "starlink|oneweb|viasat|hughes|iridium|inmarsat|kuiper|satellite",
+   "effect": "satcom",
+   "advisories": ["SATCOM"],
+   "label": "Satellite internet providers' own status reports (Blackout)",
+   "why": "Satellite links and the spacecraft that carry them are exposed to geomagnetic storms and solar radiation storms."
+  },
+  {
+   "program": "blackout",
+   "id_prefix": ["blackout:outage:", "blackout:radar-outage:", "blackout:us-power:"],
+   "effect": "power",
+   "advisories": [],
+   "label": "Internet and power outages (Blackout)",
+   "why": "NOAA's geomagnetic storm scale lists power system effects from its higher levels, so the level measured in an outage's hours belongs beside it."
+  },
+  {
+   "program": "orbit",
+   "id_prefix": ["orbit:maneuver:", "orbit:relocation:", "orbit:reentries:"],
+   "effect": "spacecraft",
+   "advisories": [],
+   "label": "Orbit changes, GEO relocations and reentries (Orbit)",
+   "why": "A geomagnetic storm heats the upper atmosphere and raises drag on low satellites, which changes orbits and moves reentry times without any command from the ground."
+  },
+  {
+   "program": "launch",
+   "id_prefix": ["launch:upcoming:", "launch:flown:"],
+   "effect": "spacecraft",
+   "instant": true,
+   "advisories": [],
+   "label": "Scheduled and flown launches (Launch)",
+   "why": "Launch operators watch space weather for radiation and for drag on newly released satellites. For a launch still ahead, COP shows NOAA's forecast for that UTC day, labelled a forecast."
+  }
+ ],
+ "not_carried": "No item kind in COP is marked as depending on HF radio today, so none carries an HF reading; the status line gives NOAA's radio blackout level (R) for the whole picture."
+}

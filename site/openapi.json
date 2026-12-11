@@ -45,6 +45,15 @@
         "responses": { "200": { "description": "Feed health.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } } } }
       }
     },
+    "/data/swx.json": {
+      "get": {
+        "tags": ["picture"],
+        "operationId": "getSpaceWeather",
+        "summary": "Space weather at COP's last build",
+        "description": "COP's status from the suite's one space weather file (contract nf-swx/1, collected and published by Noisefloor; COP reads that file and no source behind it). state \"current\": NOAA's G (geomagnetic storm), R (radio blackout) and S (solar radiation storm) levels now, NOAA's forecast for the next 3 UTC days (a forecast, labelled so), the ICAO space weather advisories in force, the effect lines exactly as the file gives them, and each source's publisher and credit. state \"none\": no current reading, with the reason in why; a file that could not be read, is over 3 hours old or rests on a stale source is never read as quiet. A scale or the advisories may carry unread with a reason in place of values. Levels are NOAA's classification. The same file's reading for an item's own hours is on the item as cop_swx.",
+        "responses": { "200": { "description": "The space weather status.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SpaceWeather" } } } } }
+      }
+    },
     "/data/countries-today.geojson": {
       "get": {
         "tags": ["picture"],
@@ -202,7 +211,8 @@
           "us_person_data": { "description": "Whether the item names US organizations or individuals." },
           "cop_program": { "type": "string" },
           "cop_stale": { "type": "boolean", "description": "A last good copy: the program's feed was not read fresh." },
-          "cop_pick": { "description": "Set on today's picks." }
+          "cop_pick": { "description": "Set on today's picks." },
+          "cop_swx": { "type": "object", "description": "On the item kinds config/swx.json lists: the space weather measured in the item's own hours (from, to), from Noisefloor's space weather file. basis is observed, estimated, forecast (NOAA's forecast for the UTC day of an item still ahead) or none (no reading, with the reason in text). kp_max is the highest planetary Kp of the 3-hour windows that meet those hours, g NOAA's G level for it, advisories the ICAO advisories that covered them. A fact beside the item: never its cause, and it changes no tier, strength or pick.", "required": ["effect", "basis", "text"], "properties": { "effect": { "type": "string" }, "from": { "$ref": "#/components/schemas/Time" }, "to": { "$ref": "#/components/schemas/Time" }, "basis": { "type": "string", "enum": ["observed", "estimated", "forecast", "none"] }, "kp_max": { "type": ["number", "null"] }, "g": { "type": "integer", "minimum": 0, "maximum": 5 }, "g_name": { "type": ["string", "null"] }, "partial": { "type": "boolean" }, "advisories": { "type": "array", "items": { "type": "object" } }, "text": { "type": "string" }, "noaa_says": { "type": "string" } } }
         },
         "additionalProperties": true
       },
@@ -237,8 +247,44 @@
         "required": ["generated_at", "programs"],
         "properties": {
           "generated_at": { "$ref": "#/components/schemas/Time" },
-          "programs": { "type": "array", "items": { "type": "object", "required": ["id", "state"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "state": { "type": "string", "enum": ["fresh", "late", "stale"] }, "data_as_of": { "$ref": "#/components/schemas/Time" }, "age_hours": { "type": ["number", "null"] }, "items": { "type": "integer" }, "anomalies": { "type": "integer" }, "from_previous": { "type": "boolean" } } } }
+          "programs": { "type": "array", "items": { "type": "object", "required": ["id", "state"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "state": { "type": "string", "enum": ["fresh", "late", "stale"] }, "data_as_of": { "$ref": "#/components/schemas/Time" }, "age_hours": { "type": ["number", "null"] }, "items": { "type": "integer" }, "anomalies": { "type": "integer" }, "from_previous": { "type": "boolean" } } } },
+          "swx": { "type": "object", "description": "The space weather read at this build: state (current or none), why, as_of, age_hours, the fetch report, max_age_hours and, when current, what was not read. The full status is swx.json." }
         }
+      },
+      "SpaceWeather": {
+        "type": "object",
+        "required": ["generated_at", "contract", "source", "page", "state", "why", "as_of", "age_hours", "summary", "voice"],
+        "properties": {
+          "generated_at": { "$ref": "#/components/schemas/Time" },
+          "contract": { "type": "string", "description": "The contract COP reads: nf-swx/1." },
+          "source": { "type": "string", "description": "The address of Noisefloor's file." },
+          "page": { "type": "string", "description": "Noisefloor's page, which collects it." },
+          "collected_by": { "type": "string" },
+          "state": { "type": "string", "enum": ["current", "none"] },
+          "why": { "type": ["string", "null"], "description": "With state none: why there is no current reading." },
+          "as_of": { "allOf": [{ "$ref": "#/components/schemas/Time" }], "description": "When Noisefloor made the file; null with state none." },
+          "age_hours": { "type": ["number", "null"] },
+          "fetch": { "type": ["object", "null"], "description": "The read report; null in a build that reads no space weather." },
+          "scales": { "type": "object", "description": "With state current: G, R and S, each { now, name, max_24h, forecast } or { unread: reason }. Levels 0 to 5 are NOAA's; forecast rows are UTC days.", "properties": { "G": { "$ref": "#/components/schemas/SpaceWeatherScale" }, "R": { "$ref": "#/components/schemas/SpaceWeatherScale" }, "S": { "$ref": "#/components/schemas/SpaceWeatherScale" } } },
+          "advisories": { "type": "object", "description": "With state current: { in_force: [...] }, the ICAO advisories whose own period holds at the build, each with centre, effect, level, status, area, valid_from and valid_to; or { unread: reason }.", "properties": { "in_force": { "type": "array", "items": { "type": "object" } }, "unread": { "type": "string" } } },
+          "effects": { "type": "object", "description": "Effect lines by kind (gnss, hf, satcom, spacecraft), quoted from the file and never rewritten.", "additionalProperties": { "type": "string" } },
+          "stale_sources": { "type": "array", "items": { "type": "string" } },
+          "credits": { "type": "array", "description": "Each source as the file names it: publisher, credit, licence, url, fetched, stale.", "items": { "type": "object", "required": ["publisher"], "properties": { "id": { "type": "string" }, "publisher": { "type": "string" }, "credit": { "type": "string" }, "licence": { "type": "string" }, "url": { "type": "string" }, "fetched": { "type": "string" }, "stale": { "type": "boolean" } } } },
+          "summary": { "type": "string", "description": "The status as one sentence. With state none it begins \"No current space weather reading\"." },
+          "voice": { "type": "string", "description": "The rule for quoting it: levels are NOAA's, forecasts are labelled, and a reading beside an item is never its cause." }
+        }
+      },
+      "SpaceWeatherScale": {
+        "type": "object",
+        "description": "One NOAA scale. Either the reading or unread, never both.",
+        "properties": {
+          "now": { "type": "integer", "minimum": 0, "maximum": 5, "description": "NOAA's level now; 0 is below level 1." },
+          "name": { "type": ["string", "null"], "description": "NOAA's name for the level: minor, moderate, strong, severe or extreme." },
+          "max_24h": { "type": ["integer", "null"] },
+          "forecast": { "type": "array", "description": "NOAA's forecast, up to 3 UTC days. G rows carry max (the highest level expected) and kp_max; R rows p_r1_r2 and p_r3_plus; S rows p_s1_plus (percent).", "items": { "type": "object", "required": ["day"], "properties": { "day": { "type": "string", "format": "date" } } } },
+          "unread": { "type": "string", "description": "Why this scale gives no current reading." }
+        },
+        "additionalProperties": true
       },
       "Direction": {
         "type": "object",
