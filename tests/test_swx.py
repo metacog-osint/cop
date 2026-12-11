@@ -48,7 +48,22 @@ class Status(unittest.TestCase):
         # only the advisory whose period holds now; the one that ended on the 9th is not in force
         self.assertEqual([a["centre"] for a in st["advisories"]["in_force"]], ["ACFJ"])
         self.assertIn("NOAA Space Weather Prediction Center", [c["publisher"] for c in st["credits"]])
-        self.assertEqual(st["effects"], DOC["effects"])      # quoted, never rewritten
+        self.assertEqual(st["effects"], {k: DOC["effects"][k]["text"] for k in ("gnss", "hf", "satcom", "spacecraft")})
+        self.assertEqual(st["effects_reference"], "https://www.swpc.noaa.gov/noaa-scales-explanation")   # not a line
+        self.assertEqual(status(DOC | {"effects": DOC["effects"] | {"stale": True}})["effects"], {})
+
+    def test_an_empty_advisory_list_is_not_no_advisory_while_the_file_says_so(self):
+        st = status(DOC | {"advisories": [], "advisories_state": "not collected yet"})
+        self.assertEqual(st["advisories"], {"unread": "the file says of the ICAO advisories: not collected yet"})
+        self.assertIn("ICAO space weather advisories were not read", st["summary"])
+        self.assertNotIn("No ICAO", st["summary"])
+
+    def test_a_stale_source_the_scales_do_not_rest_on_leaves_them_read(self):
+        doc = copy.deepcopy(DOC)
+        doc["sources"][2]["stale"] = True                   # the scintillation source
+        st = status(doc)
+        self.assertEqual([st["scales"][s]["now"] for s in "GRS"], [0, 1, 0])
+        self.assertEqual(st["stale_sources"], ["esa-swe"])
         self.assertIn("NOAA", st["summary"])
         self.assertIn("forecast", st["summary"])
 

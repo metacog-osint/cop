@@ -5,6 +5,7 @@
  "page": "https://noisefloor.theintelligence.company/",
  "contract": "nf-swx/1",
  "max_age_hours": 3,
+ "block_sources": {"scales": ["noaa-swpc"], "advisories": ["noaa-swpc", "icao-swxc"]},
  "context": [
   {
    "program": "noisefloor",

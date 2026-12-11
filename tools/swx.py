@@ -39,6 +39,7 @@ LEVEL_NAMES = {1: "minor", 2: "moderate", 3: "strong", 4: "severe", 5: "extreme"
 SCALE_NAMES = {"G": "geomagnetic storm", "R": "radio blackout", "S": "solar radiation storm"}
 KP_WINDOW = timedelta(hours=3)
 FUTURE_SKEW = timedelta(hours=2)
+EFFECT_KEYS = ("gnss", "hf", "satcom", "spacecraft", "power")
 NOT_CAUSE = "Measured in the same hours; COP does not give it as the cause of this item."
 
 
@@ -128,10 +129,10 @@ def stale_sources(doc):
     return sorted(str(s.get("id")) for s in _list(doc.get("sources")) if s.get("stale") is True and s.get("id"))
 
 
-def block_unread(block, stale):
+def block_unread(block, stale, part="scales"):
     """Why a block (one scale, the advisories) gives no current reading, or None. A block may mark itself stale or
-    name the sources it rests on (`sources` or `source`); when a source is stale and the block names none, COP cannot
-    rule that source out, so the block reads as not current."""
+    name the sources it rests on (`sources` or `source`); one that names none rests on the sources config/swx.json
+    lists for its part of the file (`block_sources`)."""
     if not isinstance(block, dict):
         return "the file does not carry it"
     if block.get("stale") is True:
@@ -141,9 +142,9 @@ def block_unread(block, stale):
     if named:
         hit = sorted(set(map(str, named)) & set(stale))
         return f"its source is stale ({', '.join(hit)})" if hit else None
-    if stale:
-        return f"a source is stale ({', '.join(stale)}) and the file does not say which readings rest on it"
-    return None
+    # No source named: the block rests on the sources config/swx.json lists for its part of the file.
+    hit = sorted(set(CONFIG["block_sources"][part]) & set(stale))
+    return f"its source is stale ({', '.join(hit)})" if hit else None
 
 
 def unreadable(doc, rep, now):
@@ -273,11 +274,23 @@ def status(doc, rep, now):
         return st | {"summary": summary_line(st)}
     made, stale = utc(doc["generated"]), stale_sources(doc)
     # The advisories are a list, so the file names their sources beside it (`advisory_sources`) when it names any.
+    # While the file carries `advisories_state` (for example "not collected yet"), its list says nothing about what
+    # is in force: an empty list is then "not read", never "no advisory".
     named = doc.get("advisory_sources")
-    adv_why = block_unread(({"sources": named} if isinstance(named, list) else {})
-                           if isinstance(doc.get("advisories"), list) else None, stale)
+    if isinstance(doc.get("advisories_state"), str) and doc["advisories_state"].strip():
+        adv_why = f"the file says of the ICAO advisories: {doc['advisories_state'].strip()}"
+    else:
+        adv_why = block_unread(({"sources": named} if isinstance(named, list) else {})
+                               if isinstance(doc.get("advisories"), list) else None, stale, "advisories")
     adv = advisories(doc)
-    effects = {k: v for k, v in _dict(doc.get("effects")).items() if isinstance(v, str) and v.strip()}
+    # The effect lines: each is {text, level, rules} in the file (a bare string is read too). `effects.stale` means
+    # the rule could not be applied to current levels, so no line is shown.
+    raw = _dict(doc.get("effects"))
+    effects = {}
+    for k in EFFECT_KEYS:
+        text = raw.get(k) if isinstance(raw.get(k), str) else _dict(raw.get(k)).get("text")
+        if isinstance(text, str) and text.strip() and raw.get("stale") is not True:
+            effects[k] = text.strip()
     st = base | {
         "state": "current", "why": None, "as_of": iso(min(made, now)),
         "age_hours": round(max(0.0, (now - made).total_seconds()) / 3600, 1),
@@ -285,6 +298,8 @@ def status(doc, rep, now):
         "advisories": {"unread": adv_why} if adv_why else {"in_force": in_force(adv, now)},
         # Quoted as the file gives them: written by Noisefloor's rule from NOAA's and ICAO's own words.
         "effects": effects,
+        "effects_method": raw.get("method") if isinstance(raw.get("method"), str) else None,
+        "effects_reference": raw.get("reference") if isinstance(raw.get("reference"), str) else None,
         "stale_sources": stale, "credits": credits(doc),
     }
     return st | {"summary": summary_line(st)}
@@ -343,7 +358,8 @@ def kp_windows(doc):
             continue
         end = utc(e.get("end")) or start + KP_WINDOW
         g = _level(e.get("g"))
-        status_ = e.get("status") if e.get("status") in ("observed", "estimated") else \
+        said = e.get("kind") if e.get("kind") is not None else e.get("status")     # `kind` in the published contract
+        status_ = said if said in ("observed", "estimated") else \
             ("observed" if e.get("observed") is True else "estimated")
         out.append((start, end, kp, g if g is not None else g_from_kp(kp), status_))
     return sorted(out, key=lambda w: w[0])
