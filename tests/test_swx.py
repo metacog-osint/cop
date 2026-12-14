@@ -48,7 +48,63 @@ class Status(unittest.TestCase):
         # only the advisory whose period holds now; the one that ended on the 9th is not in force
         self.assertEqual([a["centre"] for a in st["advisories"]["in_force"]], ["ACFJ"])
         self.assertIn("NOAA Space Weather Prediction Center", [c["publisher"] for c in st["credits"]])
-        self.assertEqual(st["effects"], DOC["effects"])      # quoted, never rewritten
+        self.assertEqual(st["effects"], {k: DOC["effects"][k]["text"] for k in ("gnss", "hf", "satcom", "spacecraft")})
+        self.assertEqual(st["effects_reference"], "https://www.swpc.noaa.gov/noaa-scales-explanation")   # not a line
+        self.assertEqual(status(DOC | {"effects": DOC["effects"] | {"stale": True}})["effects"], {})
+
+    def test_the_line_names_the_sources_it_rests_on(self):
+        self.assertEqual([c["id"] for c in status()["credits"]], ["noaa-swpc", "icao-swx-advisories"])
+        doc = copy.deepcopy(DOC)
+        for s in doc["sources"]:
+            s["id"] = "x-" + s["id"]                        # none of the ids COP knows: every source is named
+        self.assertEqual(len(status(doc)["credits"]), len(DOC["sources"]))
+
+    def test_a_stale_source_of_another_part_leaves_the_advisories_read(self):
+        doc = copy.deepcopy(DOC)
+        doc["sources"][0]["stale"] = True                   # NOAA's own products, not the centres' advisories
+        self.assertIn("in_force", status(doc)["advisories"])
+        doc["sources"][0]["stale"], doc["sources"][1]["stale"] = False, True
+        st = status(doc)
+        self.assertIn("unread", st["advisories"])
+        self.assertEqual([st["scales"][s]["now"] for s in "GRS"], [0, 1, 0])
+
+    def test_an_advisory_is_what_the_centre_stated(self):
+        doc = copy.deepcopy(DOC)
+        doc["advisories"] += [
+            # forecast by the centre, none observed, on two effects at once
+            {"id": "SWPC-2026/0031", "centre": "SWPC", "effect": "HF COM and GNSS", "level": None,
+             "forecast_level": "MOD", "observed": False, "status": "in force", "area": None,
+             "valid_from": "2026-12-10T18:00:00Z", "valid_to": None, "updated": "2026-12-10T18:00:00Z"},
+            # the next advisory was due and is not on file: neither in force nor ended
+            {"id": "CRC-2026/0009", "centre": "CRC", "effect": "GNSS", "level": "SEV", "observed": True,
+             "status": "no later advisory on file", "area": "the dayside", "valid_from": "2026-12-10T03:00:00Z",
+             "valid_to": None, "updated": "2026-12-10T09:00:00Z"}]
+        st = status(doc)
+        self.assertEqual([a["centre"] for a in st["advisories"]["in_force"]], ["ACFJ", "SWPC"])
+        self.assertEqual([a["centre"] for a in st["advisories"]["no_later"]], ["CRC"])
+        self.assertEqual(st["advisories"]["in_force"][0]["centre_name"], DOC["advisories"][1]["centre_name"])
+        self.assertIn("HF COM AND GNSS MOD (SWPC), a forecast", st["summary"])
+        self.assertIn("not known to be in force or ended: GNSS SEV (CRC)", st["summary"])
+        late = read(item("noisefloor-event-2026-12-10-1", "noisefloor", event_start="2026-12-10T19:00:00Z",
+                         event_end="2026-12-10T20:00:00Z", data_as_of="2026-12-10T20:00:00Z"), doc)
+        self.assertEqual([a["centre"] for a in late["advisories"]], ["SWPC"])       # HF COM alone is not listed
+        self.assertIn("HF COM AND GNSS MOD (SWPC), issued as a forecast", late["text"])
+        early = read(item("noisefloor-event-2026-12-10-2", "noisefloor", event_start="2026-12-10T04:00:00Z",
+                          event_end="2026-12-10T05:00:00Z", data_as_of="2026-12-10T05:00:00Z"), doc)
+        self.assertEqual([a["centre"] for a in early["advisories"]], ["CRC"])       # to its newest advisory, 09:00
+
+    def test_an_empty_advisory_list_is_not_no_advisory_while_the_file_says_so(self):
+        st = status(DOC | {"advisories": [], "advisories_state": "not collected yet"})
+        self.assertEqual(st["advisories"], {"unread": "the file says of the ICAO advisories: not collected yet"})
+        self.assertIn("ICAO space weather advisories were not read", st["summary"])
+        self.assertNotIn("No ICAO", st["summary"])
+
+    def test_a_stale_source_the_scales_do_not_rest_on_leaves_them_read(self):
+        doc = copy.deepcopy(DOC)
+        doc["sources"][2]["stale"] = True                   # the scintillation source
+        st = status(doc)
+        self.assertEqual([st["scales"][s]["now"] for s in "GRS"], [0, 1, 0])
+        self.assertEqual(st["stale_sources"], ["esa-swe-scint"])
         self.assertIn("NOAA", st["summary"])
         self.assertIn("forecast", st["summary"])
 
@@ -69,7 +125,8 @@ class Status(unittest.TestCase):
 
     def test_a_stale_source_is_not_a_reading(self):
         doc = copy.deepcopy(DOC)
-        doc["sources"][0]["stale"] = True                   # NOAA SWPC stale, and no block says what rests on it
+        doc["sources"][0]["stale"] = True                   # NOAA SWPC and the ICAO centres' source stale, and no
+        doc["sources"][1]["stale"] = True                   # block says what rests on them
         st = status(doc)
         self.assertTrue(all("unread" in st["scales"][s] for s in "GRS"))
         self.assertIn("unread", st["advisories"])
@@ -77,7 +134,7 @@ class Status(unittest.TestCase):
         self.assertEqual(X.health(st)["not_read"], ["G", "R", "S", "advisories"])
         for s in "GRS":                                     # blocks that name their sources: only those on it go
             doc["scales"][s]["sources"] = ["noaa-swpc"] if s == "G" else ["other"]
-        doc["advisory_sources"] = ["icao-swxc"]
+        doc["advisory_sources"] = ["other"]
         st = status(doc)
         self.assertIn("unread", st["scales"]["G"])
         self.assertEqual(st["scales"]["R"]["now"], 1)
@@ -134,6 +191,9 @@ class Reading(unittest.TestCase):
                       data_as_of="2026-12-10T20:00:00Z"))
         self.assertEqual((r["basis"], r["g"], r["day"]), ("forecast", 1, "2026-12-11"))
         self.assertIn("A forecast, not an observation", r["text"])
+        self.assertIn("up to G1 (minor)", r["text"])
+        calm = read(item("launch:upcoming:ll2:abf", "launch", event_start="2026-12-12T03:10:00Z"))
+        self.assertIn("geomagnetic activity below G1", calm["text"])      # no level forecast: said as NOAA's forecast
         far = read(item("launch:upcoming:ll2:abd", "launch", event_start="2026-12-20T03:10:00Z"))
         self.assertEqual(far["basis"], "none")
         flown = read(item("launch:flown:ll2:abe", "launch", event_start="2026-12-09T04:00:00Z",

@@ -39,6 +39,7 @@ LEVEL_NAMES = {1: "minor", 2: "moderate", 3: "strong", 4: "severe", 5: "extreme"
 SCALE_NAMES = {"G": "geomagnetic storm", "R": "radio blackout", "S": "solar radiation storm"}
 KP_WINDOW = timedelta(hours=3)
 FUTURE_SKEW = timedelta(hours=2)
+EFFECT_KEYS = ("gnss", "hf", "satcom", "spacecraft", "power")
 NOT_CAUSE = "Measured in the same hours; COP does not give it as the cause of this item."
 
 
@@ -128,10 +129,10 @@ def stale_sources(doc):
     return sorted(str(s.get("id")) for s in _list(doc.get("sources")) if s.get("stale") is True and s.get("id"))
 
 
-def block_unread(block, stale):
+def block_unread(block, stale, part="scales"):
     """Why a block (one scale, the advisories) gives no current reading, or None. A block may mark itself stale or
-    name the sources it rests on (`sources` or `source`); when a source is stale and the block names none, COP cannot
-    rule that source out, so the block reads as not current."""
+    name the sources it rests on (`sources` or `source`); one that names none rests on the sources config/swx.json
+    lists for its part of the file (`block_sources`)."""
     if not isinstance(block, dict):
         return "the file does not carry it"
     if block.get("stale") is True:
@@ -141,9 +142,9 @@ def block_unread(block, stale):
     if named:
         hit = sorted(set(map(str, named)) & set(stale))
         return f"its source is stale ({', '.join(hit)})" if hit else None
-    if stale:
-        return f"a source is stale ({', '.join(stale)}) and the file does not say which readings rest on it"
-    return None
+    # No source named: the block rests on the sources config/swx.json lists for its part of the file.
+    hit = sorted(set(CONFIG["block_sources"][part]) & set(stale))
+    return f"its source is stale ({', '.join(hit)})" if hit else None
 
 
 def unreadable(doc, rep, now):
@@ -197,17 +198,51 @@ def scale_block(doc, scale, stale):
     return out
 
 
+NO_LATER = "no later advisory on file"
+ADVISORY_WORDS = ("id", "centre_name", "effect_name", "level_name", "forecast_level", "text")
+
+
 def advisory(a):
-    """One ICAO advisory as COP carries it, or None when it has no effect or no times."""
+    """One ICAO advisory series as COP carries it, or None when it has no effect or no start. The file's own words
+    for the centre, the effect, the level and the whole series (`centre_name`, `effect_name`, `level_name`, `text`)
+    are kept as given; COP writes none of its own. `level` is a level the centre observed; `forecast_level` is one it
+    forecast and did not observe."""
     start, end = utc(a.get("valid_from")), utc(a.get("valid_to"))
     if not isinstance(a.get("effect"), str) or start is None:
         return None
     out = {"centre": a.get("centre"), "effect": a["effect"].strip().upper(), "level": a.get("level"),
            "status": a.get("status"), "area": a.get("area"), "valid_from": iso(start),
            "valid_to": iso(end) if end else None}
-    if isinstance(a.get("id"), str):
-        out["id"] = a["id"]
+    out |= {k: a[k] for k in ADVISORY_WORDS if isinstance(a.get(k), str)}
+    if utc(a.get("updated")):
+        out["updated"] = iso(utc(a["updated"]))
+    if isinstance(a.get("observed"), bool):
+        out["observed"] = a["observed"]
     return {k: v for k, v in out.items() if v is None or isinstance(v, (str, int, float))}
+
+
+def _said(a):
+    return str(a.get("status") or "").strip().lower()
+
+
+def is_forecast(a):
+    """True for an advisory the centre issued as a forecast, with no level observed."""
+    return _said(a) == "forecast" or a.get("observed") is False
+
+
+def covers_to(a):
+    """Where an advisory's period ends: its own end; for a series with no later advisory on file, the time of its
+    newest advisory; None while it is in force."""
+    end = utc(a.get("valid_to"))
+    if end is None and _said(a) == NO_LATER:
+        end = utc(a.get("updated"))
+    return end
+
+
+def _short(a):
+    """ "GNSS MOD (PECASUS)": the advisory's own codes. The level is the observed one, else the forecast one."""
+    level = a.get("level") or a.get("forecast_level") or ""
+    return f"{a['effect']} {level}".strip() + (f" ({a['centre']})" if a.get("centre") else "")
 
 
 def advisories(doc):
@@ -215,22 +250,30 @@ def advisories(doc):
 
 
 def in_force(adv, now):
-    """Advisories whose own period holds now and that the centre has not ended. A forecast one is kept, labelled."""
+    """Advisories whose own period holds now and that the centre has not ended. A forecast one is kept, labelled. A
+    series with no later advisory on file is not counted here: `no_later` lists those."""
     out = []
     for a in adv:
         start, end = utc(a["valid_from"]), utc(a.get("valid_to"))
-        if str(a.get("status") or "").lower() == "ended" or start > now or (end and end < now):
+        if _said(a) in ("ended", NO_LATER) or start > now or (end and end < now):
             continue
         out.append(a)
     return out
 
 
+def no_later(adv):
+    """Series whose next advisory was due and is not on file. The centre has not ended them and nothing newer says
+    they still hold, so they are shown as that: never as in force and never as ended."""
+    return [a for a in adv if _said(a) == NO_LATER]
+
+
 def credits(doc):
-    """Each source's publisher, credit, licence and link, as the file states them: COP shows these names on the line."""
+    """Each source's publisher, credit, licence and link, as the file states them: COP shows these names on the line.
+    The file lists a source for every part of it; the line names the ones its own content rests on (config
+    `credit_sources`), or every source when the file carries none of those ids."""
+    rows = [s for s in _list(doc.get("sources")) if isinstance(s.get("publisher"), str)]
     out = []
-    for s in _list(doc.get("sources")):
-        if not isinstance(s.get("publisher"), str):
-            continue
+    for s in [s for s in rows if s.get("id") in CONFIG["credit_sources"]] or rows:
         out.append({k: s[k] for k in ("id", "publisher", "credit", "licence", "url", "fetched") if isinstance(s.get(k), str)}
                    | {"stale": s.get("stale") is True})
     return out
@@ -252,11 +295,13 @@ def summary_line(st):
         line += " ICAO space weather advisories were not read."
     elif st["advisories"]["in_force"]:
         line += " ICAO space weather advisories in force: " + "; ".join(
-            f"{a['effect']} {a.get('level') or ''}".strip() + (f" ({a['centre']})" if a.get("centre") else "")
-            + (", a forecast" if str(a.get("status") or "").lower() == "forecast" else "")
-            for a in st["advisories"]["in_force"]) + "."
+            _short(a) + (", a forecast" if is_forecast(a) else "") for a in st["advisories"]["in_force"]) + "."
     else:
         line += " No ICAO space weather advisory is in force."
+    late = st["advisories"].get("no_later") or []
+    if late:
+        line += (" With no later advisory on file, so not known to be in force or ended: "
+                 + "; ".join(_short(a) for a in late) + ".")
     return line
 
 
@@ -273,18 +318,32 @@ def status(doc, rep, now):
         return st | {"summary": summary_line(st)}
     made, stale = utc(doc["generated"]), stale_sources(doc)
     # The advisories are a list, so the file names their sources beside it (`advisory_sources`) when it names any.
+    # While the file carries `advisories_state` (for example "not collected yet"), its list says nothing about what
+    # is in force: an empty list is then "not read", never "no advisory".
     named = doc.get("advisory_sources")
-    adv_why = block_unread(({"sources": named} if isinstance(named, list) else {})
-                           if isinstance(doc.get("advisories"), list) else None, stale)
+    if isinstance(doc.get("advisories_state"), str) and doc["advisories_state"].strip():
+        adv_why = f"the file says of the ICAO advisories: {doc['advisories_state'].strip()}"
+    else:
+        adv_why = block_unread(({"sources": named} if isinstance(named, list) else {})
+                               if isinstance(doc.get("advisories"), list) else None, stale, "advisories")
     adv = advisories(doc)
-    effects = {k: v for k, v in _dict(doc.get("effects")).items() if isinstance(v, str) and v.strip()}
+    # The effect lines: each is {text, level, rules} in the file (a bare string is read too). `effects.stale` means
+    # the rule could not be applied to current levels, so no line is shown.
+    raw = _dict(doc.get("effects"))
+    effects = {}
+    for k in EFFECT_KEYS:
+        text = raw.get(k) if isinstance(raw.get(k), str) else _dict(raw.get(k)).get("text")
+        if isinstance(text, str) and text.strip() and raw.get("stale") is not True:
+            effects[k] = text.strip()
     st = base | {
         "state": "current", "why": None, "as_of": iso(min(made, now)),
         "age_hours": round(max(0.0, (now - made).total_seconds()) / 3600, 1),
         "scales": {s: scale_block(doc, s, stale) for s in "GRS"},
-        "advisories": {"unread": adv_why} if adv_why else {"in_force": in_force(adv, now)},
+        "advisories": {"unread": adv_why} if adv_why else {"in_force": in_force(adv, now), "no_later": no_later(adv)},
         # Quoted as the file gives them: written by Noisefloor's rule from NOAA's and ICAO's own words.
         "effects": effects,
+        "effects_method": raw.get("method") if isinstance(raw.get("method"), str) else None,
+        "effects_reference": raw.get("reference") if isinstance(raw.get("reference"), str) else None,
         "stale_sources": stale, "credits": credits(doc),
     }
     return st | {"summary": summary_line(st)}
@@ -343,7 +402,8 @@ def kp_windows(doc):
             continue
         end = utc(e.get("end")) or start + KP_WINDOW
         g = _level(e.get("g"))
-        status_ = e.get("status") if e.get("status") in ("observed", "estimated") else \
+        said = e.get("kind") if e.get("kind") is not None else e.get("status")     # `kind` in the published contract
+        status_ = said if said in ("observed", "estimated") else \
             ("observed" if e.get("observed") is True else "estimated")
         out.append((start, end, kp, g if g is not None else g_from_kp(kp), status_))
     return sorted(out, key=lambda w: w[0])
@@ -352,8 +412,9 @@ def kp_windows(doc):
 def _overlapping(adv, start, end, effects):
     out = []
     for a in adv:
-        a0, a1 = utc(a["valid_from"]), utc(a.get("valid_to"))
-        if a["effect"] in effects and a0 <= end and (a1 is None or a1 >= start):
+        a0, a1 = utc(a["valid_from"]), covers_to(a)
+        # one advisory can name two effects ("HF COM AND GNSS")
+        if set(a["effect"].split(" AND ")) & effects and a0 <= end and (a1 is None or a1 >= start):
             out.append(a)
     return out
 
@@ -362,8 +423,7 @@ def _advisory_words(found):
     if not found:
         return ""
     return " ICAO space weather advisories that covered these hours: " + "; ".join(
-        f"{a['effect']} {a.get('level') or ''}".strip() + (f" ({a['centre']})" if a.get("centre") else "")
-        + (", issued as a forecast" if str(a.get("status") or "").lower() == "forecast" else "") for a in found) + "."
+        _short(a) + (", issued as a forecast" if is_forecast(a) else "") for a in found) + "."
 
 
 def none_reading(rule, why):
@@ -387,8 +447,8 @@ def reading(props, rule, doc, st, now, windows=None, adv=None):
                                                    "and NOAA's 3-day forecast in the file does not cover that day."}
         g = int(row["max"])
         return out | {"basis": "forecast", "g": g, "kp_max": row.get("kp_max"), "day": row["day"],
-                      "text": f"NOAA's forecast for {row['day']} (UTC), the day of this item: geomagnetic activity up "
-                              f"to {level_words('G', g)}. A forecast, not an observation."}
+                      "text": f"NOAA's forecast for {row['day']} (UTC), the day of this item: geomagnetic activity "
+                              f"{'up to ' if g else ''}{level_words('G', g)}. A forecast, not an observation."}
     windows = kp_windows(doc) if windows is None else windows
     if "unread" in g_block or not windows:
         return out | {"basis": "none", "text": "No space weather reading for this item's hours: the planetary Kp "
