@@ -1,8 +1,9 @@
 """Suite watchdog: say when a program has stopped, read from COP's public snapshot.
 
-    python tools/suite_watch.py [--state watch-state.json]
+    python tools/suite_watch.py [--state watch-state.json] [--open watch-open.json]
 
-Exit 0 when everything is current, 1 when something is wrong (so a scheduled run fails and its owner is mailed).
+Without --state: exit 0 when everything is current, 1 when something is wrong. With it: exit 1 only when a problem
+starts, so the failed run's mail goes out once for it (see "One alert a problem").
 It checks these things the picture cannot say about itself:
   1. COP's own snapshot is older than --cop-hours (COP's build stopped).
   2. A program's state in the snapshot is not "fresh" (its feed stopped or failed).
@@ -15,9 +16,11 @@ It checks these things the picture cannot say about itself:
      05:10 and 17:10 UTC) failed a page, or has not finished a run in --sitecheck-hours (18 Nov 2026). It is read
      only when the snapshot is the live one, or when --sitecheck names a file or address, so tests stay offline.
      A site check that cannot be read is a problem, never a quiet pass.
-  6. Verdict's scores.json (the public forecast ledger's scorecard) has a generated_at older than --verdict-hours, 48 h
-     (since 23 Nov 2026). Read only when the snapshot is the live one, or when --verdict names a file or address.
-     A scorecard that cannot be read is a problem, never a quiet pass.
+  6. Verdict's daily sync (calendar-sync.yml, which rebuilds and publishes the forecast ledger's site) last succeeded
+     more than --verdict-hours ago, 48 h, read from GitHub's public list of its runs (--verdict-sync). A scheduled run
+     whose sync job its gate skipped is not a sync. Verdict's scores.json (--verdict) must be readable with a build
+     time, but its age is no sign of trouble: that time is the ledger's last change, so a quiet ledger keeps an old one
+     (14 Dec 2026). Both are read only when the snapshot is the live one, or when named.
   7. A source a program's feed lists in its own health block was not read (health.json's sources.not_read), on
      UNREAD_RUNS runs in a row by the feed's own failure count, or with no count given (since 24 Nov 2026). One
      failed run is left to the next, so a passing timeout does not mail anyone.
@@ -52,7 +55,7 @@ It checks these things the picture cannot say about itself:
 
 Each problem has a stable id made where it is found (the check, the program, the source where there is one:
 `state:vigil`, `dropped:elements`, `unread:blackout:ioda-gatech`, `lint:launch`, `empty:orbit`,
-`snapshot-unreadable`, `sitecheck-page:orbit`, `verdict-age`, `triage-stale`, `ledger-age`, `mcp-down`,
+`snapshot-unreadable`, `sitecheck-page:orbit`, `verdict-sync-age`, `triage-stale`, `ledger-age`, `mcp-down`,
 `mcp-tools`, `missing:relief`, `join:direction`, `picks-empty`), so its wording and numbers can change between runs without making it a new problem.
 
 Two in a row, with --state (a JSON file kept between runs). Only problems that one bad read can cause wait for a
@@ -60,7 +63,7 @@ second run: a program's state that is not fresh, a program with no items or miss
 join file older than the snapshot, an MCP server or tool that does not answer, and a document (the snapshot, health.json, the site check, Verdict's scorecard,
 triage.json, the ledger release) that could not be read. Seen for the first time, such a problem is printed as a warning and
 remembered; the next run fails if it is still there. Everything else fails the run at once: COP's snapshot age, the
-site check's failed pages and its age, Verdict's age, the ledger's age, malformed items, lint errors, a data time in the future, a listed source not
+site check's failed pages and its age, the age of Verdict's sync, the ledger's age, malformed items, lint errors, a data time in the future, a listed source not
 read (which already waits for its feed's own second failure) and problems with watch_accepted.json.
   - The record must be usable: a missing or unreadable state file, one of another format, or one written more than
     STATE_HOURS ago (runs are dispatched every 3 h) is no record, and every problem fails at once, as without --state.
@@ -70,11 +73,24 @@ read (which already waits for its feed's own second failure) and problems with w
   - A run that could not read the snapshot keeps the programs' sightings from the record, so a run that could not
     look never counts as a clear one.
   - --test-failure always fails and is never remembered. Without --state every problem fails at once.
-A failed run prints `::error::` for each problem that failed it and `::warning::` for each one that waits.
 
-If the environment has HC_PING_URL (a Healthchecks.io check address, set as a secret, never written in a file), it
-pings that address on success and its /fail address on a failed run (a run with only waiting problems pings success,
-with the warnings in the body). Without it, nothing is sent anywhere.
+One alert a problem, with --state (14 Dec 2026: 63 of a week's 76 runs had failed, nearly all for problems already
+known, so a new one was lost among them). "Fails" above means the problem is confirmed; a confirmed problem then fails
+one run:
+  - The record keeps each confirmed problem's id, when it started and when it failed a run. While it lasts, later runs
+    pass, print it under "still open" and list it in --open and the run's summary.
+  - A source not read (`unread:`) is most often its publisher's outage, so it fails a run only once it has lasted
+    PUBLISHER_HOURS, 24 h. Until then it is printed and listed as held.
+  - A problem that clears is forgotten, so it fails a run again if it returns. A source not read or a lint error
+    (QUIET_RETURN) that returns within 24 h of clearing is the same problem and stays quiet.
+  - A run that could not read a document neither clears nor repeats the problems found in it (NOT_LOOKED).
+  - With no record, or one over OPEN_HOURS old, every confirmed problem fails the run: a lost record can repeat an
+    alert, never drop one.
+A failed run prints `::error::` for each problem that failed it, and `::warning::` for each first sighting.
+
+If the environment has HC_PING_URL (a Healthchecks.io check address, set as a secret, never written in a file), each
+run that finishes pings it, with the problems in the body: its silence means the watchdog itself has stopped. Only a
+--test-failure run pings the /fail address. Without it, nothing is sent anywhere.
 --test-failure adds one problem that says it is a test, so a hand-started run can prove the alerts arrive
 (GitHub's failed-run mail and Healthchecks.io's /fail mail) without anything being wrong.
 Standard library only. Run by .github/workflows/watch.yml, apart from the build, because a build that has
@@ -91,7 +107,9 @@ from pathlib import Path
 SNAPSHOT = "https://cop.theintelligence.company/data/today.geojson"
 SITECHECK = "https://tic-sitecheck.metacog.workers.dev/"
 VERDICT = "https://verdict.theintelligence.company/data/scores.json"
-VERDICT_HOURS = 48.0
+VERDICT_SYNC = ("https://api.github.com/repos/metacog-osint/verdict/actions/workflows/calendar-sync.yml/runs"
+                "?status=success&branch=main&per_page=10")
+VERDICT_HOURS = 48.0    # the sync is daily at 13:20 UTC; its fallback can start most of a day late
 SITECHECK_HOURS = 14.0  # runs 12 h apart, about a minute each; two hours' grace
 UNREAD_RUNS = 2         # a listed source not read this many runs in a row (the feed's own count) is a problem
 TRIAGE_LATE_MINUTES = 10.0  # triage.json is written by the same build; a read during a deploy can differ
@@ -104,8 +122,22 @@ MCP = "https://cop.theintelligence.company/mcp"
 JOIN_FILES = ("three-signal", "direction", "lanes", "red-river", "hormuz-stream")  # site/data/<name>.json
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "programs.json"
 SAME_BUILD = ("state:", "empty:", "missing:", "picks-empty")  # problems of one build: only a newer build confirms them
-STATE_FORMAT = "suite-watch-state/2"
-STATE_HOURS = 4.0       # a record older than this (a little over one 3-hour dispatch gap) is no record
+STATE_FORMAT = "suite-watch-state/3"
+STATE_HOURS = 4.0       # a record older than this (a little over one 3-hour dispatch gap) confirms no first sighting
+OPEN_FORMAT = "suite-watch-open/1"
+OPEN_HOURS = 48.0       # a record older than this no longer says which problems have already failed a run
+PUBLISHER_HOURS = 24.0  # a source not read fails a run only once it has lasted this long
+RETURN_HOURS = 24.0     # a QUIET_RETURN problem back within this long of clearing is the same problem
+PUBLISHER = ("unread:",)
+QUIET_RETURN = ("unread:", "lint:")
+NOT_LOOKED = {          # the problem that says a document was not read: the ids of the problems found in it
+    "snapshot-unreadable": ("state:", "missing:", "future:", "snapshot-age", "snapshot-no-"),
+    "health-unreadable": ("dropped:", "lint:", "empty:", "frozen:", "unread:"),
+    "health-no-programs": ("dropped:", "lint:", "empty:", "frozen:", "unread:"),
+    "sitecheck-unreadable": ("sitecheck-",), "sitecheck-shape": ("sitecheck-",), "sitecheck-no-pages": ("sitecheck-",),
+    "verdict-unreadable": ("verdict-no-time",), "verdict-sync-unreadable": ("verdict-sync-",),
+    "triage-unreadable": ("triage-stale", "triage-no-time"), "ledger-unreadable": ("ledger-",),
+    "triage-log-unreadable": ("triage-log-",), "brief-unreadable": ("brief-late",), "mcp-down": ("mcp-tools",)}
 ACCEPTED = Path(__file__).resolve().parents[1] / "config" / "watch_accepted.json"
 
 
@@ -287,15 +319,30 @@ def check_sitecheck(doc, now, max_hours=SITECHECK_HOURS):
     return problems
 
 
-def check_verdict(doc, now, max_hours=VERDICT_HOURS):
-    """Problems from Verdict's scores.json: no build time, or one older than max_hours."""
-    gen = when(doc.get("generated_at")) if isinstance(doc, dict) else None
-    if gen is None:
+def check_verdict(doc):
+    """Problems from Verdict's scores.json: no build time. Its age says only when the ledger last changed."""
+    if when(doc.get("generated_at") if isinstance(doc, dict) else None) is None:
         return [Problem("Verdict: scores.json has no build time", "verdict-no-time")]
-    if now - gen > timedelta(hours=max_hours):
-        return [Problem(f"Verdict: scores.json is {(now - gen).total_seconds() / 3600:.1f} h old "
-                        f"(limit {max_hours:g} h)", "verdict-age")]
     return []
+
+
+def check_verdict_sync(doc, now, read, max_hours=VERDICT_HOURS):
+    """Problems from GitHub's list of calendar-sync.yml's successful runs, newest first: none that synced, or the
+    newest too old. A scheduled run can succeed with its sync job skipped, so its jobs are read with `read`."""
+    runs = doc.get("workflow_runs") if isinstance(doc, dict) else None
+    for r in runs if isinstance(runs, list) else []:
+        done = when(r.get("updated_at")) if isinstance(r, dict) and r.get("conclusion") == "success" else None
+        if done is None:
+            continue
+        if r.get("event") == "schedule" and now - done <= timedelta(hours=max_hours):
+            jobs = read(r.get("jobs_url") or "").get("jobs") or []
+            if not any(j.get("name") == "sync" and j.get("conclusion") == "success" for j in jobs):
+                continue
+        if now - done <= timedelta(hours=max_hours):
+            return []
+        return [Problem(f"Verdict: the daily sync last succeeded {(now - done).total_seconds() / 3600:.1f} h ago "
+                        f"(limit {max_hours:g} h)", "verdict-sync-age")]
+    return [Problem("Verdict: GitHub lists no recent successful daily sync", "verdict-sync-none")]
 
 
 def check_triage(doc, generated_at, late_minutes=TRIAGE_LATE_MINUTES):
@@ -459,13 +506,88 @@ def read_state(path, now):
     return {"seen": {k for k in doc["seen"] if isinstance(k, str)}, "generated_at": gen if isinstance(gen, str) else None}
 
 
-def write_state(path, seen, generated_at, now):
+def read_open(path, now):
+    """The record's open problems, {id: {"first", "alerted", "cleared"}}, or None when no usable record says which
+    problems have already failed a run (then every confirmed problem fails this one). An entry without a start time
+    is left out, so its problem is new again."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.loads(f.read())
+    except Exception:
+        return None
+    at = when(doc.get("at")) if isinstance(doc, dict) and doc.get("format") == STATE_FORMAT else None
+    if at is None or not timedelta(minutes=-5) <= now - at <= timedelta(hours=OPEN_HOURS):
+        return None
+    kept = doc.get("open")
+    return {k: {"first": v["first"], "alerted": v.get("alerted"), "cleared": v.get("cleared")}
+            for k, v in (kept.items() if isinstance(kept, dict) else ())
+            if isinstance(v, dict) and when(v.get("first")) is not None}
+
+
+def write_state(path, seen, generated_at, now, opened=None):
     try:
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"format": STATE_FORMAT, "at": f"{now:%Y-%m-%dT%H:%M:%SZ}", "generated_at": generated_at,
-                       "seen": sorted(seen)}, f)
+            json.dump({"format": STATE_FORMAT, "at": stamp(now), "generated_at": generated_at,
+                       "seen": sorted(seen), "open": opened or {}}, f)
     except OSError as e:
         print(f"state not written: {e}", file=sys.stderr)
+
+
+def stamp(t):
+    return f"{t:%Y-%m-%dT%H:%M:%SZ}"
+
+
+def sort_alerts(confirmed, problems, opened, now):
+    """Split the confirmed problems into (new, held, still) and give the next run's open record.
+    new: fails this run. held: a source not read for under PUBLISHER_HOURS. still: failed an earlier run.
+    `problems` is everything this run found, so a problem that only waits for a newer build is not taken as cleared."""
+    new, held, still, record = [], [], [], {}
+    for p in confirmed:
+        e = (opened or {}).get(p.id)
+        if e is None or e["cleared"]:
+            e = {"first": stamp(now), "alerted": e["alerted"] if e else None, "cleared": None}
+        if e["alerted"]:
+            still.append(p)
+        elif (opened is not None and p.id.startswith(PUBLISHER)
+              and now - when(e["first"]) < timedelta(hours=PUBLISHER_HOURS)):
+            held.append(p)
+        else:
+            e["alerted"] = stamp(now)
+            new.append(p)
+        record[p.id] = e
+    found = {p.id for p in problems}
+    unread = tuple(prefix for pid in found for prefix in NOT_LOOKED.get(pid, ()))
+    for pid, e in (opened or {}).items():
+        if pid in record:
+            continue
+        if pid in found or (unread and pid.startswith(unread)):
+            record[pid] = e  # not confirmed again, or not looked at: neither cleared nor repeated
+        elif e["alerted"] and pid.startswith(QUIET_RETURN):
+            cleared = e["cleared"] or stamp(now)
+            if now - when(cleared) < timedelta(hours=RETURN_HOURS):
+                record[pid] = {**e, "cleared": cleared}
+    return new, held, still, record
+
+
+def open_list(groups, record, notes, generated_at, now):
+    """The --open document: every problem this run found, its status, and when it started and failed a run."""
+    rows = []
+    for status, found in groups:
+        for p in found:
+            e = record.get(p.id) or {}
+            rows.append({"id": p.id, "status": status, "since": e.get("first") or stamp(now),
+                         "alerted": e.get("alerted"), "text": str(p)})
+    return {"format": OPEN_FORMAT, "at": stamp(now), "snapshot_generated_at": generated_at, "problems": rows,
+            "accepted": list(notes)}
+
+
+def summary(doc):
+    """The --open document as Markdown, for the run's summary page."""
+    if not doc["problems"]:
+        return f"No open problems at {doc['at']}.\n"
+    cell = lambda t: t.replace("|", "\\|").replace("\n", " ").replace("<", "&lt;")  # noqa: E731
+    return ("| Status | Since (UTC) | Problem |\n|---|---|---|\n"
+            + "".join(f"| {r['status']} | {r['since']} | {cell(r['text'])} |\n" for r in doc["problems"]))
 
 
 def confirm(problems, state, generated_at):
@@ -516,6 +638,8 @@ def main(argv=None):
     ap.add_argument("--sitecheck-hours", type=float, default=SITECHECK_HOURS)
     ap.add_argument("--verdict", help=f"Verdict's scores.json, file or address (default {VERDICT}, "
                                       "read only when the snapshot is an address)")
+    ap.add_argument("--verdict-sync", help="GitHub's list of the runs of Verdict's daily sync, file or address "
+                                           f"(default {VERDICT_SYNC}, read only when the snapshot is an address)")
     ap.add_argument("--verdict-hours", type=float, default=VERDICT_HOURS)
     ap.add_argument("--triage", help="COP's triage.json (default: beside the snapshot, read only when the snapshot "
                                      "is an address)")
@@ -533,7 +657,8 @@ def main(argv=None):
     ap.add_argument("--joins", help="the folder or address holding the join files and picks.json (default: beside "
                                     "the snapshot, read only when the snapshot is an address)")
     ap.add_argument("--state", help="a JSON file kept between runs; with it a problem that one bad read can cause "
-                                    "fails on its second run in a row")
+                                    "fails on its second run in a row, and each problem fails one run")
+    ap.add_argument("--open", help="write every problem found, with its status and start time, to this JSON file")
     ap.add_argument("--accepted", default=str(ACCEPTED),
                     help="the documented degraded sources (default config/watch_accepted.json)")
     ap.add_argument("--test-failure", action="store_true",
@@ -588,10 +713,17 @@ def main(argv=None):
     verdict = a.verdict or (VERDICT if a.snapshot.startswith("http") else None)
     if verdict:
         try:
-            problems += check_verdict(read_json(verdict), now, a.verdict_hours)
+            problems += check_verdict(read_json(verdict))
         except Exception as e:
-            problems.append(Problem(f"Verdict: scores.json could not be read ({type(e).__name__}: {e}), "
-                                    "so its age was not checked", "verdict-unreadable", waits=True))
+            problems.append(Problem(f"Verdict: scores.json could not be read ({type(e).__name__}: {e})",
+                                    "verdict-unreadable", waits=True))
+    sync = a.verdict_sync or (VERDICT_SYNC if live else None)
+    if sync:
+        try:
+            problems += check_verdict_sync(read_json(sync), now, read_json, a.verdict_hours)
+        except Exception as e:
+            problems.append(Problem(f"Verdict: the daily sync's runs could not be read ({type(e).__name__}: {e}), "
+                                    "so its age was not checked", "verdict-sync-unreadable", waits=True))
     triage = a.triage or (beside(a.snapshot, "triage.json") if live else None)
     if triage:
         try:
@@ -624,35 +756,51 @@ def main(argv=None):
     if mcp:
         problems += check_mcp(mcp)
     problems = accept_problems(problems, accepted, now, notes)
-    preface = []
+    preface, held, still, record = [], [], [], {}
     if a.state:
-        state = read_state(a.state, now)
+        state, opened = read_state(a.state, now), read_open(a.state, now)
         confirmed, first, same = confirm(problems, state, generated_at)
         if state is None and any(getattr(p, "waits", False) for p in problems):
             preface.append(f"no usable record of the last run (missing, unreadable or over {STATE_HOURS:g} h old), "
-                           "so every problem fails at once")
+                           "so no first sighting waits")
+        new, held, still, record = sort_alerts(confirmed, problems, opened, now)
         build = generated_at if snapshot_read else (state or {}).get("generated_at")
-        write_state(a.state, remembered(problems, state, snapshot_read), build, now)
+        write_state(a.state, remembered(problems, state, snapshot_read), build, now, record)
     else:
-        confirmed, first, same = list(problems), [], []
+        new, first, same = list(problems), [], []
     if a.test_failure:
-        confirmed.append(Problem("TEST: a failure asked for by hand (--test-failure); nothing is wrong", "test"))
-    lines = (preface + confirmed + [f"first sighting, fails if still there next run: {p}" for p in first]
-             + [f"same build as the last run, waits for a newer one: {p}" for p in same])
-    text = "\n".join(lines) if confirmed or first or same else f"all programs current at {now:%Y-%m-%dT%H:%MZ}"
+        new.append(Problem("TEST: a failure asked for by hand (--test-failure); nothing is wrong", "test"))
+
+    def since(p):
+        return record[p.id]["first"]
+    lines = (preface + new + [f"first sighting, fails if still there next run: {p}" for p in first]
+             + [f"same build as the last run, waits for a newer one: {p}" for p in same]
+             + [f"held since {since(p)}, fails at {PUBLISHER_HOURS:g} h: {p}" for p in held]
+             + [f"still open since {since(p)}: {p}" for p in still])
+    text = "\n".join(lines) if lines else f"all programs current at {now:%Y-%m-%dT%H:%MZ}"
     if notes:
         text += "\n" + "\n".join(notes)
     print(text)
-    for p in confirmed:
+    for p in new:
         print(f"::error::{p}")
     for p in first:
         print(f"::warning::first sighting (fails if still there next run): {p}")
     for p in same:
         print(f"::warning::same build as the last run (waits for a newer one): {p}")
+    if held or still:
+        print(f"::notice::{len(still)} still open and {len(held)} held, none new; the run's summary lists them")
+    doc = open_list((("new", new), ("first sighting", first), ("same build", same), ("held", held),
+                     ("still open", still)), record, notes, generated_at, now)
+    if a.open:
+        with open(a.open, "w", encoding="utf-8") as f:
+            json.dump(doc, f, indent=1, ensure_ascii=False)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(summary(doc))
     url = os.environ.get("HC_PING_URL", "").rstrip("/")
     if url:
-        ping(url + ("/fail" if confirmed else ""), text)
-    return 1 if confirmed else 0
+        ping(url + ("/fail" if a.test_failure else ""), text)
+    return 1 if new else 0
 
 
 if __name__ == "__main__":
