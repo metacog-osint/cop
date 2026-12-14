@@ -24,7 +24,8 @@
       "color": { "fill": "#0072B2", "outline_light": "#003A5C", "outline_dark": "#A9D8F5" }
     },
     {
-      "id": "noisefloor", "source_health": true, "preset": "spectrum",
+      "id": "noisefloor",
+      "freshness_skip_prefix": ["noisefloor-swx-"], "source_health": true, "preset": "spectrum",
       "freshness": "data",
       "mark": "cells", "country_mark": "fill", "area_style": "solid",
       "strength": [
