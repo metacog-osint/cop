@@ -591,6 +591,7 @@ export const NAMED_JOINS = {
   "outage-triage": { published: true, place_arg: "country", alias: "outage_triage" },
   "undertow-sanctions": { published: false },
   "undertow-elections": { published: false },
+  "storm-hours": { published: false },
 };
 
 export function namedJoin(index, docs, args, now) {

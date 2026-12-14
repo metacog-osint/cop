@@ -1,11 +1,12 @@
 """COP's named-join register (config/joins.json) and the runner that runs a join by its id.
 
 A join is one entry in the register: its id and version, the inputs it reads, how it places items (place_key: cell,
-country, sea, area or entity), its windows in hours, which inputs are signals and which only context (rules), how
-many signals a reading needs (needs), its base-rate window (base_rate_days), the wording of each reading (reading)
-and its publish switch (published). The module the entry names holds the join's detailed rules and reads these values
-from the register, so the register is where a join's identity, windows and wording are stated once. Places by
-country come from the shared matcher (tools/meet.py, places_of).
+country, sea, area or entity, or time for a join that reads items by their hours alone), its windows in hours, which
+inputs are signals and which only context (rules), how many signals a reading needs (needs), its base-rate window
+(base_rate_days), the wording of each reading (reading) and its publish switch (published). The module the entry
+names holds the join's detailed rules and reads these values from the register, so the register is where a join's
+identity, windows and wording are stated once. Places by country come from the shared matcher (tools/meet.py,
+places_of).
 
 Every join still writes through tools/gate.py: the register adds no way round the gate's checks on inputs, citations
 and the publish switch.
@@ -30,7 +31,7 @@ import gate  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "config" / "joins.json"
 FORMAT = "cop-joins/1"
-PLACE_KEYS = ("cell", "country", "sea", "area", "entity")
+PLACE_KEYS = ("cell", "country", "sea", "area", "entity", "time")
 RULE_KINDS = ("signal", "context", "condition", "subject")
 NEEDS = ("all", "first")
 REQUIRED = ("id", "version", "published", "inputs", "module", "place_key", "rules", "needs", "base_rate_days")
