@@ -7,7 +7,7 @@ config/joins.json and carried in every output:
 
   - An item is "in storm hours" when its own hours (swx.item_window) meet a 3-hour planetary Kp window that NOAA's
     thresholds put at G3 or higher (Kp 7 or more), or meet the valid period of an ICAO advisory whose effect is GNSS
-    and whose status is observed or ended. An advisory issued as a forecast is listed and marked forecast, not counted.
+    and in which the centre observed a level. An advisory issued as a forecast is listed and marked forecast, not counted.
   - An item is "not in storm hours" only when the 7-day record covers all of its hours and they met neither.
   - An item is "not read" when the file cannot be read or is over the age config/swx.json allows, when a block of it
     is not current, or when the record does not cover all of the item's hours and the part it covers met no storm
@@ -124,10 +124,16 @@ def placement_share(length, storm, r0, r1):
 
 def advisory_row(a):
     """One ICAO advisory as the join lists it. Its id sits under `advisory`: the gate reads every `id` as an item."""
-    status = str(a.get("status") or "").lower()
-    return {"advisory": a.get("id"), "centre": a.get("centre"), "effect": a["effect"], "level": a.get("level"),
+    return {"advisory": a.get("id"), "centre": a.get("centre"), "effect": a["effect"],
+            "level": a.get("level") or a.get("forecast_level"),
             "status": a.get("status"), "area": a.get("area"), "valid_from": a["valid_from"],
-            "valid_to": a.get("valid_to"), "counted": status in COUNTED, "forecast": status == "forecast"}
+            "valid_to": a.get("valid_to"), "counted": counted(a), "forecast": swx.is_forecast(a)}
+
+
+def counted(a):
+    """True for an advisory that counts: the centre observed a level (a forecast alone never counts) and its status
+    is one the register lists."""
+    return str(a.get("status") or "").strip().lower() in COUNTED and not swx.is_forecast(a)
 
 
 def record(doc, rep, now):
@@ -145,16 +151,17 @@ def record(doc, rep, now):
     out["kp_unread"] = st["scales"]["G"].get("unread") or (None if windows else "the file carries no planetary Kp record")
     out["advisories_unread"] = st["advisories"].get("unread")
     if not out["advisories_unread"]:
-        out["gnss"] = [a for a in swx.advisories(doc) if a["effect"] == EFFECT]
+        # one advisory can name two effects ("HF COM AND GNSS")
+        out["gnss"] = [a for a in swx.advisories(doc) if EFFECT in a["effect"].split(" AND ")]
     # Named as the file names them, without the file's own source ids (the gate reads every `id` as an item).
     out["credits"] = [{k: v for k, v in c.items() if k != "id"} for c in st["credits"]]
     return out
 
 
 def _counted_spans(rec, now):
-    """The valid periods of the GNSS advisories that count, an open one running to now."""
-    return [(swx.utc(a["valid_from"]), swx.utc(a.get("valid_to")) or now) for a in rec["gnss"]
-            if str(a.get("status") or "").lower() in COUNTED]
+    """The valid periods of the GNSS advisories that count: one in force runs to now, one with no later advisory on
+    file to its newest advisory."""
+    return [(swx.utc(a["valid_from"]), swx.covers_to(a) or now) for a in rec["gnss"] if counted(a)]
 
 
 def storm_spans(rec, now):
@@ -209,7 +216,7 @@ def read_item(p, rec, now):
     seen_to = min(end, now)
     hit = [w for w in rec["windows"] if w[0] <= seen_to and w[1] > start]
     found = [advisory_row(a) for a in rec["gnss"]
-             if swx.utc(a["valid_from"]) <= seen_to and (a.get("valid_to") is None or swx.utc(a["valid_to"]) >= start)]
+             if swx.utc(a["valid_from"]) <= seen_to and (swx.covers_to(a) is None or swx.covers_to(a) >= start)]
     if not rec["kp_unread"]:
         if not hit:
             return not_read("its hours fall outside the 7-day planetary Kp record in the file")

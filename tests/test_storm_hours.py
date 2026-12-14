@@ -86,7 +86,7 @@ class Readings(unittest.TestCase):
         self.assertEqual((r["from"], r["to"], r["kp_at"]),
                          ("2026-12-09T00:00:00Z", "2026-12-09T07:00:00Z", "2026-12-09T03:00:00Z"))
         self.assertEqual([(a["advisory"], a["centre"], a["counted"], a["forecast"]) for a in r["advisories"]],
-                         [("PECASUS-2026-118", "PECASUS", True, False)])
+                         [("PECASUS-2026/0118", "PECASUS", True, False)])
         self.assertIn("G3 (strong) on NOAA's geomagnetic storm scale", r["text"])
         self.assertIn("does not give it as the cause", r["text"])
 
@@ -111,6 +111,24 @@ class Readings(unittest.TestCase):
         self.assertEqual((r["reading"], r["advisories"], r["kp_basis"]), ("not in storm hours", [], "estimated"))
         self.assertIn("estimates", r["text"])
 
+    def test_the_published_advisory_states(self):
+        doc = copy.deepcopy(DOC)
+        doc["advisories"] += [
+            # forecast by the centre and none observed, on two effects at once: listed, never counted
+            {"id": "SWPC-2026/0031", "centre": "SWPC", "effect": "HF COM and GNSS", "level": None,
+             "forecast_level": "MOD", "observed": False, "status": "in force", "valid_from": "2026-12-06T00:00:00Z",
+             "valid_to": None, "updated": "2026-12-06T00:00:00Z"},
+            # observed, then no later advisory on file: counts to its newest advisory (06:00Z), not to now
+            {"id": "CRC-2026/0009", "centre": "CRC", "effect": "GNSS", "level": "SEV", "observed": True,
+             "status": "no later advisory on file", "valid_from": "2026-12-05T00:00:00Z", "valid_to": None,
+             "updated": "2026-12-05T06:00:00Z"}]
+        out = run(doc)
+        r = rows(out)[CALM]
+        self.assertEqual([(a["advisory"], a["counted"], a["forecast"]) for a in r["advisories"]],
+                         [("SWPC-2026/0031", False, True)])
+        self.assertEqual(r["reading"], "not in storm hours")
+        self.assertEqual(out["base_rate"]["from_file"]["gnss_advisory_hours"], 12 + 6)
+
     def test_a_forecast_advisory_is_listed_and_not_counted(self):
         doc = copy.deepcopy(DOC)
         doc["advisories"].append({"id": "PECASUS-2026-117", "centre": "PECASUS", "effect": "GNSS", "level": "MOD",
@@ -124,7 +142,7 @@ class Readings(unittest.TestCase):
         self.assertIn("issued as a forecast, not counted", r["text"])
         self.assertEqual(out["base_rate"]["from_file"]["gnss_advisory_hours"], 12)     # the forecast adds no hours
         listed = {a["advisory"]: a["forecast"] for a in out["space_weather"]["gnss_advisories"]}
-        self.assertEqual(listed, {"PECASUS-2026-118": False, "PECASUS-2026-117": True})
+        self.assertEqual(listed, {"PECASUS-2026/0118": False, "PECASUS-2026-117": True})
 
     def test_outside_the_7_day_record_is_not_read(self):
         r = self.rows[BEFORE]
@@ -181,7 +199,8 @@ class NoReading(unittest.TestCase):
 
     def test_a_stale_source(self):
         doc = copy.deepcopy(DOC)
-        doc["sources"][0]["stale"] = True
+        doc["sources"][0]["stale"] = True                   # NOAA's products and the ICAO centres' advisories
+        doc["sources"][1]["stale"] = True
         out = run(doc)
         self.assert_none_read(out)
         self.assertIn("stale", out["space_weather"]["kp"]["unread"])
@@ -272,7 +291,7 @@ class Voice(unittest.TestCase):
         e = joins.entry("storm-hours")
         out = run()
         self.assertEqual(out["join"]["rule"], e["rule"])
-        for words in ("G3 or higher (Kp 7 or more)", "ICAO space weather advisory for GNSS", "observed or has ended",
+        for words in ("G3 or higher (Kp 7 or more)", "ICAO space weather advisory for GNSS", "in which the centre observed a level",
                       "issued as a forecast is listed and marked forecast, not counted",
                       f"over {swx.CONFIG['max_age_hours']} hours old", "never counted as not in storm hours",
                       "measured in the same hours", "timing alone puts some items in storm hours",

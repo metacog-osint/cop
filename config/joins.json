@@ -202,13 +202,15 @@
    "mcp": null,
    "place_key": "time",
    "reads": "Noisefloor's space weather file (contract nf-swx/1, config/swx.json), read with tools/swx.py: 7 days of 3-hour planetary Kp and the ICAO space weather advisories",
-   "rule": "An item is in storm hours when its own hours meet a 3-hour planetary Kp window that NOAA's thresholds put at G3 or higher (Kp 7 or more), or meet the valid period of an ICAO space weather advisory for GNSS that was issued as observed or has ended. An advisory issued as a forecast is listed and marked forecast, not counted. An item is not in storm hours only when the 7-day record covers all of its hours and they met neither. An item is not read, and never counted as not in storm hours, when the space weather file cannot be read or is over 3 hours old, or when the record does not cover all of its hours and the part it covers met no storm hours. The join lists what was measured in the same hours; timing alone puts some items in storm hours, so the base rate is stated before any reading. It never gives space weather as the cause of an item, puts no number on any single item, and changes no tier or pick.",
+   "rule": "An item is in storm hours when its own hours meet a 3-hour planetary Kp window that NOAA's thresholds put at G3 or higher (Kp 7 or more), or meet the valid period of an ICAO space weather advisory for GNSS in which the centre observed a level. An advisory with no later one on file counts to its newest advisory. An advisory issued as a forecast is listed and marked forecast, not counted. An item is not in storm hours only when the 7-day record covers all of its hours and they met neither. An item is not read, and never counted as not in storm hours, when the space weather file cannot be read or is over 3 hours old, or when the record does not cover all of its hours and the part it covers met no storm hours. The join lists what was measured in the same hours; timing alone puts some items in storm hours, so the base rate is stated before any reading. It never gives space weather as the cause of an item, puts no number on any single item, and changes no tier or pick.",
    "storm": {
     "g_min": 3,
     "advisory_effect": "GNSS",
     "advisory_status_counted": [
      "observed",
-     "ended"
+     "in force",
+     "ended",
+     "no later advisory on file"
     ]
    },
    "items": {
@@ -236,7 +238,7 @@
    "needs": "first",
    "base_rate_days": 7,
    "reading": {
-    "in storm hours": "The item's own hours met a 3-hour planetary Kp window at G3 or higher, or the valid period of an ICAO GNSS advisory issued as observed or since ended. The two were measured in the same hours; the base rate says how many items timing alone puts there.",
+    "in storm hours": "The item's own hours met a 3-hour planetary Kp window at G3 or higher, or the valid period of an ICAO GNSS advisory in which the centre observed a level. The two were measured in the same hours; the base rate says how many items timing alone puts there.",
     "not in storm hours": "The 7-day record covers all of the item's hours, and they met no window at G3 or higher and no counted ICAO GNSS advisory.",
     "not read": "The space weather file could not be read or was over 3 hours old, or the record does not cover all of the item's hours. Never counted as not in storm hours."
    },
