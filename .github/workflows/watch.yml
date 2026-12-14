@@ -2,7 +2,7 @@ name: watch
 # The suite watchdog. Reads COP's public snapshot and health.json and fails when COP's own build is more than 6 hours
 # old, when a program is not fresh, when a program's data time runs into the future, when the build left a
 # malformed item out of the picture, when a source a feed lists was not read on two runs, when the hub's site check
-# (tic-sitecheck) failed a page or has not run in 14 hours, when Verdict's scorecard is over 48 hours old, when a
+# (tic-sitecheck) failed a page or has not run in 14 hours, when Verdict's daily sync last worked over 48 hours ago, when a
 # feed has lint errors or a fresh program has no items, when triage.json is missing or older than the picture, when
 # the suite ledger was not written for 6 hours, when a configured program is missing, a join file is missing or older
 # than the picture, or picks are empty, or when the MCP server or its suite_status tool does not answer
@@ -12,15 +12,19 @@ name: watch
 # The clock: the hub's tic-dispatch Worker starts this every 3 hours (workflow_dispatch); GitHub's own schedule below
 # fires late and unevenly (5.7 to 16.7 hours apart, measured 16-26 Nov 2026) and is the fallback.
 #
-# Optional: repo secret HC_PING_URL, a Healthchecks.io check address. With it, each run pings the check (and its
-# /fail address on a failed run), so Healthchecks.io can say when this watchdog itself has stopped. Without it nothing
-# is sent anywhere. The secret is set by the repository owner; the address is never written in a file.
+# One alert a problem: a run fails when a problem starts, and later runs pass while it lasts. A source its publisher
+# took down fails a run only after 24 hours. Every open problem, with its start time, is in the run's summary and in its
+# watch-open artifact (watch-open.json, contract suite-watch-open/1), so a green run does not mean nothing is open.
+#
+# Optional: repo secret HC_PING_URL, a Healthchecks.io check address. With it, each run that finishes pings the check
+# (a test_failure run pings its /fail address), so Healthchecks.io can say when this watchdog itself has stopped.
+# Without it nothing is sent anywhere. The secret is set by the repository owner; the address is never written in a file.
 #
 # Two in a row: a program's state that is not fresh, or a document that could not be read, fails the run only when
 # the run before saw it too, from an older build, so one bad read between two good ones sends no alert. Every other
-# problem fails at once. The record of what the last run saw is kept in the Actions cache between runs
-# (watch-state-*). A missing or unreadable record, or one over 4 hours old, means every problem fails at once, as
-# before the rule, so a lost cache can make an alert early, never late or missing.
+# problem fails at once. The record of what the last run saw, and of which problems have failed a run, is kept in the
+# Actions cache between runs (watch-state-*). With a missing or unreadable record every problem fails at once, so a
+# lost cache can make an alert early or repeat it, never late or missing.
 #
 # To test the alerts: Actions > watch > Run workflow, tick test_failure (or
 # gh workflow run watch.yml -f test_failure=true). The run fails with a line that says it is a test.
@@ -36,9 +40,10 @@ on:
         default: false
 permissions:
   contents: read
+# Never cancelled: a run stopped after it recorded an alert would leave that alert unsent.
 concurrency:
   group: watch
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   # Data quality (from the database review of 24 Nov 2026): seven rules on the bus, report only. It never
   # fails the run and never touches an item; hits are warnings in the run's summary (tools/data_quality.py says each
@@ -86,10 +91,17 @@ jobs:
           HC_PING_URL: ${{ secrets.HC_PING_URL }}
           GH_TOKEN: ${{ github.token }}
           TEST_FAILURE: ${{ inputs.test_failure && '--test-failure' || '' }}
-        run: python tools/suite_watch.py --state watch-state.json $TEST_FAILURE
+        run: python tools/suite_watch.py --state watch-state.json --open watch-open.json $TEST_FAILURE
       - name: Remember what this run saw
         if: always() && hashFiles('watch-state.json') != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: watch-state.json
           key: watch-state-${{ github.run_id }}
+      - name: Publish the open problems
+        if: always() && hashFiles('watch-open.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch-open
+          path: watch-open.json
+          retention-days: 14

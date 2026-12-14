@@ -228,18 +228,37 @@ def sitecheck(finished="2026-11-14T17:11:00Z", **bad):
 
 
 class VerdictAge(unittest.TestCase):
-    def test_a_recent_scorecard_has_no_problems(self):
-        self.assertEqual(watch.check_verdict({"generated_at": "2026-11-13T21:00:00Z"}, NOW), [])
+    def sync(self, *runs, jobs=None):
+        """check_verdict_sync on runs given as (event, updated_at); jobs is the sync job's conclusion by run."""
+        listed = [{"event": e, "updated_at": t, "conclusion": "success", "jobs_url": str(n)}
+                  for n, (e, t) in enumerate(runs)]
 
-    def test_a_scorecard_over_48_hours_old_is_named(self):
-        out = watch.check_verdict({"generated_at": "2026-11-12T20:00:00Z"}, NOW)
-        self.assertEqual(len(out), 1)
-        self.assertIn("Verdict", out[0])
-        self.assertIn("49.0 h", out[0])
+        def read(url):
+            return {"jobs": [{"name": "gate", "conclusion": "success"},
+                             {"name": "sync", "conclusion": (jobs or {})[int(url)]}]}
+        return watch.check_verdict_sync({"workflow_runs": listed}, NOW, read)
 
-    def test_no_build_time_or_a_wrong_shape_is_a_problem_not_quiet(self):
-        self.assertEqual(len(watch.check_verdict({}, NOW)), 1)
-        self.assertEqual(len(watch.check_verdict([], NOW)), 1)
+    def test_an_old_scorecard_is_no_problem_and_one_with_no_time_is(self):
+        self.assertEqual(watch.check_verdict({"generated_at": "2026-11-01T00:00:00Z"}), [])
+        self.assertEqual(len(watch.check_verdict({})), 1)
+        self.assertEqual(len(watch.check_verdict([])), 1)
+
+    def test_a_recent_sync_has_no_problems(self):
+        self.assertEqual(self.sync(("workflow_dispatch", "2026-11-14T13:21:00Z")), [])
+
+    def test_a_sync_over_48_hours_ago_is_named(self):
+        [p] = self.sync(("workflow_dispatch", "2026-11-12T20:00:00Z"))
+        self.assertEqual((p.id, p.waits), ("verdict-sync-age", False))
+        self.assertIn("49.0 h", p)
+
+    def test_a_scheduled_run_counts_only_when_its_sync_job_ran(self):
+        old, skipped = ("workflow_dispatch", "2026-11-12T13:21:00Z"), ("schedule", "2026-11-14T04:00:00Z")
+        self.assertEqual([p.id for p in self.sync(skipped, old, jobs={0: "skipped"})], ["verdict-sync-age"])
+        self.assertEqual(self.sync(skipped, old, jobs={0: "success"}), [])
+
+    def test_no_runs_or_a_wrong_shape_is_a_problem_not_quiet(self):
+        for bad in ({}, [], {"workflow_runs": []}, {"workflow_runs": [None]}):
+            self.assertEqual([p.id for p in watch.check_verdict_sync(bad, NOW, None)], ["verdict-sync-none"], bad)
 
 
 class SiteCheck(unittest.TestCase):
@@ -293,8 +312,8 @@ STALE = {"name": "Vigil", "state": "stale", "data_as_of": "2026-11-13T00:00:00Z"
 
 
 class TwoInARow(unittest.TestCase):
-    """With --state, a problem one bad read can cause fails the run only when the run before saw it too; every other
-    problem fails at once. Each test drives main() through a sequence of runs."""
+    """With --state, a problem one bad read can cause is confirmed only when the run before saw it too; every other
+    problem at once. A confirmed problem fails one run. Each test drives main() through a sequence of runs."""
 
     def setUp(self):
         import tempfile
@@ -341,13 +360,12 @@ class TwoInARow(unittest.TestCase):
         self.assertEqual(watch.check_health(h)[-1].id, "unread:blackout:ioda-gatech")
         self.assertEqual(watch.check_sitecheck(sitecheck(orbit=["map did not draw"]), NOW)[0].id,
                          "sitecheck-page:orbit")
-        self.assertEqual(watch.check_verdict({"generated_at": "2026-11-01T00:00:00Z"}, NOW)[0].id, "verdict-age")
 
-    def test_malformed_items_with_other_counts_and_ids_fail_every_run(self):
+    def test_malformed_items_with_other_counts_and_ids_are_one_problem(self):
         runs = [(snap(generated=build(0)),)]
         for n, (count, item) in enumerate(((4, "a"), (5, "b"), (3, "c"), (6, "d")), start=1):
             runs.append((snap(generated=build(n)), health(elements=(count, [f"elements:{item}: no time"]))))
-        self.assertEqual(self.codes(runs), [0, 1, 1, 1, 1])
+        self.assertEqual(self.codes(runs), [0, 1, 0, 0, 0])
 
     def test_an_unreadable_snapshot_with_other_errors_fails_the_second_run(self):
         import urllib.error
@@ -355,12 +373,12 @@ class TwoInARow(unittest.TestCase):
                   urllib.error.HTTPError(watch.SNAPSHOT, 503, "Service Unavailable", {}, None),
                   TimeoutError("timed out")]
         codes = [self.go(snap(generated=build(0)))[0]] + [self.go(snap(), snapshot_error=e)[0] for e in errors]
-        self.assertEqual(codes, [0, 0, 1, 1])
+        self.assertEqual(codes, [0, 0, 1, 0])
 
-    def test_late_then_stale_is_one_problem_and_keeps_failing(self):
+    def test_late_then_stale_is_one_problem_and_fails_once(self):
         runs = [(snap(generated=build(0)),)] + [(snap(generated=build(n), vigil=v),)
                                                 for n, v in enumerate((LATE, LATE, STALE, STALE), start=1)]
-        self.assertEqual(self.codes(runs), [0, 0, 1, 1, 1])
+        self.assertEqual(self.codes(runs), [0, 0, 1, 0, 0])
 
     def test_first_sighting_warns_second_fails_and_a_clear_run_forgets(self):
         self.assertEqual(self.go(snap(generated=build(0)))[0], 0)
@@ -424,25 +442,23 @@ class TwoInARow(unittest.TestCase):
         import json
         now = datetime.now(timezone.utc)
         sc = self.dir / "sitecheck.json"
-        vd = self.dir / "scores.json"
+        vd = self.dir / "sync.json"
         ahead = f"{now + timedelta(hours=2):%Y-%m-%dT%H:%M:%SZ}"
-        unread = {"programs": [{"id": "blackout", "name": "Blackout", "sources": {"not_read": [
-            {"id": "ioda-gatech", "state": "failing", "failures": 2}]}}]}
         cases = {
             "snapshot age": dict(snapshot=snap(generated=f"{now - timedelta(hours=6.5):%Y-%m-%dT%H:%M:%SZ}"),
                                  extra=["--cop-hours", "6"]),
             "future data time": dict(snapshot=snap(elements={"name": "Elements", "state": "fresh",
                                                              "data_as_of": ahead})),
             "malformed items": dict(snapshot=snap(), health_doc=health(elements=(1, []))),
-            "unread source": dict(snapshot=snap(), health_doc=unread),
             "failed page": dict(snapshot=snap(), extra=["--sitecheck", str(sc)]),
             "old site check": dict(snapshot=snap(), extra=["--sitecheck", str(sc), "--sitecheck-hours", "0.0001"]),
-            "old scorecard": dict(snapshot=snap(), extra=["--verdict", str(vd)]),
+            "old Verdict sync": dict(snapshot=snap(), extra=["--verdict-sync", str(vd)]),
             "accepted list": dict(snapshot=snap(), extra=["--accepted", str(self.dir / "accepted.json")]),
         }
         sc.write_text(json.dumps(sitecheck(finished=f"{now:%Y-%m-%dT%H:%M:%SZ}", orbit=["map did not draw"])),
                       encoding="utf-8")
-        vd.write_text(json.dumps({"generated_at": "2026-11-01T00:00:00Z"}), encoding="utf-8")
+        vd.write_text(json.dumps({"workflow_runs": [{"event": "workflow_dispatch", "conclusion": "success",
+                                                     "updated_at": "2026-11-01T00:00:00Z"}]}), encoding="utf-8")
         (self.dir / "accepted.json").write_text("{}", encoding="utf-8")
         for name, case in cases.items():
             with self.subTest(name):
@@ -500,6 +516,79 @@ class TwoInARow(unittest.TestCase):
         self.assertIn("python tools/suite_watch.py --state watch-state.json", text)
         self.assertIn('cron: "47 */3 * * *"', text)
         self.assertNotIn("at worst an alert comes one run late", text)
+        self.assertIn("--open watch-open.json", text)
+        self.assertIn("cancel-in-progress: false", text, "a run stopped after it recorded an alert would lose it")
+
+
+class OneAlertAProblem(unittest.TestCase):
+    """sort_alerts over runs 3 hours apart: which runs a problem fails."""
+    LINT = watch.Problem("Orbit: 15 contract lint errors in its feed", "lint:orbit")
+    PAGE = watch.Problem("Site check: cop page failed", "sitecheck-page:cop")
+    SOURCE = watch.Problem("Blackout: source odin-ornl is listed but was not read", "unread:blackout:odin-ornl")
+
+    def fails(self, runs, opened=()):
+        """The run numbers that fail, given each run's problems; `opened` is the record before the first run."""
+        record, out = (None if opened is None else dict(opened)), []
+        for n, problems in enumerate(runs):
+            new, _, _, record = watch.sort_alerts(problems, problems, record, NOW + timedelta(hours=3 * n))
+            if new:
+                out.append(n)
+        return out
+
+    def test_a_lasting_problem_fails_one_run(self):
+        self.assertEqual(self.fails([[self.PAGE]] * 20), [0])
+
+    def test_a_new_problem_fails_a_run_while_an_old_one_lasts(self):
+        self.assertEqual(self.fails([[self.PAGE], [self.PAGE], [self.PAGE, self.LINT], [self.PAGE, self.LINT]]), [0, 2])
+
+    def test_a_source_not_read_fails_a_run_at_24_hours_and_only_then(self):
+        self.assertEqual(self.fails([[self.SOURCE]] * 20), [8])
+        self.assertEqual(self.fails([[self.SOURCE]] * 7 + [[]] + [[self.SOURCE]] * 7), [], "each outage was shorter")
+
+    def test_a_cleared_problem_that_returns_fails_again(self):
+        self.assertEqual(self.fails([[self.PAGE], [], [self.PAGE]]), [0, 2])
+
+    def test_a_lint_error_back_within_a_day_is_the_same_problem(self):
+        self.assertEqual(self.fails([[self.LINT], [], [self.LINT], [], [], [self.LINT]]), [0])
+        self.assertEqual(self.fails([[self.LINT]] + [[]] * 10 + [[self.LINT]]), [0, 11])
+
+    def test_no_record_fails_the_run_for_everything_and_then_remembers(self):
+        self.assertEqual(self.fails([[self.PAGE, self.SOURCE]] * 12, opened=None), [0])
+
+    def test_a_run_that_could_not_look_neither_clears_nor_repeats(self):
+        blind = watch.Problem("Site check: the latest run could not be read", "sitecheck-unreadable", waits=True)
+        record = watch.sort_alerts([self.PAGE], [self.PAGE], {}, NOW)[3]
+        record = watch.sort_alerts([], [blind], record, NOW + timedelta(hours=3))[3]
+        new, _, still, _ = watch.sort_alerts([self.PAGE], [self.PAGE], record, NOW + timedelta(hours=6))
+        self.assertEqual((new, still), ([], [self.PAGE]))
+
+    def test_every_document_check_is_covered_by_its_unreadable_problem(self):
+        import re
+        ids = set(re.findall(r'"([a-z-]+-unreadable)"', (ROOT / "tools" / "suite_watch.py").read_text(encoding="utf-8")))
+        self.assertEqual(ids - set(watch.NOT_LOOKED), {"accepted-unreadable"})
+
+    def test_main_lists_open_problems_and_pings_fail_only_for_a_test(self):
+        import json
+        import os
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            tmp, pings = Path(d), []
+            bad = health(elements=(2, ["elements:a: no time"]))
+            args = ["--state", str(tmp / "state.json"), "--open", str(tmp / "open.json")]
+            env = {"HC_PING_URL": "https://ping.example/x", "GITHUB_STEP_SUMMARY": str(tmp / "summary.md")}
+            with mock.patch.object(watch, "ping", lambda url, body: pings.append(url)), mock.patch.dict(os.environ, env):
+                codes = [run(tmp, snap(), h, [*args, *more])[0]
+                         for h, more in ((health(), ()), (bad, ()), (bad, ()), (bad, ["--test-failure"]))]
+            doc = json.loads((tmp / "open.json").read_text(encoding="utf-8"))
+            table = (tmp / "summary.md").read_text(encoding="utf-8")
+        self.assertEqual(codes, [0, 1, 0, 1])
+        self.assertEqual(pings, ["https://ping.example/x"] * 3 + ["https://ping.example/x/fail"])
+        self.assertEqual(doc["format"], "suite-watch-open/1")
+        [row] = [r for r in doc["problems"] if r["id"] == "dropped:elements"]
+        self.assertEqual(row["status"], "still open")
+        self.assertTrue(row["since"] and row["alerted"])
+        self.assertIn("| still open |", table)
 
 
 class MoreChecks(unittest.TestCase):
