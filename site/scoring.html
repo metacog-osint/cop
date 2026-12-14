@@ -433,13 +433,13 @@
     <ul>
       <li><strong>One file, collected by Noisefloor.</strong> Noisefloor collects space weather once for every program
         and publishes it as one file. COP reads that one file in each build and reads no source behind it. The line
-        names each publisher as the file names it: NOAA's Space Weather Prediction Center and the others listed
-        there.</li>
+        names the publishers of what it shows, as the file names them: NOAA's Space Weather Prediction Center and
+        the ICAO space weather centres.</li>
       <li><strong>Read like a feed.</strong> A file that cannot be read, that is over 3 hours old, or that rests on a
         source it marks stale reads as "no current reading" with the reason, never as quiet. So does a file in another
-        format, with no time of its own, or dated in the future. When the file marks one source stale, the levels that
-        rest on that source read "not read"; when the file does not say which levels those are, all of them do. A
-        failed read never stops the build.</li>
+        format, with no time of its own, or dated in the future. The levels rest on NOAA's source and the advisories on the
+        ICAO centres' source: when the file marks one of those stale, what rests on it reads "not read". A stale
+        source for another part of the file changes nothing on the line. A failed read never stops the build.</li>
       <li><strong>Levels are NOAA's.</strong> G (geomagnetic storm), R (radio blackout) and S (solar radiation storm)
         are NOAA's three scales, each from 1 (minor) through 2 (moderate), 3 (strong) and 4 (severe) to 5 (extreme).
         COP shows the level the file gives. For past hours it takes the G level from NOAA's own thresholds on the
@@ -453,7 +453,10 @@
       <li><strong>ICAO advisories.</strong> The International Civil Aviation Organization (ICAO) has named space
         weather centres that issue advisories for aviation, on satellite navigation, HF radio, satellite
         communications and radiation. The line lists the advisories whose own period holds at the build and that the
-        centre has not ended, each with its issuing centre.</li>
+        centre has not ended, each with its issuing centre. The words for the centre, the effect, the level and the
+        area are the file's. A level is one the centre observed; a level it only forecast is labelled a forecast.
+        When a centre's next advisory was due and is not on file, the line says so and counts that advisory neither
+        as in force nor as ended.</li>
       <li><strong>Effects are quoted.</strong> The lines that say what the levels affect are Noisefloor's, written
         from NOAA's and ICAO's words. COP prints them exactly as the file gives them.</li>
       <li><strong>Beside an item: its own hours.</strong> The reading on a card is what was measured in the item's own

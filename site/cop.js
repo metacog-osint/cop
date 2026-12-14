@@ -1148,23 +1148,6 @@ function renderHormuzStream() {
 const SWX_SCALES = { G: "geomagnetic storm", R: "radio blackout", S: "solar radiation storm" };
 const SWX_EFFECTS = { gnss: "Satellite navigation (GNSS)", hf: "HF radio", satcom: "Satellite communications",
   spacecraft: "Spacecraft", power: "Power systems", aviation: "Aviation", radiation: "Radiation" };
-// The centres ICAO (the UN's civil aviation agency) has named to issue space weather advisories, by the code an
-// advisory carries, and the advisory's own words for what is affected, how strongly and where.
-const SWX_CENTRES = { ACFJ: "the Australia, Canada, France and Japan consortium",
-  PECASUS: "the Pan-European Consortium for Aviation Space Weather User Services",
-  SWPC: "NOAA's Space Weather Prediction Center", CRC: "the China and Russia consortium" };
-const SWX_ADVISORY = { GNSS: "satellite navigation", "HF COM": "HF radio", SATCOM: "satellite communications",
-  RADIATION: "radiation at flight altitudes" };
-const SWX_INTENSITY = { MOD: "moderate", SEV: "severe" };
-const SWX_AREAS = { HNH: "high northern latitudes", MNH: "middle northern latitudes", EQN: "equatorial latitudes, north",
-  EQS: "equatorial latitudes, south", MSH: "middle southern latitudes", HSH: "high southern latitudes",
-  "DAYLIGHT SIDE": "the sunlit side of the Earth" };
-const swxWord = (table, v) => (table[v] ? `${v} (${table[v]})` : String(v));
-function swxArea(area) {
-  const parts = String(area).match(/DAYLIGHT SIDE|\S+/g) || [];
-  const words = parts.map((t) => SWX_AREAS[t]);
-  return words.length && words.every(Boolean) ? `${area} (${words.join("; ")})` : String(area);
-}
 // A forecast day is a UTC day, so it is written as its UTC date and never moved to the viewer's zone.
 function swxDay(day) {
   const d = new Date(`${day}T00:00:00Z`);
@@ -1192,16 +1175,21 @@ function swxForecastRows(sc) {
     h("li", {}, h("b", {}, h("time", { datetime: day }, swxDay(day)), " UTC"),
       ...parts.flatMap((t) => [" ", h("span", { class: "swx-part", text: t })])));
 }
+// One ICAO advisory. The words for the issuing centre, the effect, the level and the area are the file's own
+// (centre_name, effect_name, level_name, area); where it gives none, the advisory's own codes are shown as they are.
+// A level is one the centre observed. One it only forecast is labelled a forecast, never shown as observed.
 const swxIsForecast = (a) => String(a.status || "").toLowerCase() === "forecast";
+const swxAdvisoryLevel = (a) => (a.level ? `, ${a.level_name ? `${a.level_name} (${a.level})` : a.level}`
+  : a.forecast_level ? `, ${a.forecast_level} forecast, none observed` : "");
 function swxAdvisoryRow(a) {
-  return h("li", {}, h("b", { text: swxWord(SWX_ADVISORY, a.effect) + (a.level ? `, ${swxWord(SWX_INTENSITY, a.level)}` : "") }),
+  return h("li", {}, h("b", { text: `${a.effect_name || a.effect}${swxAdvisoryLevel(a)}` }),
     swxIsForecast(a) ? ", a forecast" : a.status ? `, ${String(a.status).toLowerCase()}` : "",
-    a.centre ? `, issued by ${swxWord(SWX_CENTRES, a.centre)}` : ", issuing centre not given",
-    a.area ? `; area ${swxArea(a.area)}` : "", "; from ", timeEl(a.valid_from),
+    a.centre ? `, issued by ${a.centre_name || a.centre}` : ", issuing centre not given",
+    a.area ? `; area ${a.area}` : "", "; from ", timeEl(a.valid_from),
     a.valid_to ? [" to ", timeEl(a.valid_to)] : ", no end given");
 }
 // The same advisory in a few words for the line: what is affected, how strongly, and the issuing centre's code.
-const swxAdvisoryShort = (a) => `${SWX_ADVISORY[a.effect] || a.effect}${a.level ? `, ${SWX_INTENSITY[a.level] || a.level}` : ""}`
+const swxAdvisoryShort = (a) => `${a.effect_name || a.effect}${swxAdvisoryLevel(a)}`
   + `${a.centre ? ` (${a.centre})` : ""}${swxIsForecast(a) ? ", a forecast" : ""}`;
 function renderSwx() {
   const box = $("swx");
@@ -1222,6 +1210,8 @@ function renderSwx() {
   }
   const sc = swx.scales, adv = swx.advisories || { unread: "the build does not carry them" };
   const inForce = adv.in_force || [];
+  // Series whose next advisory was due and is not on file: not known to be in force or ended, and shown as that.
+  const late = adv.unread ? [] : adv.no_later || [];
   const scales = ["G", "R", "S"];
   const highs = scales.filter((s) => sc[s] && Number.isInteger(sc[s].max_24h)).map((s) => `${s}${sc[s].max_24h}`);
   const unread = scales.filter((s) => !sc[s] || sc[s].unread);
@@ -1238,6 +1228,9 @@ function renderSwx() {
     h("p", {}, h("b", { text: "ICAO space weather advisories." }), " Issued for aviation by the centres ICAO, the UN's civil "
       + "aviation agency, has named. ", adv.unread ? `Not read: ${adv.unread}.` : inForce.length ? "In force:" : "None is in force."),
     !adv.unread && inForce.length ? h("ul", { class: "swx-adv" }, ...inForce.map(swxAdvisoryRow)) : null,
+    late.length ? h("p", { text: "The next advisory of these was due and is not on file, so they are not known to be "
+      + "in force or ended:" }) : null,
+    late.length ? h("ul", { class: "swx-adv" }, ...late.map(swxAdvisoryRow)) : null,
     ...(effects.length ? [h("p", {}, h("b", { text: "Effects." }), " Quoted as Noisefloor's file gives them:"),
       h("dl", { class: "swx-effects" }, ...effects.flatMap(([k, v]) => [h("dt", { text: SWX_EFFECTS[k] || k }), h("dd", { text: v })]))] : []),
     pubs.length ? h("p", {}, h("b", { text: "Sources: " }), ...pubs.flatMap((c, i) => [i ? "; " : null,
@@ -1250,7 +1243,8 @@ function renderSwx() {
       h("ul", { class: "swx-scales" }, ...scales.map((s) => swxScaleRow(s, sc[s]))),
       h("p", { text: "Levels are NOAA's, on its own scales of 1 to 5. " + (adv.unread ? "ICAO aviation advisories: not read."
         : inForce.length ? `ICAO aviation advisories in force: ${inForce.map(swxAdvisoryShort).join("; ")}.`
-          : "No ICAO aviation advisory is in force.") }),
+          : "No ICAO aviation advisory is in force.")
+        + (late.length ? ` With no later advisory on file: ${late.map(swxAdvisoryShort).join("; ")}.` : "") }),
       more, tail));
 }
 // The space weather measured in an item's own hours (cop_swx, tools/swx.py): plain text in no tier's colour, a fact

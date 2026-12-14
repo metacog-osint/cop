@@ -434,24 +434,53 @@
  ],
  "advisories": [
   {
-   "id": "PECASUS-2026-118",
+   "id": "PECASUS-2026/0118",
    "centre": "PECASUS",
+   "centre_name": "PECASUS consortium, led by the Finnish Meteorological Institute, ICAO space weather centre",
    "effect": "GNSS",
+   "effect_name": "GNSS",
    "level": "MOD",
+   "level_name": "moderate",
+   "forecast_level": null,
+   "observed": true,
    "status": "ended",
-   "area": "HNH HSH",
+   "area": "the dayside",
+   "area_icao": "DAYSIDE",
    "valid_from": "2026-12-09T01:00:00Z",
-   "valid_to": "2026-12-09T13:00:00Z"
+   "valid_to": "2026-12-09T13:00:00Z",
+   "issued": "2026-12-09T01:10:00Z",
+   "updated": "2026-12-09T13:05:00Z",
+   "next_due": null,
+   "nr": "2026/0118",
+   "advisories": [
+    "2026/0118",
+    "2026/0119"
+   ],
+   "text": "PECASUS observed moderate (MOD) GNSS effects over the dayside from 01:00 UTC 9 Dec 2026, ended 13:00 UTC 9 Dec 2026 (advisories 2026/0118 and 2026/0119)."
   },
   {
-   "id": "ACFJ-2026-077",
+   "id": "ACFJ-2026/0077",
    "centre": "ACFJ",
+   "centre_name": "ACFJ consortium (Australia, Canada, France and Japan), ICAO space weather centre",
    "effect": "HF COM",
+   "effect_name": "HF radio",
    "level": "MOD",
-   "status": "observed",
-   "area": "DAYLIGHT SIDE",
+   "level_name": "moderate",
+   "forecast_level": null,
+   "observed": true,
+   "status": "in force",
+   "area": "the dayside",
+   "area_icao": "DAYSIDE",
    "valid_from": "2026-12-10T19:45:00Z",
-   "valid_to": "2026-12-11T01:45:00Z"
+   "valid_to": null,
+   "issued": "2026-12-10T19:50:00Z",
+   "updated": "2026-12-10T19:50:00Z",
+   "next_due": null,
+   "nr": "2026/0077",
+   "advisories": [
+    "2026/0077"
+   ],
+   "text": "ACFJ observed moderate (MOD) HF radio effects over the dayside from 19:45 UTC 10 Dec 2026, in force (advisory 2026/0077)."
   }
  ],
  "scintillation": {
@@ -496,7 +525,7 @@
    "stale": false
   },
   {
-   "id": "icao-swxc",
+   "id": "icao-swx-advisories",
    "publisher": "ICAO space weather centres (ACFJ, CRC, PECASUS, SWPC)",
    "licence": "as published on NOAA's bulletin server",
    "credit": "ICAO space weather centres",
@@ -505,7 +534,7 @@
    "stale": false
   },
   {
-   "id": "esa-swe",
+   "id": "esa-swe-scint",
    "publisher": "ESA Space Weather Service Network",
    "licence": "ESA SWE terms, with credit",
    "credit": "ESA Space Weather Service Network",

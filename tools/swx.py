@@ -198,17 +198,51 @@ def scale_block(doc, scale, stale):
     return out
 
 
+NO_LATER = "no later advisory on file"
+ADVISORY_WORDS = ("id", "centre_name", "effect_name", "level_name", "forecast_level", "text")
+
+
 def advisory(a):
-    """One ICAO advisory as COP carries it, or None when it has no effect or no times."""
+    """One ICAO advisory series as COP carries it, or None when it has no effect or no start. The file's own words
+    for the centre, the effect, the level and the whole series (`centre_name`, `effect_name`, `level_name`, `text`)
+    are kept as given; COP writes none of its own. `level` is a level the centre observed; `forecast_level` is one it
+    forecast and did not observe."""
     start, end = utc(a.get("valid_from")), utc(a.get("valid_to"))
     if not isinstance(a.get("effect"), str) or start is None:
         return None
     out = {"centre": a.get("centre"), "effect": a["effect"].strip().upper(), "level": a.get("level"),
            "status": a.get("status"), "area": a.get("area"), "valid_from": iso(start),
            "valid_to": iso(end) if end else None}
-    if isinstance(a.get("id"), str):
-        out["id"] = a["id"]
+    out |= {k: a[k] for k in ADVISORY_WORDS if isinstance(a.get(k), str)}
+    if utc(a.get("updated")):
+        out["updated"] = iso(utc(a["updated"]))
+    if isinstance(a.get("observed"), bool):
+        out["observed"] = a["observed"]
     return {k: v for k, v in out.items() if v is None or isinstance(v, (str, int, float))}
+
+
+def _said(a):
+    return str(a.get("status") or "").strip().lower()
+
+
+def is_forecast(a):
+    """True for an advisory the centre issued as a forecast, with no level observed."""
+    return _said(a) == "forecast" or a.get("observed") is False
+
+
+def covers_to(a):
+    """Where an advisory's period ends: its own end; for a series with no later advisory on file, the time of its
+    newest advisory; None while it is in force."""
+    end = utc(a.get("valid_to"))
+    if end is None and _said(a) == NO_LATER:
+        end = utc(a.get("updated"))
+    return end
+
+
+def _short(a):
+    """ "GNSS MOD (PECASUS)": the advisory's own codes. The level is the observed one, else the forecast one."""
+    level = a.get("level") or a.get("forecast_level") or ""
+    return f"{a['effect']} {level}".strip() + (f" ({a['centre']})" if a.get("centre") else "")
 
 
 def advisories(doc):
@@ -216,22 +250,30 @@ def advisories(doc):
 
 
 def in_force(adv, now):
-    """Advisories whose own period holds now and that the centre has not ended. A forecast one is kept, labelled."""
+    """Advisories whose own period holds now and that the centre has not ended. A forecast one is kept, labelled. A
+    series with no later advisory on file is not counted here: `no_later` lists those."""
     out = []
     for a in adv:
         start, end = utc(a["valid_from"]), utc(a.get("valid_to"))
-        if str(a.get("status") or "").lower() == "ended" or start > now or (end and end < now):
+        if _said(a) in ("ended", NO_LATER) or start > now or (end and end < now):
             continue
         out.append(a)
     return out
 
 
+def no_later(adv):
+    """Series whose next advisory was due and is not on file. The centre has not ended them and nothing newer says
+    they still hold, so they are shown as that: never as in force and never as ended."""
+    return [a for a in adv if _said(a) == NO_LATER]
+
+
 def credits(doc):
-    """Each source's publisher, credit, licence and link, as the file states them: COP shows these names on the line."""
+    """Each source's publisher, credit, licence and link, as the file states them: COP shows these names on the line.
+    The file lists a source for every part of it; the line names the ones its own content rests on (config
+    `credit_sources`), or every source when the file carries none of those ids."""
+    rows = [s for s in _list(doc.get("sources")) if isinstance(s.get("publisher"), str)]
     out = []
-    for s in _list(doc.get("sources")):
-        if not isinstance(s.get("publisher"), str):
-            continue
+    for s in [s for s in rows if s.get("id") in CONFIG["credit_sources"]] or rows:
         out.append({k: s[k] for k in ("id", "publisher", "credit", "licence", "url", "fetched") if isinstance(s.get(k), str)}
                    | {"stale": s.get("stale") is True})
     return out
@@ -253,11 +295,13 @@ def summary_line(st):
         line += " ICAO space weather advisories were not read."
     elif st["advisories"]["in_force"]:
         line += " ICAO space weather advisories in force: " + "; ".join(
-            f"{a['effect']} {a.get('level') or ''}".strip() + (f" ({a['centre']})" if a.get("centre") else "")
-            + (", a forecast" if str(a.get("status") or "").lower() == "forecast" else "")
-            for a in st["advisories"]["in_force"]) + "."
+            _short(a) + (", a forecast" if is_forecast(a) else "") for a in st["advisories"]["in_force"]) + "."
     else:
         line += " No ICAO space weather advisory is in force."
+    late = st["advisories"].get("no_later") or []
+    if late:
+        line += (" With no later advisory on file, so not known to be in force or ended: "
+                 + "; ".join(_short(a) for a in late) + ".")
     return line
 
 
@@ -295,7 +339,7 @@ def status(doc, rep, now):
         "state": "current", "why": None, "as_of": iso(min(made, now)),
         "age_hours": round(max(0.0, (now - made).total_seconds()) / 3600, 1),
         "scales": {s: scale_block(doc, s, stale) for s in "GRS"},
-        "advisories": {"unread": adv_why} if adv_why else {"in_force": in_force(adv, now)},
+        "advisories": {"unread": adv_why} if adv_why else {"in_force": in_force(adv, now), "no_later": no_later(adv)},
         # Quoted as the file gives them: written by Noisefloor's rule from NOAA's and ICAO's own words.
         "effects": effects,
         "effects_method": raw.get("method") if isinstance(raw.get("method"), str) else None,
@@ -368,8 +412,9 @@ def kp_windows(doc):
 def _overlapping(adv, start, end, effects):
     out = []
     for a in adv:
-        a0, a1 = utc(a["valid_from"]), utc(a.get("valid_to"))
-        if a["effect"] in effects and a0 <= end and (a1 is None or a1 >= start):
+        a0, a1 = utc(a["valid_from"]), covers_to(a)
+        # one advisory can name two effects ("HF COM AND GNSS")
+        if set(a["effect"].split(" AND ")) & effects and a0 <= end and (a1 is None or a1 >= start):
             out.append(a)
     return out
 
@@ -378,8 +423,7 @@ def _advisory_words(found):
     if not found:
         return ""
     return " ICAO space weather advisories that covered these hours: " + "; ".join(
-        f"{a['effect']} {a.get('level') or ''}".strip() + (f" ({a['centre']})" if a.get("centre") else "")
-        + (", issued as a forecast" if str(a.get("status") or "").lower() == "forecast" else "") for a in found) + "."
+        _short(a) + (", issued as a forecast" if is_forecast(a) else "") for a in found) + "."
 
 
 def none_reading(rule, why):
