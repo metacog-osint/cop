@@ -47,6 +47,7 @@ SCRIPTS = [
     "test_history.py",
     "test_selfhost.py",
     "test_archive_lanes.py",
+    "test_tic_archive.py",
     "test_tic_archive_private.py",
     "test_run_all.py",
     "test_country_names.py",
