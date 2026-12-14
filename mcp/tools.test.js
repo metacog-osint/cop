@@ -625,8 +625,11 @@ test("suite status gives the space weather reading: NOAA's levels, the forecast 
   assert.deepEqual(sw.noaa_forecast.G[0], { day: "2026-11-01", max: 1, kp_max: 5 });
   assert.deepEqual(sw.noaa_forecast.R[0], { day: "2026-11-01", p_r1_r2: 55, p_r3_plus: 10 });
   assert.deepEqual(sw.icao_advisories.in_force.map((a) => [a.centre, a.effect, a.level]), [["ACFJ", "HF COM", "MOD"]]);
-  assert.deepEqual(sw.effects, file.effects, "the effect lines are quoted, never rewritten");
-  assert.deepEqual(sw.credits.map((c) => c.publisher), file.sources.map((s) => s.publisher));
+  assert.deepEqual(sw.effects, Object.fromEntries(["gnss", "hf", "satcom", "spacecraft"].map((k) => [k, file.effects[k].text])),
+    "the effect lines are quoted, never rewritten");
+  // the publishers of what the reading shows (NOAA's products, the ICAO centres' advisories), not every source in the file
+  assert.deepEqual(sw.credits.map((c) => c.publisher),
+    file.sources.filter((s) => ["noaa-swpc", "icao-swx-advisories"].includes(s.id)).map((s) => s.publisher));
   assert.equal(sw.rule, T.SWX_RULE, "the rule sentence is the one tools/swx.py writes");
   assert.equal(sw.collected_by, "Noisefloor, The Intelligence Company");
   assert.match(sw.note, /quote a level as NOAA's/);
@@ -636,12 +639,12 @@ test("suite status gives the space weather reading: NOAA's levels, the forecast 
 test("a part that was not read says so, beside the parts that were", () => {
   const doc = structuredClone(programs.space_weather);
   doc.scales.G = { unread: "its source is stale (noaa-swpc)" };
-  doc.advisories = { unread: "its source is stale (icao-swxc)" };
+  doc.advisories = { unread: "its source is stale (icao-swx-advisories)" };
   const sw = T.spaceWeather(doc, NOW);
   assert.deepEqual(sw.noaa_scales_now.G, { not_read: "its source is stale (noaa-swpc)" });
   assert.deepEqual(sw.noaa_forecast.G, { not_read: "its source is stale (noaa-swpc)" });
   assert.equal(sw.noaa_scales_now.R.level, 1);
-  assert.deepEqual(sw.icao_advisories, { not_read: "its source is stale (icao-swxc)" });
+  assert.deepEqual(sw.icao_advisories, { not_read: "its source is stale (icao-swx-advisories)" });
 });
 
 test("no current reading gives the reason, never levels, zeros or quiet", () => {

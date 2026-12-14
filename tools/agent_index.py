@@ -255,7 +255,10 @@ def build_swx(status):
             scales[s] = {"scale": X.SCALE_NAMES[s], **b, "text": X.level_words(s, level)}
     adv = status.get("advisories")
     if isinstance(adv, dict) and isinstance(adv.get("in_force"), list):
-        adv = {"in_force": [a for a in adv["in_force"] if isinstance(a, dict)]}
+        late = adv.get("no_later") if isinstance(adv.get("no_later"), list) else []
+        # no_later: the next advisory was due and is not on file, so neither in force nor ended
+        adv = {"in_force": [a for a in adv["in_force"] if isinstance(a, dict)],
+               "no_later": [a for a in late if isinstance(a, dict)]}
     else:
         why = adv.get("unread") if isinstance(adv, dict) else None
         adv = {"unread": why if isinstance(why, str) else "the status does not carry them"}

@@ -203,7 +203,8 @@ export function spaceWeather(doc, now) {
     noaa_scales_now: levels,
     noaa_forecast: forecast,
     icao_advisories: Array.isArray(adv.in_force)
-      ? { in_force: adv.in_force }
+      // no_later: the centre's next advisory was due and is not on file, so neither in force nor ended
+      ? { in_force: adv.in_force, no_later: Array.isArray(adv.no_later) ? adv.no_later : [] }
       : { not_read: adv.unread || "the status does not carry them" },
     effects: doc.effects || {},
     credits: Array.isArray(doc.credits) ? doc.credits : [],

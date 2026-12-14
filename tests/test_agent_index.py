@@ -184,17 +184,19 @@ class SpaceWeather(unittest.TestCase):
         self.assertEqual(sw["scales"]["G"]["forecast"], st["scales"]["G"]["forecast"])
         self.assertEqual(sw["advisories"], st["advisories"])
         self.assertEqual([a["centre"] for a in sw["advisories"]["in_force"]], ["ACFJ"])
-        self.assertEqual(sw["effects"], self.DOC["effects"])      # quoted, never rewritten
+        # quoted, never rewritten: each line is the text the file gives
+        self.assertEqual(sw["effects"], {k: self.DOC["effects"][k]["text"] for k in ("gnss", "hf", "satcom", "spacecraft")})
         self.assertEqual(sw["credits"], st["credits"])
         self.assertNotIn("fetch", sw)
 
     def test_a_part_not_read_stays_not_read(self):
         doc = json.loads(json.dumps(self.DOC))
-        doc["sources"][0]["stale"] = True
+        doc["sources"][0]["stale"] = True                   # NOAA's products and the ICAO centres' advisories
+        doc["sources"][1]["stale"] = True
         sw = ai.build_swx(self.status(doc))
         self.assertTrue(all(set(sw["scales"][s]) == {"unread"} for s in "GRS"))
         self.assertEqual(set(sw["advisories"]), {"unread"})
-        self.assertEqual(sw["stale_sources"], ["noaa-swpc"])
+        self.assertEqual(sw["stale_sources"], ["icao-swx-advisories", "noaa-swpc"])
 
     def test_no_reading_carries_the_reason_and_no_levels(self):
         sw = ai.build_swx(self.X.status(None, {"ok": False, "error": "HTTPError: 404"}, self.AT))
