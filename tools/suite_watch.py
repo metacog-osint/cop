@@ -52,11 +52,20 @@ It checks these things the picture cannot say about itself:
   is printed on an "accepted:" line and lapses at its date.
   18. A feed-time program reads fresh but its newest item (health.json's newest_item) is older than the
      items_max_hours config/programs.json gives it: frozen data behind a moving feed time (since 7 Dec 2026).
+  19. A fault a program lists in its own faults file (FAULT_FILES, or --faults PROGRAM=WHERE; first Launch's
+     data/faults.json, contract launch-faults/1: {schema, generated_at, faults: [{id, kind, program, opened, deadline,
+     subject, detail, link}]}). Each fault is one problem, `fault:<program>:<its id>`, and its row in --open carries
+     the program, the deadline (UTC, the time by which it matters, such as the start of a closure read in part) and the
+     link, so tic-queue's watch_report.py can file one with a near deadline at once. A faults file that cannot be read
+     waits for a second run like the other documents; one of the wrong shape, with no build time, more than
+     FAULT_HOURS old, or with entries that have no id, subject or readable deadline is a problem at once (since 15 Dec
+     2026). Read only when the snapshot is an address, or when --faults names a file.
 
 Each problem has a stable id made where it is found (the check, the program, the source where there is one:
 `state:vigil`, `dropped:elements`, `unread:blackout:ioda-gatech`, `lint:launch`, `empty:orbit`,
 `snapshot-unreadable`, `sitecheck-page:orbit`, `verdict-sync-age`, `triage-stale`, `ledger-age`, `mcp-down`,
-`mcp-tools`, `missing:relief`, `join:direction`, `picks-empty`), so its wording and numbers can change between runs without making it a new problem.
+`mcp-tools`, `missing:relief`, `join:direction`, `picks-empty`, `fault:launch:read:A6508/26`,
+`faults-unreadable:launch`), so its wording and numbers can change between runs without making it a new problem.
 
 Two in a row, with --state (a JSON file kept between runs). Only problems that one bad read can cause wait for a
 second run: a program's state that is not fresh, a program with no items or missing, empty picks, a triage.json or
@@ -138,16 +147,23 @@ NOT_LOOKED = {          # the problem that says a document was not read: the ids
     "verdict-unreadable": ("verdict-no-time",), "verdict-sync-unreadable": ("verdict-sync-",),
     "triage-unreadable": ("triage-stale", "triage-no-time"), "ledger-unreadable": ("ledger-",),
     "triage-log-unreadable": ("triage-log-",), "brief-unreadable": ("brief-late",), "mcp-down": ("mcp-tools",)}
+FAULT_FILES = {"launch": "https://launch.theintelligence.company/data/faults.json"}  # program: its faults file
+FAULT_HOURS = 24.0      # a faults file not rewritten for this long no longer says what is open
+NOT_LOOKED.update({f"faults-{why}:{prog}": (f"fault:{prog}:", f"faults-no-time:{prog}", f"faults-age:{prog}",
+                                              f"faults-entries:{prog}")
+                   for prog in FAULT_FILES for why in ("unreadable", "shape")})
 ACCEPTED = Path(__file__).resolve().parents[1] / "config" / "watch_accepted.json"
 
 
 class Problem(str):
-    """A problem's text, with its stable `id` and whether it `waits` for a second run before it fails one."""
+    """A problem's text, with its stable `id` and whether it `waits` for a second run before it fails one. A program's
+    fault also carries its `deadline` (UTC, or None), `program`, `opened` and `link`, for the --open document."""
 
-    def __new__(cls, text, pid, waits=False):
+    def __new__(cls, text, pid, waits=False, **fault):
         p = super().__new__(cls, text)
         p.id = pid
         p.waits = waits
+        p.fault = fault or None
         return p
 
 
@@ -316,6 +332,42 @@ def check_sitecheck(doc, now, max_hours=SITECHECK_HOURS):
             problems.append(Problem(f"Site check: {r.get('id') or r.get('url')} page failed"
                                     + (" (" + "; ".join(why[:3]) + ")" if why else "") + f", {r.get('url')}",
                                     f"sitecheck-page:{r.get('id') or r.get('url')}"))
+    return problems
+
+
+def check_faults(program, doc, now, max_hours=FAULT_HOURS):
+    """Problems from a program's own faults file (contract <program>-faults/1, first launch-faults/1): each fault the
+    program lists, with its deadline, and a file of the wrong shape, without a build time or too old. A fault's id is
+    `fault:<program>:<its own id>`, so it stays one problem while the program keeps listing it."""
+    name = program.capitalize()
+    if not isinstance(doc, dict) or doc.get("schema") != f"{program}-faults/1" or not isinstance(doc.get("faults"), list):
+        return [Problem(f"{name}: faults.json is not a {program}-faults/1 document, so its faults were not read",
+                        f"faults-shape:{program}")]
+    problems = []
+    gen = when(doc.get("generated_at"))
+    if gen is None:
+        problems.append(Problem(f"{name}: faults.json has no build time", f"faults-no-time:{program}"))
+    elif now - gen > timedelta(hours=max_hours):
+        problems.append(Problem(f"{name}: faults.json is {(now - gen).total_seconds() / 3600:.1f} h old "
+                                f"(limit {max_hours:g} h), so its faults may be out of date", f"faults-age:{program}"))
+    bad = 0
+    for f in doc["faults"]:
+        fid = f.get("id") if isinstance(f, dict) else None
+        if not isinstance(fid, str) or not fid.strip() or not isinstance(f.get("subject"), str):
+            bad += 1
+            continue
+        deadline = when(f.get("deadline")) if f.get("deadline") is not None else None
+        if f.get("deadline") is not None and deadline is None:
+            bad += 1  # listed, but its deadline cannot be read: kept, and said
+        detail = f.get("detail") if isinstance(f.get("detail"), str) else ""
+        owner = f.get("program") if isinstance(f.get("program"), str) and f.get("program") else program
+        text = (f"{name}: {f.get('kind') or 'fault'}: {f['subject']}" + (f" ({detail})" if detail else "")
+                + (f", deadline {stamp(deadline)}" if deadline else "") + (f", {f['link']}" if f.get("link") else ""))
+        problems.append(Problem(text, f"fault:{program}:{'-'.join(fid.split())}", deadline=deadline, program=owner,
+                                opened=f.get("opened") if when(f.get("opened")) else None, link=f.get("link")))
+    if bad:
+        problems.append(Problem(f"{name}: faults.json has {bad} fault{'s' if bad != 1 else ''} without an id, a "
+                                "subject or a readable deadline", f"faults-entries:{program}"))
     return problems
 
 
@@ -575,8 +627,17 @@ def open_list(groups, record, notes, generated_at, now):
     for status, found in groups:
         for p in found:
             e = record.get(p.id) or {}
-            rows.append({"id": p.id, "status": status, "since": e.get("first") or stamp(now),
-                         "alerted": e.get("alerted"), "text": str(p)})
+            row = {"id": p.id, "status": status, "since": e.get("first") or stamp(now),
+                   "alerted": e.get("alerted"), "text": str(p)}
+            fault = getattr(p, "fault", None)
+            if fault:  # a program's own fault: open since the program says, and its deadline
+                opened = when(fault.get("opened"))
+                if opened is not None and opened < when(row["since"]):
+                    row["since"] = stamp(opened)
+                deadline = fault.get("deadline")
+                row.update(program=fault.get("program"), deadline=stamp(deadline) if deadline else None,
+                           link=fault.get("link"))
+            rows.append(row)
     return {"format": OPEN_FORMAT, "at": stamp(now), "snapshot_generated_at": generated_at, "problems": rows,
             "accepted": list(notes)}
 
@@ -656,6 +717,10 @@ def main(argv=None):
                                        "only when the snapshot is an address)")
     ap.add_argument("--joins", help="the folder or address holding the join files and picks.json (default: beside "
                                     "the snapshot, read only when the snapshot is an address)")
+    ap.add_argument("--faults", action="append", default=[], metavar="PROGRAM=WHERE",
+                    help="a program's faults file, file or address (default: "
+                         + ", ".join(f"{k}={v}" for k, v in FAULT_FILES.items())
+                         + ", read only when the snapshot is an address); may be given more than once")
     ap.add_argument("--state", help="a JSON file kept between runs; with it a problem that one bad read can cause "
                                     "fails on its second run in a row, and each problem fails one run")
     ap.add_argument("--open", help="write every problem found, with its status and start time, to this JSON file")
@@ -755,6 +820,14 @@ def main(argv=None):
     mcp = a.mcp or (MCP if live else None)
     if mcp:
         problems += check_mcp(mcp)
+    faults = dict(FAULT_FILES) if live else {}
+    faults.update(f.split("=", 1) for f in a.faults if "=" in f)
+    for program, where in sorted(faults.items()):
+        try:
+            problems += check_faults(program, read_json(where), now)
+        except Exception as e:
+            problems.append(Problem(f"{program.capitalize()}: faults.json could not be read ({type(e).__name__}: "
+                                    f"{e}), so its faults were not read", f"faults-unreadable:{program}", waits=True))
     problems = accept_problems(problems, accepted, now, notes)
     preface, held, still, record = [], [], [], {}
     if a.state:
