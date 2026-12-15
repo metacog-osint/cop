@@ -8,6 +8,12 @@
       "detail_has": "under its floor",
       "until": "2026-12-31",
       "reason": "ThreatCluster retired its 90-day victims file on 22 Nov 2026 and now publishes a capped free file (25 rows a day) under non-commercial terms. Vigil keeps the capped file with credit, and its row-count floor reads degraded on purpose, which is how its feed says why claims lack a country."
+    },
+    {
+      "problem": "unread:headwind:dgtresor-gels",
+      "detail_has": "failing",
+      "until": "2026-12-22",
+      "reason": "The French Treasury's asset-freeze register (gels-avoirs.dgtresor.gouv.fr) has not answered since 10 Dec 2026: every request to the host times out, including its home page, from GitHub's runners and from a home connection. The only other copy found is on data.gouv.fr, published by a third party, which Headwind does not use. Headwind keeps its last good copy, 8,419 entries dated 9 Dec 2026, and says so on its page. Recheck on 22 Dec 2026."
     }
   ]
 }
