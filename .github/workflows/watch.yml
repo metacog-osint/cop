@@ -5,8 +5,9 @@ name: watch
 # (tic-sitecheck) failed a page or has not run in 14 hours, when Verdict's daily sync last worked over 48 hours ago, when a
 # feed has lint errors or a fresh program has no items, when triage.json is missing or older than the picture, when
 # the suite ledger was not written for 6 hours, when a configured program is missing, a join file is missing or older
-# than the picture, or picks are empty, or when the MCP server or its suite_status tool does not answer
-# (tools/suite_watch.py). A failed run is the alert: GitHub mails the repository owner. It runs apart from build.yml
+# than the picture, or picks are empty, when the MCP server or its suite_status tool does not answer, or when a
+# program's own faults file (first Launch's data/faults.json) lists a fault or cannot be read (tools/suite_watch.py).
+# Each fault keeps its deadline in the watch-open artifact, so a fault with a near deadline can be filed at once. A failed run is the alert: GitHub mails the repository owner. It runs apart from build.yml
 # because a build that has stopped cannot report itself.
 #
 # The clock: the hub's tic-dispatch Worker starts this every 3 hours (workflow_dispatch); GitHub's own schedule below

@@ -736,6 +736,79 @@ class AcceptProblem(unittest.TestCase):
         self.assertEqual((good, [b.id for b in bad]), ([], ["accepted-entry:0"]))
 
 
+def faults(*entries, generated="2026-11-14T20:00:00Z", schema="launch-faults/1"):
+    """A launch-faults/1 document as Launch publishes it (data/faults.json)."""
+    return {"schema": schema, "generated_at": generated, "faults": list(entries)}
+
+
+PARTIAL = {"id": "read:A6508/26 ZLHW", "kind": "partial-read", "program": "launch", "opened": "2026-11-14T06:00:00Z",
+           "deadline": "2026-11-16T13:00:00Z", "subject": "A6508/26 ZLHW Jiuquan closure read in part",
+           "detail": "D) 0220-0438 ON 18 left over", "link": "https://launch.theintelligence.company/#A6508"}
+
+
+class ProgramFaults(unittest.TestCase):
+    """A program's own faults file: each fault is a problem that carries its deadline into --open."""
+
+    def test_each_fault_is_a_problem_with_its_deadline(self):
+        [p] = watch.check_faults("launch", faults(PARTIAL), NOW)
+        self.assertEqual((p.id, p.waits), ("fault:launch:read:A6508/26-ZLHW", False))
+        self.assertEqual(p.fault["deadline"], watch.when("2026-11-16T13:00:00Z"))
+        self.assertIn("partial-read: A6508/26 ZLHW Jiuquan closure read in part", p)
+        self.assertIn("deadline 2026-11-16T13:00:00Z", p)
+
+    def test_no_faults_is_no_problem(self):
+        self.assertEqual(watch.check_faults("launch", faults(), NOW), [])
+
+    def test_a_file_of_the_wrong_shape_old_or_with_bad_entries_is_a_problem_not_quiet(self):
+        def ids(doc):
+            return [p.id for p in watch.check_faults("launch", doc, NOW)]
+        self.assertEqual(ids(faults(schema="orbit-faults/1")), ["faults-shape:launch"])
+        self.assertEqual(ids({"schema": "launch-faults/1"}), ["faults-shape:launch"])
+        self.assertEqual(ids(["x"]), ["faults-shape:launch"])
+        self.assertEqual(ids(faults(generated=None)), ["faults-no-time:launch"])
+        self.assertEqual(ids(faults(generated="2026-11-13T10:00:00Z")), ["faults-age:launch"])
+        self.assertEqual(ids(faults({"id": "x"}, "y", {**PARTIAL, "deadline": "soon"})),
+                         ["fault:launch:read:A6508/26-ZLHW", "faults-entries:launch"])
+
+    def test_a_missing_faults_file_is_a_waiting_problem_not_a_crash(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            code, out = run(Path(d), snap(), health(), ["--faults", f"launch={Path(d) / 'faults.json'}"])
+        self.assertEqual(code, 1)
+        self.assertIn("Launch: faults.json could not be read", out)
+        self.assertIn("faults-unreadable:launch", watch.NOT_LOOKED)
+
+    def test_a_local_snapshot_reads_no_faults_file_unless_asked(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(run(Path(d), snap(), health())[0], 0)
+
+    def test_the_open_document_carries_each_fault_with_its_deadline(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            fresh = watch.stamp(datetime.now(timezone.utc))  # main() reads the clock
+            (tmp / "faults.json").write_text(json.dumps(faults(PARTIAL, generated=fresh)), encoding="utf-8")
+            args = ["--faults", f"launch={tmp / 'faults.json'}", "--open", str(tmp / "open.json")]
+            code, out = run(tmp, snap(), health(), args)
+            doc = json.loads((tmp / "open.json").read_text(encoding="utf-8"))
+        self.assertEqual(code, 1)
+        [row] = doc["problems"]
+        self.assertEqual({k: row[k] for k in ("id", "program", "deadline", "since", "link")},
+                         {"id": "fault:launch:read:A6508/26-ZLHW", "program": "launch",
+                          "deadline": "2026-11-16T13:00:00Z", "since": "2026-11-14T06:00:00Z",
+                          "link": "https://launch.theintelligence.company/#A6508"})
+
+    def test_a_run_that_could_not_read_the_faults_file_neither_clears_nor_repeats_them(self):
+        [fault] = watch.check_faults("launch", faults(PARTIAL), NOW)
+        blind = watch.Problem("Launch: faults.json could not be read", "faults-unreadable:launch", waits=True)
+        record = watch.sort_alerts([fault], [fault], {}, NOW)[3]
+        record = watch.sort_alerts([], [blind], record, NOW + timedelta(hours=3))[3]
+        new, _, still, _ = watch.sort_alerts([fault], [fault], record, NOW + timedelta(hours=6))
+        self.assertEqual((new, still), ([], [fault]))
+
+
 class FrozenItems(unittest.TestCase):
     NOW = watch.when("2026-12-07T12:00:00Z")
 
