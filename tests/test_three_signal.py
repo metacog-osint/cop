@@ -38,6 +38,11 @@ def jam(at="2026-11-11T23:59:59Z", geometry=DUBAI, kind="event", n="1", countrie
     return item("noisefloor", f"noisefloor-{kind}-2026-11-11-{n}", countries, "anomaly", at, geometry)
 
 
+def sea(hit, heard=1000, at="2026-11-12T00:00:00Z"):
+    return item("noisefloor", "noisefloor-sea-persian-gulf-2026-11-12", ["AE"], "routine", at, DUBAI,
+                measures={"ship_windows_affected": hit, "ship_windows_heard": heard})
+
+
 def navwarn(title="HYDROPAC 1/26: MISSILE FIRING EXERCISE, STRAIT OF HORMUZ", at="2026-11-12T06:00:00Z",
             geometry=HORMUZ):
     return item("cordon", "cordon:navwarn:P-1-26", [], "routine", at, geometry, title=title)
@@ -93,6 +98,19 @@ def steady(per_day=1, days=40, at=NOW, start=1000):
     t0 = ts.tri.utc(at)
     return [ukmto(start + d * per_day + i, ts.tri.iso(t0 - ts.timedelta(days=d, hours=3 + i)))
             for d in range(days) for i in range(per_day)]
+
+
+class SeaItems(unittest.TestCase):
+    """A sea-only interference reading: routine items, counted only well above the false-alarm rate."""
+
+    def test_sea_item_counts_above_false_alarms(self):
+        self.assertTrue(ts.sea_counts(sea(40)["properties"]))
+        self.assertFalse(ts.sea_counts(sea(4)["properties"]))
+        self.assertFalse(ts.sea_counts(sea(20, 19000)["properties"]))
+        area = ts.AREAS["hormuz"]
+        got = ts.read_area(snapshot(sea(40)), "hormuz", area)
+        self.assertEqual([r["kind"] for r in got["signals"]["interference"]["items"]], ["sea"])
+        self.assertFalse(ts.read_area(snapshot(sea(4)), "hormuz", area)["signals"]["interference"]["present"])
 
 
 class Ukmto(unittest.TestCase):
