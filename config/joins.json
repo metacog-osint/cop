@@ -4,7 +4,7 @@
  "joins": [
   {
    "id": "three-signal",
-   "version": "0.5",
+   "version": "0.6",
    "published": true,
    "inputs": [
     "noisefloor",

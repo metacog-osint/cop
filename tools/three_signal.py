@@ -93,6 +93,20 @@ MILITARY_WORDS = ("FIRING", "GUNNERY", "MISSILE", "ROCKET", "MILITARY", "NAVAL E
                   "WARSHIP", "SUBMARINE", "SPACE DEBRIS", "LAUNCH")
 INTERFERENCE_KINDS = {"new", "rise", "event"}
 
+# Ships at sea (join 0.6): Noisefloor's AIS items are routine (no anomaly tier), so one counts here only when its flagged
+# ship-windows are at least SEA_MIN and SEA_FACTOR times what false alarms alone would give. PROVISIONAL first picks.
+SEA_FALSE_PER_1000 = 0.18   # Noisefloor's quiet-water false-alarm rate (noise-floor docs/validation/sea-baseline.md)
+SEA_MIN = 5
+SEA_FACTOR = 10
+
+
+def sea_counts(p):
+    m = p.get("measures") if isinstance(p.get("measures"), dict) else {}
+    hit, heard = m.get("ship_windows_affected"), m.get("ship_windows_heard")
+    if not isinstance(hit, (int, float)) or not isinstance(heard, (int, float)):
+        return False
+    return hit >= max(SEA_MIN, SEA_FACTOR * SEA_FALSE_PER_1000 * heard / 1000)
+
 READINGS = ENTRY["reading"]
 
 
@@ -396,7 +410,11 @@ def read_area(snapshot, key, area, seen=None, ooni=None, rates=None, ukmto=None,
                 continue
             row = tri._row(p, kind=_nf_kind(p.get("id")), km_from_centre=km, at=p.get("data_as_of"))
             day_end = tri.day_span(p)[1]       # a whole-day item counts to the end of its day, not its midnight start
-            if row["kind"] in INTERFERENCE_KINDS and p.get("tier") in ("anomaly", "warning") and day_end and day_end >= lo:
+            flagged = row["kind"] in INTERFERENCE_KINDS and p.get("tier") in ("anomaly", "warning")
+            if row["kind"] == "sea":
+                flagged = sea_counts(p)
+                row["measures"] = p.get("measures")
+            if flagged and day_end and day_end >= lo:
                 found["interference"].append(row)
             elif row["kind"] == "ended":
                 context["interference_ended"].append(row)
