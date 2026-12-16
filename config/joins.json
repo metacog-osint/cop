@@ -271,6 +271,61 @@
      }
     ]
    }
+  },
+  {
+   "id": "coincidence",
+   "version": "0.1",
+   "published": false,
+   "inputs": [
+    "cordon",
+    "elements",
+    "wake"
+   ],
+   "module": "coincidence",
+   "public_name": "coincidence.json",
+   "mcp": null,
+   "place_key": "area",
+   "rule": "Footprints are one event when their causes agree, their times are within the gap, and their shapes are within the distance or they are in one state and name one place. A shared state alone is listed and not counted. Lines are independent source groups. The tier is a measured rank, never a warning or a prediction.",
+   "rules": {
+    "notice": {
+     "input": "cordon",
+     "rule": "subject"
+    },
+    "hazard": {
+     "input": "elements",
+     "rule": "context"
+    },
+    "incident": {
+     "input": "wake",
+     "rule": "context"
+    }
+   },
+   "needs": "first",
+   "base_rate_days": null,
+   "gap_hours": 72,
+   "distance_km": 10,
+   "state_only_listed": 10,
+   "elements_lanes": [
+    "nifc",
+    "usgs",
+    "usgs-volcano",
+    "nrc-reactor"
+   ],
+   "shared_upstream": [
+    [
+     "faa",
+     "dvids"
+    ],
+    [
+     "nga",
+     "uk-mod-ukmto"
+    ]
+   ],
+   "reading": {
+    "significant": "A hazard or disaster notice that is rare here or has two or more independent lines, or any notice with three or more.",
+    "notable": "Rare for its place, two or more independent lines, or a hazard to people on its own.",
+    "routine": "The rest."
+   }
   }
  ]
 }
