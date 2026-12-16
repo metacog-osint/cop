@@ -694,6 +694,7 @@ export const NAMED_JOINS = {
   "undertow-sanctions": { published: false },
   "undertow-elections": { published: false },
   "storm-hours": { published: false },
+  "coincidence": { published: false },
 };
 
 export function namedJoin(index, docs, args, now) {

@@ -186,6 +186,14 @@ jobs:
         run: |
           python tools/joins.py run three-signal -- --snapshot site/data/today.geojson --archive out/rates-archive --publish site/data \
             || { rm -f site/data/three-signal.json; echo "::warning::three-signal join failed; the page and the MCP server say it is unavailable"; }
+      # The coincidence join (tools/coincidence.py): Cordon's significant notices joined with other notices and
+      # measurements at the same place and time, lines counted by source group. Its publish switch is off, so it
+      # writes out/coincidence/ only (kept with the run's outputs). A failure never fails the build.
+      - name: Coincidence join (out/coincidence/; not on the site)
+        timeout-minutes: 3
+        run: |
+          python tools/joins.py run coincidence -- --snapshot site/data/today.geojson --publish site/data \
+            || echo "::warning::coincidence join failed"
       # The co-occurrence diagnostic (tools/meet.py): per place, the layers that departed from their own normal in the
       # last 72 hours, independent source groups counted once, against the archived days downloaded above. Written to
       # out/cooccurrence/ and kept in the release "cooccurrence", one file per UTC day; never on the site (its publish
