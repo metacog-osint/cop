@@ -60,6 +60,31 @@ def contrast(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
+class Beside(unittest.TestCase):
+    CELL = [[[[27.0, 59.0], [29.0, 59.0], [29.0, 61.0], [27.0, 61.0], [27.0, 59.0]]]]
+
+    def items(self, start, end, line=((28.0, 60.1), (28.4, 60.1)), **sea):
+        return [{"geometry": {"type": "MultiPolygon", "coordinates": self.CELL},
+                 "properties": {"id": "noisefloor-sea-x-2026-12-15", "data_as_of": "2026-12-15T00:00:00Z", **sea}},
+                {"geometry": {"type": "LineString", "coordinates": [list(c) for c in line]},
+                 "properties": {"id": "wake:ais-gap:1:2", "event_start": start, "event_end": end,
+                                "data_as_of": end, "cop_beside": ["old"]}}]
+
+    def pairs(self, items):
+        snap.beside(items)
+        return [f["properties"].get("cop_beside") for f in items]
+
+    def test_same_day_and_area_pair_both_ways(self):
+        got = self.pairs(self.items("2026-12-14T23:00:00Z", "2026-12-15T00:30:00Z"))
+        self.assertEqual(got, [["wake:ais-gap:1:2"], ["noisefloor-sea-x-2026-12-15"]])
+
+    def test_another_day_area_or_a_stale_item_does_not(self):
+        for items in (self.items("2026-12-16T00:00:00Z", "2026-12-16T02:00:00Z"),
+                      self.items("2026-12-15T01:00:00Z", "2026-12-15T02:00:00Z", line=((10.0, 55.0), (11.0, 55.0))),
+                      self.items("2026-12-15T01:00:00Z", "2026-12-15T02:00:00Z", cop_stale=True)):
+            self.assertEqual(self.pairs(items), [None, None])
+
+
 class Build(unittest.TestCase):
     def test_all_fresh_and_linted(self):
         today, picks, health, _ = build()

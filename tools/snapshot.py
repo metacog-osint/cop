@@ -565,6 +565,51 @@ def flown_launches(items) -> dict:
     return out
 
 
+# Noisefloor's ships-at-sea items beside Wake's AIS gaps and slow spells: listed together when the Wake record's time
+# falls on the sea item's UTC day and one of its points lies inside the sea item's cells. Context only: neither item's
+# tier, strength or pick changes, and nothing is said about one causing the other.
+SEA_PREFIX, AIS_PREFIXES = "noisefloor-sea-", ("wake:ais-gap:", "wake:ais-slow:")
+
+
+def _vertices(c):
+    """Every [lon, lat] in a GeoJSON coordinates array of any depth."""
+    if c and isinstance(c[0], (int, float)):
+        yield c[0], c[1]
+    else:
+        for x in c or []:
+            yield from _vertices(x)
+
+
+def beside(features):
+    """Set `cop_beside` (the other items' ids, sorted) on each sea item and AIS item that pairs; clear it elsewhere."""
+    from direction import _inside_ring  # here: direction imports modules that import this one
+    seas, ais, pairs = [], [], {}
+    for f in features:
+        p, g = f["properties"], f.get("geometry") or {}
+        p.pop("cop_beside", None)
+        iid = str(p.get("id") or "")
+        if p.get("cop_stale") or not g.get("coordinates"):
+            continue
+        day = utc(p.get("data_as_of"))
+        if iid.startswith(SEA_PREFIX) and g.get("type") in ("Polygon", "MultiPolygon") and day:
+            day = day.replace(hour=0, minute=0, second=0, microsecond=0)
+            polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+            seas.append((iid, p, day, [poly[0] for poly in polys]))
+        elif iid.startswith(AIS_PREFIXES):
+            end = utc(p.get("event_end")) or day
+            start = utc(p.get("event_start")) or end
+            if end:
+                ais.append((iid, p, start, end, list(_vertices(g["coordinates"]))))
+    for sid, sp, day, rings in seas:
+        for aid, ap, start, end, points in ais:
+            if start < day + timedelta(days=1) and end >= day and any(
+                    _inside_ring(lon, lat, ring) for lon, lat in points for ring in rings):
+                pairs.setdefault(sid, (sp, []))[1].append(aid)
+                pairs.setdefault(aid, (ap, []))[1].append(sid)
+    for p, ids in pairs.values():
+        p["cop_beside"] = sorted(ids)
+
+
 def build(feeds, reports, previous, now):
     """feeds: {program id: feed or None}. Returns (today, picks, health, countries)."""
     features, health, attributions = [], [], []
@@ -684,6 +729,8 @@ def build(feeds, reports, previous, now):
             # When it is expected to update, when it last did, and whether it is late (tools/refresh.py).
             "refresh": refreshtool.clock(pid, feed, now, covered),
         })
+
+    beside(features)
 
     # Picks: each program's strongest placed anomaly first, one program at a time, at most max_picks. Watchfloor and
     # Context (GDELT) are one seat and one voice per zone (pick() above); a pick of a shared voice lists every
