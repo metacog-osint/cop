@@ -576,6 +576,14 @@ function renderCard(f) {
         `${readingText(r)}${id === voicePick.id ? ` (pick ${voicePick.n})` : ""}`);
     }), progs.size > 1 ? " Both programs read GDELT: one voice, not two independent sources." : null));
   }
+  // Noisefloor's ships-at-sea item and Wake's AIS gaps and slow spells from the same day and sea area (snapshot.py).
+  const near = (p.cop_beside || []).filter((id) => BY_ID.has(id));
+  if (near.length) {
+    fact("Same day, same area", h("span", {}, ...near.slice(0, 8).map((id) =>
+      h("button", { type: "button", class: "chip", "data-id": id, onclick: () => select(id) }, BY_ID.get(id).properties.title)),
+      near.length > 8 ? ` and ${near.length - 8} more. ` : " ",
+      "Listed for context. It does not say that one caused the other."));
+  }
   fact("Data as of", asOfEl(p));
   if (p.published_at) fact("Published", timeEl(p.published_at));
   if (typeof p.valid_until === "string") fact(p.cop_expired ? "Expired" : "Valid until", timeEl(p.valid_until));
