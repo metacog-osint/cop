@@ -18,6 +18,7 @@ SCRIPTS = [
     "test_gate.py",
     "test_suite_watch.py",
     "test_data_quality.py",
+    "test_source_catalog.py",
     "test_triage.py",
     "test_triage_replay.py",
     "test_triage_us_power.py",

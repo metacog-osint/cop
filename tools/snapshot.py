@@ -41,6 +41,7 @@ from tic_doctrine import tips as kittips  # noqa: E402
 import memory as mem_tool  # noqa: E402
 import rarity as rarity_tool  # noqa: E402
 import swx as swx_tool  # noqa: E402
+import source_catalog  # noqa: E402
 
 CONFIG = json.loads((ROOT / "config" / "programs.json").read_text(encoding="utf-8"))
 # Each program's name, family, feed, site and freshness windows come from the suite registry in the doctrine kit
@@ -1028,6 +1029,7 @@ def main(argv=None):
     write_json(out / "today.geojson", today)
     write_json(out / "picks.json", picks, compact=False)
     write_json(out / "health.json", health, compact=False)
+    write_json(out / "sources.json", source_catalog.catalog(today["features"], SOURCES, now), compact=False)
     write_json(out / "countries-today.geojson", countries)
     write_json(out / "world.geojson", world_shapes())
     write_json(out / "home-points.json", home_points(today, now))
