@@ -874,7 +874,11 @@ export function upcomingEvents(verdict, programEvents, args, now) {
   const fromVerdict = wantVerdict && calendar ? (calendar.data.events || []).filter(inWindow) : [];
   // A launch whose stated time has passed has gone or slipped; the program's next run says which.
   const fromPrograms =
-    wantPrograms && programEvents ? (programEvents.events || []).filter((e) => inWindow(e) && !(e.at && e.at < nowIso)) : [];
+    wantPrograms && programEvents
+      ? (programEvents.events || []).filter(
+          // A predicted reentry stays until its window closes: the true time can fall anywhere in it.
+          (e) => inWindow(e) && !(e.kind === "reentry-prediction" ? (e.window_closes || e.at) < nowIso : e.at && e.at < nowIso))
+      : [];
   const events = [...fromVerdict, ...fromPrograms].sort(
     (a, b) => a.date.localeCompare(b.date) || (a.at || "").localeCompare(b.at || "") || a.id.localeCompare(b.id),
   );
@@ -907,8 +911,12 @@ export function upcomingEvents(verdict, programEvents, args, now) {
       "Launch's scheduled orbital launches: kind launch is a listed launch, whose time is the provider's or press's " +
       "as Launch Library 2 lists it, often moves, and is given to the precision it states (net_precision; at is null " +
       "when only the day is known); launch_status is Launch Library 2's (Go for Launch, To Be Confirmed, To Be " +
-      "Determined). origin orbit is kept for older snapshots: Orbit stopped listing scheduled launches at " +
-      "orbit-2.32, so it returns none now. For origin launch, kind closure is a launch-site closure with no listed launch, whose time " +
+      "Determined). origin orbit now lists predicted reentries: kind reentry-prediction is USSPACECOM's own TIP " +
+      "prediction of when an object comes down, as Space-Track.org issues it and not checked by The Intelligence " +
+      "Company. It is a prediction, never an observed reentry (occurred is false): at and predicted_at are the " +
+      "message's predicted time, window_min the window it gives (window_opens to window_closes), and the true " +
+      "reentry can fall anywhere in it or outside it. No place is given. It stays listed until its window closes. " +
+      "Orbit stopped listing scheduled launches at orbit-2.32, so older orbit launch events are gone. For origin launch, kind closure is a launch-site closure with no listed launch, whose time " +
       "is the closure window's opening, not a launch time, and which is not a finding that a launch is coming " +
       "(evidence names what each rests on). A launch whose time has passed is left out. Use get_item with an orbit " +
       "or launch event's id for its sources.",

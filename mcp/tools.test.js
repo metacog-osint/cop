@@ -358,10 +358,21 @@ test("Orbit's scheduled launches join Verdict's calendar, in date order, credite
   assert.ok(launches.some((e) => e.at === null && e.net_precision === "Day"), "a day-only launch has no time");
   assert.ok(res.attribution.some((a) => a.startsWith("Orbit, The Intelligence Company")));
   assert.equal(res.orbit.state, "fresh");
-  assert.match(res.note, /origin orbit is kept for older snapshots/);
+  assert.match(res.note, /kind reentry-prediction is USSPACECOM's own TIP/);
   const only = T.upcomingEvents(verdict, events, { days: 30, origin: "orbit" }, NOW);
   assert.equal(only.count, 13);
   assert.ok(!only.attribution.includes(verdict.attribution), "Verdict is not credited for Orbit's launches alone");
+});
+
+test("Orbit's predicted reentries are listed as predictions until their window closes", () => {
+  const e = (id, at, closes) => ({ id, title: "Predicted reentry", date: at.slice(0, 10), at, kind: "reentry-prediction",
+    verified: false, occurred: false, origin: "orbit", window_closes: closes });
+  const pe = { ...events, events: [e("orbit:reentry-forecast:1", "2026-11-04T04:00:00Z", "2026-11-05T04:00:00Z"),
+    e("orbit:reentry-forecast:2", "2026-10-30T04:00:00Z", "2026-10-31T04:00:00Z")] };
+  const res = T.upcomingEvents(verdict, pe, { days: 30, origin: "orbit" }, NOW);
+  assert.deepEqual(res.events.map((x) => x.id), ["orbit:reentry-forecast:1"]);
+  assert.ok(res.events.every((x) => x.kind === "reentry-prediction" && x.occurred === false));
+  assert.match(res.note, /never an observed reentry/);
 });
 
 test("Launch's scheduled launches and closures join the calendar, credited to Launch", () => {

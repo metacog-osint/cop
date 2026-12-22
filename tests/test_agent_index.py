@@ -305,6 +305,33 @@ class Verdict(unittest.TestCase):
         self.assertEqual((ai.unreadable_parts(clean, none), none), ([], {}), "sound files are left alone")
 
 
+class ReentryPredictions(unittest.TestCase):
+    ITEM = {"id": "orbit:reentry-forecast:53431", "program": "orbit", "kind": "observation", "tier": "routine",
+            "title": "Predicted reentry: Starlink 4548 (payload, US), 2026-12-22 04:31 UTC", "countries": ["US"],
+            "event_start": "2026-12-21T12:31:00Z", "event_end": "2026-12-22T20:31:00Z",
+            "data_as_of": "2026-12-18T20:22:00Z", "visual": {"url": "https://orbit.example/reentries#decay"},
+            "measures": {"record_type": "prediction", "observed": False, "norad": 53431, "object_name": "Starlink 4548",
+                         "predicted_at": "2026-12-22T04:31:00Z", "window_min": 960,
+                         "window_opens": "2026-12-21T12:31:00Z", "window_closes": "2026-12-22T20:31:00Z"}}
+
+    def test_a_predicted_reentry_is_an_event_marked_as_a_prediction(self):
+        today = {"features": [{"properties": self.ITEM}], "cop_programs": {}}
+        doc = ai.build_events(today, NOW)
+        self.assertEqual(len(doc["events"]), 1)
+        e = doc["events"][0]
+        self.assertEqual((e["origin"], e["kind"], e["occurred"], e["verified"]), ("orbit", "reentry-prediction", False, False))
+        self.assertEqual((e["date"], e["at"], e["window_min"]), ("2026-12-22", "2026-12-22T04:31:00Z", 960))
+        self.assertEqual((e["window_opens"], e["window_closes"]), ("2026-12-21T12:31:00Z", "2026-12-22T20:31:00Z"))
+        self.assertEqual(e["predicted_by"], "USSPACECOM (TIP)")
+        self.assertIn("Predicted by USSPACECOM (TIP)", e["note"])
+        self.assertIn("not an observed reentry", e["note"])
+
+    def test_one_without_a_predicted_time_is_skipped_and_counted(self):
+        bad = {**self.ITEM, "measures": {"record_type": "prediction", "observed": False}}
+        doc = ai.build_events({"features": [{"properties": bad}], "cop_programs": {}}, NOW)
+        self.assertEqual((doc["events"], doc["skipped"]), ([], {"reentry prediction without a predicted time": 1}))
+
+
 class ProgramEvents(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
