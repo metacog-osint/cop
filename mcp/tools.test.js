@@ -320,6 +320,21 @@ test("suite status carries the hub's page check, null where there is none", () =
   assert.equal(res.programs.find((p) => p.id === "cordon").page_check.ok, false);
 });
 
+test("suite status names a Noisefloor layer that is not ok and leaves the program's state alone", () => {
+  const plain = T.suiteStatus(programs, NOW);
+  assert.deepEqual(plain.programs.filter((p) => p.layer_freshness).map((p) => p.id), ["noisefloor"]);
+  assert.equal(plain.programs.find((p) => p.id === "noisefloor").layer_freshness.read, false, "no board, not read");
+  const withBoard = structuredClone(programs);
+  const nf = withBoard.programs.find((p) => p.id === "noisefloor");
+  nf.layer_freshness = { read: true, layers: 3, not_ok: [{ key: "events", name: "Graded events", state: "stale",
+    newest: "2026-12-17", unit: "days", allowed: 3, age: 5 }], note: "x" };
+  const res = T.suiteStatus(withBoard, NOW);
+  const got = res.programs.find((p) => p.id === "noisefloor");
+  assert.equal(got.layer_freshness.not_ok[0].newest, "2026-12-17");
+  assert.deepEqual(got.in_cop, plain.programs.find((p) => p.id === "noisefloor").in_cop);
+  assert.match(res.note, /layer_freshness/);
+});
+
 test("forecasts filter by status and keep the settling rule", () => {
   const all = T.listForecasts(verdict, {}, NOW);
   assert.equal(all.count, 8);

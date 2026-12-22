@@ -43,6 +43,9 @@ VERDICT = "https://metacog-osint.github.io/verdict/data/"
 # The hub's site check (Worker tic-sitecheck, 05:10 and 17:10 UTC): does each program's page load and draw in headless
 # Chrome. suite_status carries its last run per program as page_check (18 Nov 2026).
 SITECHECK = "https://tic-sitecheck.metacog.workers.dev/"
+# Noisefloor's board: its `freshness_layers` say, layer by layer, which of its own feeds are late. COP judges the
+# program by its feed (state_for) and leaves that verdict alone; suite_status only names the layers not ok.
+BOARD = "https://noisefloor.theintelligence.company/data/board.json"
 VERDICT_FILES = {"forecasts": "forecasts.json", "scores": "scores.json", "calendar": "calendar.geojson"}
 PREVIOUS = "https://cop.theintelligence.company/data/agent/verdict.json"
 BUS_URL = "https://cop.theintelligence.company/data/today.geojson"
@@ -272,7 +275,25 @@ def build_swx(status):
     }
 
 
-def build_programs(registry, health, today, now, sitecheck=None, swx=None):
+LAYER_KEEP = ("key", "name", "state", "newest", "unit", "allowed", "age")
+LAYER_NOTE = ("Noisefloor's own per-layer freshness (board.json freshness_layers). Layers whose state is not ok, each "
+              "with its newest day or time and the window it is allowed. It does not change the program's state, "
+              "which COP judges from the feed.")
+
+
+def build_layers(board):
+    """The `layer_freshness` block for Noisefloor in programs.json: the layers whose state is not ok. A board that
+    was not read, or has no freshness_layers, says so; it is never read as every layer being fine."""
+    rows = board.get("freshness_layers") if isinstance(board, dict) else None
+    if not isinstance(rows, list):
+        return {"read": False, "why": "Noisefloor's board was not read, or carries no freshness_layers",
+                "not_ok": [], "note": LAYER_NOTE}
+    rows = [r for r in rows if isinstance(r, dict) and isinstance(r.get("key"), str)]
+    bad = [{k: r.get(k) for k in LAYER_KEEP} for r in rows if r.get("state") != "ok"]
+    return {"read": True, "layers": len(rows), "not_ok": bad, "note": LAYER_NOTE}
+
+
+def build_programs(registry, health, today, now, sitecheck=None, swx=None, board=None):
     """Every program in the suite registry, in registry order, with COP's health for the ones COP carries, and the
     hub's last site check of its page (page_check, null when the check does not open that program's page). `swx` is
     the space weather status of the same build (site/data/swx.json), carried as `space_weather` (build_swx)."""
@@ -290,6 +311,8 @@ def build_programs(registry, health, today, now, sitecheck=None, swx=None):
         if h is not None and h.get("refresh"):   # its schedule and last update, without the per-source rows
             entry["cop"]["refresh"] = {k: v for k, v in h["refresh"].items() if k != "lanes"}
         entry["page_check"] = pages.get(p["id"])
+        if p["id"] == "noisefloor":
+            entry["layer_freshness"] = build_layers(board)
         out.append(entry)
     return {
         "contract": CONTRACT,
@@ -556,6 +579,8 @@ def main(argv=None):
     ap.add_argument("--now", help="pretend the time is this ISO UTC instant (tests)")
     ap.add_argument("--sitecheck", help=f"the hub's site check, URL or file (default {SITECHECK}; "
                                         "with --verdict, read only when given)")
+    ap.add_argument("--board", help=f"Noisefloor's board.json, URL or file (default {BOARD}; "
+                                    "with --verdict, read only when given)")
     a = ap.parse_args(argv)
 
     now = snap.utc(a.now) if a.now else datetime.now(timezone.utc).replace(microsecond=0)
@@ -589,7 +614,13 @@ def main(argv=None):
         swx = read_json(data / "swx.json")[0]
     except ValueError:
         swx = None
-    programs = build_programs(registry, health, today, now, sitecheck, swx)
+    board = None
+    where = a.board or (None if a.verdict else BOARD)
+    if where:
+        board, report = fetch_json(where) if where.startswith("http") else read_json(where)
+        if not report["ok"]:  # never fatal: suite_status then says the layers were not read
+            print(f"::warning::Noisefloor's board not read ({report.get('error')}); suite_status names no late layers")
+    programs = build_programs(registry, health, today, now, sitecheck, swx, board)
     snap.write_json(out / "programs.json", programs)
     verdict = build_verdict(docs, reports, previous, now)
     snap.write_json(out / "verdict.json", verdict)
