@@ -160,6 +160,43 @@ class Programs(unittest.TestCase):
         self.assertEqual(doc["bus_generated_at"], today["generated_at"])
 
 
+class LayerFreshness(unittest.TestCase):
+    """Noisefloor's board.json freshness_layers: layers not ok are named; the program's own state is untouched."""
+    BOARD = json.loads((FIX / "noisefloor_board_stale_layer.json").read_text(encoding="utf-8"))
+
+    def test_a_stale_layer_is_named_with_its_newest_day(self):
+        today, health = bus()
+        reg = snap.kittips.registry()
+        plain = {p["id"]: p for p in ai.build_programs(reg, health, today, NOW)["programs"]}
+        doc = ai.build_programs(reg, health, today, NOW, None, None, self.BOARD)
+        nf = {p["id"]: p for p in doc["programs"]}["noisefloor"]
+        lf = nf["layer_freshness"]
+        self.assertTrue(lf["read"])
+        self.assertEqual(lf["layers"], 3)
+        self.assertEqual(lf["not_ok"], [{"key": "events", "name": "Graded events", "state": "stale",
+                                         "newest": "2026-12-17", "unit": "days", "allowed": 3, "age": 5}])
+        self.assertEqual(nf["cop"], plain["noisefloor"]["cop"], "the feed's verdict is unchanged")
+        self.assertNotIn("layer_freshness", {p["id"]: p for p in doc["programs"]}["vigil"])
+
+    def test_an_unread_board_is_not_every_layer_fine(self):
+        for bad in (None, {}, [], {"freshness_layers": "x"}):
+            lf = ai.build_layers(bad)
+            self.assertFalse(lf["read"], bad)
+            self.assertEqual(lf["not_ok"], [])
+            self.assertIn("not read", lf["why"])
+
+    def test_main_reads_a_saved_board(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            now = "2026-11-06T15:00:00Z"
+            self.assertEqual(snap.main(["--fixtures", str(FIX), "--out", tmp, "--now", now]), 0)
+            board = str(FIX / "noisefloor_board_stale_layer.json")
+            self.assertEqual(ai.main(["--data", tmp, "--verdict", str(FIX / "verdict"), "--now", now,
+                                      "--board", board]), 0)
+            programs = json.loads((Path(tmp) / "agent" / "programs.json").read_text(encoding="utf-8"))
+            nf = {p["id"]: p for p in programs["programs"]}["noisefloor"]
+            self.assertEqual([r["key"] for r in nf["layer_freshness"]["not_ok"]], ["events"])
+
+
 class SpaceWeather(unittest.TestCase):
     """programs.json carries the space weather status of the same build (tools/swx.py) for suite_status."""
     X = snap.swx_tool

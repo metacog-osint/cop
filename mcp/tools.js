@@ -229,6 +229,9 @@ export function suiteStatus(programs, now) {
       "not readable at COP's last build. in_cop.refresh is the program's expected schedule (every_hours, runs, UTC " +
       "start times), its last update as COP read it and status: on_time, or late when the last update is more than " +
       "late_after_hours old at COP's build (a run missed), or not_read; the same table is on the page /refresh.html. " +
+      "layer_freshness (on Noisefloor) names each of its layers whose own freshness is not ok, with the newest day " +
+      "and the window allowed; read false means Noisefloor's board was not read, which is not the same as every " +
+      "layer being fine, and it never changes the program's state above. " +
       "space_weather is the space weather status Noisefloor collects for the suite (its own note says how to quote it).",
     page_check: programs.page_check ?? null,
     space_weather: spaceWeather(programs.space_weather, now),
@@ -245,6 +248,7 @@ export function suiteStatus(programs, now) {
       stale_hours: p.stale_hours ?? null,
       in_cop: p.cop ?? null,
       page_check: p.page_check ?? null,
+      ...(p.layer_freshness ? { layer_freshness: p.layer_freshness } : {}),
     })),
   };
 }
