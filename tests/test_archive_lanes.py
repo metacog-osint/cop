@@ -442,6 +442,16 @@ class TestDirectionLogOnTheSite(unittest.TestCase):
         self.assertNotIn("git push", text)                   # read only
 
 
+class TestLaneLogOnTheSite(unittest.TestCase):
+    """The branch lane-log's file is published on the site beside lanes.json."""
+
+    def test_the_locked_file_is_copied_after_the_push(self):
+        text = step("Lane records (branch lane-log, then site/data/lanes.json)").replace("\\\n", " ")
+        self.assertLess(text.index("push origin"), text.index('cp "$LOG" site/data/lane-log.jsonl'))
+        self.assertIn("rm -f site/data/lanes.json site/data/lane-log.jsonl", text)
+        self.assertNotIn("exit 1", text)
+
+
 class TestEveryBuildFileIsArchived(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

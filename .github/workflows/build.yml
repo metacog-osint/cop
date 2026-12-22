@@ -285,7 +285,7 @@ jobs:
           PUSH_TOKEN: ${{ github.token }}
         run: |
           push() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)" push "$@"; }
-          skip() { rm -f site/data/lanes.json; echo "::warning::lane records: $1; no lane line on this build"; exit 0; }
+          skip() { rm -f site/data/lanes.json site/data/lane-log.jsonl; echo "::warning::lane records: $1; no lane line on this build"; exit 0; }
           LOG=out/lane-log.jsonl; DLOG=out/direction-log-read.jsonl; PARENT=""; rc=0
           git ls-remote --exit-code --heads origin lane-log >/dev/null || rc=$?
           if [ "$rc" = 0 ]; then
@@ -317,6 +317,10 @@ jobs:
           fi
           python tools/lane_log.py --log "$LOG" --direction-log "$DLOG" --publish site/data --no-append \
             || skip "the record could not be written"
+          # The log itself on the site, byte for byte the branch's lane-log.jsonl as locked above, so a reader can take it
+          # from here without this repository (Verdict's lane record asks this address first).
+          if [ -s "$LOG" ]; then cp "$LOG" site/data/lane-log.jsonl; echo "lane log: $(wc -l < site/data/lane-log.jsonl) lines on the site"
+          else rm -f site/data/lane-log.jsonl; fi
       # The Undertow sanctions join (join 0.1, published off until the owner turns it on): a Headwind list change naming an
       # organisation Undertow's publishers name, matched exactly against config/undertow-names.json. While off it
       # writes out/undertow-sanctions/ only. A failure never fails the build.
