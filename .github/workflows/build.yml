@@ -315,7 +315,8 @@ jobs:
               if [ -n "$PARENT" ]; then git show "$PARENT:lane-log.jsonl" > "$LOG"; else : > "$LOG"; fi
               echo "::warning::lane records: the push failed; this build's lines wait for the next build"; }
           fi
-          python tools/lane_log.py --log "$LOG" --direction-log "$DLOG" --publish site/data --no-append \
+          curl -fsS --max-time 30 -o out/noisefloor-board.json https://noisefloor.theintelligence.company/data/board.json || rm -f out/noisefloor-board.json
+          python tools/lane_log.py --log "$LOG" --direction-log "$DLOG" --outside-check out/noisefloor-board.json --publish site/data --no-append \
             || skip "the record could not be written"
           # The log itself on the site, byte for byte the branch's lane-log.jsonl as locked above, so a reader can take it
           # from here without this repository (Verdict's lane record asks this address first).

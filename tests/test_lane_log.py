@@ -129,6 +129,28 @@ class LaneLog(unittest.TestCase):
         self.assertEqual(L.lane_for(self.cfg, "blackout", "blackout:ooni:1")["id"], "blackout-other")
         self.assertEqual(len({x["id"] for x in self.cfg["lanes"]}), len(self.cfg["lanes"]))
 
+    def test_noisefloor_lane_quotes_its_outside_check(self):
+        """Noisefloor publishes its agreement with GPSJam (board.json outside_check). The lane quotes that line, the
+        whole-period rates and the credit, calls it agreement and not ground truth, and drops the planned text."""
+        oc = {"source": "GPSJam", "line": "Outside check, GPSJam, 22 Nov 2026 to 21 Dec 2026: hit rate 63%.",
+              "first_day": "2026-11-22", "last_day": "2026-12-21", "since": "2025-10-01", "method": "/validation#agreement",
+              "data": "/data/agreement/index.json", "credit": "Comparison: GPSJam (gpsjam.org, John Wiseman).",
+              "recent": {"hit_rate": 0.629, "false_alarm_ratio": 0.192}, "all": {"hit_rate": 0.722, "false_alarm_ratio": 0.164}}
+        doc = L.records(self.cfg, [], [], None, at("2026-12-22T04:30:00"), oc)
+        nf = next(x for x in doc["lanes"] if x["id"] == "noisefloor")
+        self.assertIn("hit rate 63%", nf["text"])
+        self.assertIn("Whole period since 2025-10-01: hit rate 72%, false-alarm ratio 16%", nf["text"])
+        self.assertIn("not ground truth", nf["text"])
+        self.assertIn("John Wiseman", nf["text"])
+        self.assertNotIn("HÆRTS", json.dumps(doc, ensure_ascii=False))
+        self.assertNotIn("Planned", nf["second_source"])
+        self.assertIn("GPSJam", nf["second_source"])
+        self.assertEqual(nf["outside_check"]["all"]["hit_rate"], 0.722)
+        off = L.records(self.cfg, [], [], None, at("2026-12-22T04:30:00"), None)
+        nf = next(x for x in off["lanes"] if x["id"] == "noisefloor")
+        self.assertIn("not read on this build", nf["text"])
+        self.assertIsNone(nf["outside_check"])
+
     def test_vis_is_scored_outside_the_lane_records(self):
         """Verdict scores Vis's forecasts against METARs in its own record. Vis's lane links it, quotes none of its
         figures, and its counts stay those of a lane with nothing logged."""

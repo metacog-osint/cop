@@ -38,6 +38,13 @@ NO_CHECK = "No outside check yet. COP's ledger keeps every item; this lane gets 
 SCORED_ELSEWHERE = ("Scored outside the lane records: {by} scores this lane's stored forecasts against {against} in "
                     "its own record, kept apart from lane records and never added to them. COP's ledger keeps every "
                     "item.")
+# A lane whose second source is another map that Noisefloor publishes its agreement with (config outside_check): the
+# line quotes Noisefloor's own sentence for the last 30 scored days, the whole-period rates and the map's credit. It is
+# agreement with another ADS-B map, not ground truth, and it is never a lane count or a score.
+OUTSIDE_CHECK = ("{line} Whole period since {since}: hit rate {hit}%, false-alarm ratio {far}%. This is agreement with "
+                 "another ADS-B map, not ground truth. {credit} COP's ledger keeps every item.")
+OUTSIDE_CHECK_OFF = ("Outside check: {source}, another ADS-B map. Noisefloor's agreement figures were not read on this "
+                     "build. COP's ledger keeps every item.")
 REPLAY_ORDER = ("natural", "tension context", "open")
 
 
@@ -214,7 +221,7 @@ def _direction(lane, log_records):
                      f"since {weeks[0]} ({by}); none scored yet.")}
 
 
-def records(cfg, log_records, direction_records, rep, now):
+def records(cfg, log_records, direction_records, rep, now, outside=None):
     """The public document: one record per lane, counts only."""
     flags = [r for r in log_records if r.get("type") == "flag"]
     minimum = cfg.get("min_scored_for_rate", 30)
@@ -245,11 +252,30 @@ def records(cfg, log_records, direction_records, rep, now):
         if isinstance(elsewhere, dict) and not src:
             row["scored_elsewhere"] = {k: elsewhere.get(k) for k in ("by", "against", "label", "record", "data")}
             row["text"] = SCORED_ELSEWHERE.format(by=elsewhere["by"], against=elsewhere["against"])
+        oc = lane.get("outside_check")
+        if oc and not src:
+            row["outside_check"] = _outside_check(oc, outside, row)
         row["replay"] = replay if lane["id"] == "blackout-outage-triage" else None
         out.append(row)
     return {"schema": PUBLIC_SCHEMA, "generated_at": _iso(now), "what": cfg.get("about"), "not_a_warning": NOT_A_WARNING,
             "min_scored_for_rate": minimum, "pick_order": "unchanged: one seat per program in config order",
             "lanes": out}
+
+
+def _outside_check(cfg, doc, row):
+    """Noisefloor's published agreement with another map, quoted: its own line, the whole-period rates, the credit."""
+    src = cfg.get("source")
+    if not (isinstance(doc, dict) and doc.get("source") == src and doc.get("line") and doc.get("all")
+            and doc.get("credit")):
+        row["text"] = OUTSIDE_CHECK_OFF.format(source=src)
+        return None
+    allp = doc["all"]
+    row["text"] = OUTSIDE_CHECK.format(line=doc["line"], since=doc.get("since"), hit=round(allp["hit_rate"] * 100),
+                                       far=round(allp["false_alarm_ratio"] * 100), credit=doc["credit"])
+    return {"source": src, "first_day": doc.get("first_day"), "last_day": doc.get("last_day"),
+            "method": doc.get("method"), "data": doc.get("data"),
+            "recent": {k: doc["recent"].get(k) for k in ("hit_rate", "false_alarm_ratio")} if doc.get("recent") else None,
+            "all": {k: allp.get(k) for k in ("hit_rate", "false_alarm_ratio")}, "credit": doc["credit"]}
 
 
 def lane_for(cfg_or_doc, program, item_id):
@@ -298,6 +324,7 @@ def main(argv=None) -> int:
     ap.add_argument("--triage", help="site/data/triage.json")
     ap.add_argument("--three-signal", help="site/data/three-signal.json")
     ap.add_argument("--direction-log", help="direction-log.jsonl from the branch direction-log, read only")
+    ap.add_argument("--outside-check", help="Noisefloor's board.json (its outside_check block is quoted)")
     ap.add_argument("--replays", default=str(replay_mod.REPLAYS))
     ap.add_argument("--config", default=str(CONFIG))
     ap.add_argument("--publish", metavar="FOLDER", help=f"write {PUBLIC_NAME} here (the build passes site/data)")
@@ -314,7 +341,8 @@ def main(argv=None) -> int:
     print(f"lane log: {n} flag lines written"
           + "".join(f"; no {k} document" for k, v in docs.items() if v is None))
     if a.publish:
-        doc = records(cfg, [r for _, r in read_log(a.log)], _read_lines(a.direction_log), replay_mod.load(a.replays), now)
+        doc = records(cfg, [r for _, r in read_log(a.log)], _read_lines(a.direction_log), replay_mod.load(a.replays), now,
+                      (_read(a.outside_check) or {}).get("outside_check"))
         folder = publish_folder(a.publish)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / PUBLIC_NAME).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
