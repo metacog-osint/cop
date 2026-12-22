@@ -384,8 +384,16 @@ def unreadable_parts(docs, reports):
 # launch, launch:upcoming:closure:<notice key> for a closure with no listed launch (measures.evidence says which).
 # While Orbit still lists its own (until Ascent step 4), an Orbit launch Launch also lists is left out, counted in
 # `skipped`, so one launch is one event.
-EVENT_PREFIXES = ("orbit:upcoming:", "launch:upcoming:")
-EVENT_ORIGINS = {"orbit:upcoming:": "orbit", "launch:upcoming:": "launch"}
+# Orbit's predicted reentries (orbit-2.85, 17 Dec 2026): orbit:reentry-forecast:<norad>, USSPACECOM's TIP predictions.
+# The event is the predicted time (measures.predicted_at) inside the window the message gives; it is a prediction,
+# never an observed reentry (measures.observed is false).
+REENTRY_PREFIX = "orbit:reentry-forecast:"
+EVENT_PREFIXES = ("orbit:upcoming:", "launch:upcoming:", REENTRY_PREFIX)
+EVENT_ORIGINS = {"orbit:upcoming:": "orbit", "launch:upcoming:": "launch", REENTRY_PREFIX: "orbit"}
+REENTRY_NOTE = ("Predicted by USSPACECOM (TIP), as Space-Track.org issues it, and not checked by The Intelligence "
+                "Company: a prediction, not an observed reentry. The time is the message's own and moves as new "
+                "messages arrive; the true reentry can fall anywhere in the window, or outside it. No place is "
+                "given. Not for operational use.")
 CLOSURE_EVIDENCE = "closure with no listing"
 WHEN = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}) UTC")
 NET_PRECISION = re.compile(r"NET precision ([^;]+?)\)(?:\s|$|[.,;])")
@@ -415,10 +423,47 @@ def _ll2_ids(p):
     return {i.split("launch:upcoming:ll2:", 1)[1] for i in ids if i.startswith("launch:upcoming:ll2:")}
 
 
+def reentry_event(p):
+    """(event, None) for one Orbit predicted reentry, or (None, reason) when it carries no predicted time. The date and
+    time are the prediction's; the window it gives is kept beside them."""
+    m = p.get("measures") if isinstance(p.get("measures"), dict) else {}
+    when = snap.contract.parse_utc(m.get("predicted_at"))
+    if when is None:
+        return None, "reentry prediction without a predicted time"
+    srcs = p.get("sources") or []
+    return {
+        "id": p.get("id"),
+        "title": p.get("title"),
+        "date": when.strftime("%Y-%m-%d"),
+        "at": snap.iso(when),
+        "kind": "reentry-prediction",
+        "verified": False,
+        "occurred": False,
+        "origin": "orbit",
+        "ref": None,
+        "forecast_ids": [],
+        "note": REENTRY_NOTE,
+        "predicted_by": "USSPACECOM (TIP)",
+        "predicted_at": snap.iso(when),
+        "window_min": m.get("window_min"),
+        "window_opens": m.get("window_opens") or p.get("event_start"),
+        "window_closes": m.get("window_closes") or p.get("event_end"),
+        "norad": m.get("norad"),
+        "object_name": m.get("object_name"),
+        "data_as_of": p.get("data_as_of"),
+        "stale": bool(p.get("cop_stale")),
+        "countries": p.get("countries") or [],
+        "link": p.get("link") or (p["visual"].get("url") if isinstance(p.get("visual"), dict) else None),
+        "source_url": srcs[0].get("url") if srcs else None,
+    }, None
+
+
 def orbit_event(p):
     """(event, None) for one Orbit or Launch scheduled launch (or Launch closure with no listing), in Verdict's calendar shape plus the launch fields; or
     (None, reason) when its date cannot be read or is coarser than a day (a week, a month: a placeholder date)."""
     # Text that is not text reads as empty, so one odd item is skipped and counted, never a failed build (15 Nov 2026).
+    if str(p.get("id") or "").startswith(REENTRY_PREFIX):
+        return reentry_event(p)
     title, summary = (v if isinstance(v, str) else "" for v in (p.get("title"), p.get("summary")))
     text = f"{title}\n{summary}"
     own = p.get("event") if isinstance(p.get("event"), dict) else {}
@@ -481,7 +526,7 @@ def build_events(today, now):
     props = [p for p in props if isinstance(p, dict) and str(p.get("id") or "").startswith(EVENT_PREFIXES)]
     in_launch = set().union(*(_ll2_ids(p) for p in props if _origin(p.get("id")) == "launch"))
     for p in props:
-        if _origin(p.get("id")) == "orbit" and str(p["id"]).split("orbit:upcoming:", 1)[1] in in_launch:
+        if str(p.get("id")).startswith("orbit:upcoming:") and str(p["id"]).split("orbit:upcoming:", 1)[1] in in_launch:
             skipped["also in Launch's feed"] = skipped.get("also in Launch's feed", 0) + 1
             continue
         ev, why = orbit_event(p)
