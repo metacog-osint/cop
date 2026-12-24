@@ -129,6 +129,49 @@ old["reports"]["wake:ukmto:ukmto-9"] = {k: v for k, v in hs._report(report(9, "2
                                         if k != "then_action"}
 hs.add(old, snap(report(9, "2026-11-11T00:00:00Z", outcome="collide", severity="L0", then_action="careen")))
 assert old["reports"]["wake:ukmto:ukmto-9"]["then_action"] == "careen" and hs.build(old, NOW)["weeks"]
-assert "not coded yet" in doc["limits"]["severity"] and "rule v0" in doc["limits"]["severity"]
+assert "not coded yet" in doc["limits"]["severity"] and "rule v1" in doc["limits"]["severity"]
+
+# A boarding is coded and has no severity, and may also be a second action.
+assert hs.code_outcome({"outcome": "board"}) == "board" and hs.code_then({"then_action": "board"}) == "board"
+st = hs.add(hs.new_state(), snap(report(1, "2026-11-10T00:00:00Z", kind="Hijack", outcome="board"),
+                                 report(2, "2026-11-10T01:00:00Z", outcome="board", severity="L2"),
+                                 report(3, "2026-11-10T02:00:00Z", outcome="collide", severity="L1", then_action="board")))
+doc = hs.build(st, NOW)
+w = doc["weeks"][0]
+assert w["outcomes"]["board"] == 2 and w["outcomes"]["not_coded"] == 0 and doc["reports_coded"] == 3
+assert w["severity"]["no_severity"] == 1 and w["severity"]["L1"] == 1 and w["severity"]["not_coded"] == 0
+
+# A correction replaces the whole set, so a code that is now empty is cleared. An older copy never undoes it, whether
+# it comes from an archived snapshot or an ended list, and an unchanged copy leaves the state as it was.
+RID, INC = "wake:ukmto:ukmto-1", "2026-11-10T00:00:00Z"
+first = snap(report(1, INC, outcome="collide", severity="L2", casualties=True, then_action="careen"), at="2026-11-11T00:00:00Z")
+fixed = snap(report(1, INC, outcome="intersect", severity=None, casualties=False), at="2026-11-12T00:00:00Z")
+st = hs.add(hs.add(hs.new_state(), first), fixed)
+rec = st["reports"][RID]
+assert (rec["outcome"], rec["severity"], rec["casualties"], rec["then_action"]) == ("intersect", None, False, None)
+kept = json.dumps(st, sort_keys=True)
+hs.add(st, first)
+late_list = json.loads(json.dumps(first))
+late_list["generated_at"] = "2026-11-13T00:00:00Z"
+late_list["features"][0]["properties"]["published_at"] = "2026-11-11T00:00:00Z"
+hs.add(st, late_list, covers=False)
+hs.add(st, snap(report(1, INC), at="2026-11-14T00:00:00Z"))       # a copy with no code at all changes nothing
+hs.add(st, {**fixed, "generated_at": "2026-11-15T00:00:00Z"})
+assert json.dumps(st, sort_keys=True) == kept
+
+# A state written before coded_at existed takes the correction too, whatever order the archive is read in after it.
+st = hs.new_state()
+st["reports"][RID] = {k: v for k, v in hs._report(first["features"][0]).items() if k != "encounter"}
+for d in (first, fixed, first):
+    hs.add(st, d)
+assert st["reports"][RID]["outcome"] == "intersect" and st["reports"][RID]["severity"] is None
+
+# A report Wake read as no encounter is read, not "not coded yet", and clears an earlier outcome.
+none = snap(report(1, INC, outcome=None, severity=None, coding={"rule": "v1", "by": "hand", "encounter": False}),
+            at="2026-11-13T00:00:00Z")
+doc = hs.build(hs.add(st, none), NOW)
+w = doc["weeks"][0]
+assert st["reports"][RID]["outcome"] is None and doc["reports_coded"] == 1
+assert w["outcomes"]["no_encounter"] == 1 and w["outcomes"]["not_coded"] == 0 and w["severity"]["not_coded"] == 0
 
 print("test_hormuz_stream: ok")
