@@ -1,0 +1,44 @@
+{
+  "program": "example",
+  "note": "An example interests file for one warning problem: the Taiwan Strait, a zone on Watchfloor's watch list. Each interest names the programs it reads and, if it needs to, the tier, kind, title words or measure tests an item must meet. Areas are country lists; boxes are [west, south, east, north] in degrees and also catch items placed at sea.",
+  "areas": {
+    "taiwan-strait": ["TW"]
+  },
+  "boxes": {
+    "taiwan-strait": [117.0, 21.5, 122.5, 26.5]
+  },
+  "interests": [
+    {
+      "id": "TS-1",
+      "about": "Press attention and framing for the zone (Watchfloor, Context)",
+      "programs": ["watchfloor", "context"]
+    },
+    {
+      "id": "TS-2",
+      "about": "GPS interference and military aircraft seen on ADS-B (Noisefloor)",
+      "programs": ["noisefloor"],
+      "title_any": ["gps interference", "jamming", "spoofing", "military aircraft"]
+    },
+    {
+      "id": "TS-3",
+      "about": "Official notices and travel advisories (Cordon)",
+      "programs": ["cordon"]
+    },
+    {
+      "id": "TS-4",
+      "about": "Internet outages and censorship measurements (Blackout)",
+      "programs": ["blackout"]
+    },
+    {
+      "id": "TS-5",
+      "about": "Vessel traffic and maritime incidents (Wake)",
+      "programs": ["wake"]
+    },
+    {
+      "id": "TS-6",
+      "about": "Natural hazards out of the ordinary, as a natural-cause check (Elements)",
+      "programs": ["elements"],
+      "tiers": ["anomaly", "warning"]
+    }
+  ]
+}

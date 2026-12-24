@@ -1,0 +1,26 @@
+/* Bring your own warning problem (interests.html). Builds on cop.css, scoring.css and place.css. */
+.ix-form { margin: 12px 0 20px; }
+.ix-label { display: block; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+.ix-file { box-sizing: border-box; width: 100%; min-height: 18em; padding: 10px; font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; resize: vertical; tab-size: 2; }
+.ix-file[aria-invalid="true"] { border-color: var(--late); }
+.ix-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ix-run, .ix-reset, .ix-more { font: inherit; min-height: 40px; padding: 6px 16px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
+.ix-run { font-weight: 600; border-color: var(--ink); }
+.ix-errors:not(:empty) { margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--late); color: var(--ink); }
+.ix-errors p, .ix-errors ul { margin: 2px 0; }
+.ix-warn { color: var(--late); font-size: 13px; }
+.ix-group { margin: 14px 0; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.doc-main .ix-group h3 { margin: 0 0 2px; font: 600 16px/1.35 var(--sans); text-transform: none; letter-spacing: normal; color: var(--ink); }
+.ix-gid { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; color: var(--mut); }
+.ix-count { margin: 0 0 6px; font-size: 13px; color: var(--mut); }
+.ix-list { margin: 0; padding-left: 18px; }
+.ix-item { margin: 4px 0; overflow-wrap: anywhere; }
+.ix-meta, .ix-id { color: var(--mut); font-size: 13px; }
+.ix-id { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+/* Grey for a stale item: COP's --stale is a shade too light for body text on the light page (4.46:1). */
+.ix-item.ix-stale { --ix-grey: #5E636B; list-style-type: circle; }
+@media (prefers-color-scheme: dark) { .ix-item.ix-stale { --ix-grey: var(--stale); } }
+.ix-stale, .ix-stale a, .ix-stale .ix-meta, .ix-stale .ix-id { color: var(--ix-grey); }
+.ix-more { margin-top: 6px; }
