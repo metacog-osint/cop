@@ -656,7 +656,7 @@ class Card(unittest.TestCase):
         block = js[start:js.index("  const voicePick = ", start)]
         script = ("const run = (p, pick, given) => { const keys = [];"
                   " const facts = { append: (dt) => keys.push(dt.text) };"
-                  " const h = (tag, attrs) => attrs || {}; const laneFor = () => given;\n" + block +
+                  " const h = (tag, attrs) => attrs || {}; const laneFor = () => given; const LANE_GLOSS = 'gloss';\n" + block +
                   "\nreturn keys; };\n"
                   "const p = { cop_program: 'elements', id: 'elements:usgs:1', cop_strength_text: 'magnitude 6.1' };"
                   " const lane = { text: 'No outside check yet.' };"

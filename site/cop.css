@@ -77,6 +77,9 @@ a { color: var(--acc); }
 .filters > summary, .method > summary { cursor: pointer; font-size: 13px; color: var(--mut); padding: 7px 0; }
 .filters[open] > summary { margin-bottom: 8px; }
 .filters-on { color: var(--ink); }
+.advanced > summary { cursor: pointer; font-size: 13px; color: var(--mut); padding: 5px 0; }
+.advanced .note { margin: 4px 0 0; }
+.gloss { color: var(--mut); }
 .method { margin: 6px 0 10px; }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 32px; padding: 3px 12px; border-radius: 16px; border: 1px solid var(--rule); background: var(--chip); color: var(--ink);
@@ -269,3 +272,9 @@ a.dir-place:hover, a.dir-place:focus-visible { color: var(--acc); text-decoratio
 .share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; }
 .share-h { color: var(--mut); font-size: 13px; }
 .embed-code { width: 100%; font: 12px/1.4 ui-monospace, Consolas, monospace; margin-top: 4px; }
+
+/* A layer's last 21 days (site/sparkline.js): the last 7, the window read, shaded. */
+.spark { display: block; margin: 2px 0 3px; overflow: visible; }
+.spark-shade { fill: var(--mut); opacity: .3; }
+.spark-line { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; }
+.spark-dot { fill: var(--ink); }

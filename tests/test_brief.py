@@ -104,6 +104,14 @@ class Choosing(unittest.TestCase):
         self.assertIn("compared with the previous 28 complete days", s["text"])
         self.assertTrue(s["text"].endswith(")."))
 
+    def test_a_z_score_is_explained_under_the_list(self):
+        for title in ("Guyana: news attention 2.6x normal (z 3.4)", "casualty coverage rising (z +3.4 vs 14 days)",
+                      "news attention 0.9x normal (z -0.3)"):
+            b = brief.compose(snapshot(item(DRAWN[0], title=title)), None, None, NOW)
+            self.assertIn('class="note brief-terms">z is a z-score', brief.brief_html(b), title)
+        b = brief.compose(snapshot(item(DRAWN[0], title="Size 3 quake near Zagreb")), None, None, NOW)
+        self.assertNotIn("brief-terms", brief.brief_html(b))
+
     def test_baseline_wording(self):
         a = brief.against
         self.assertEqual(a({"baseline_ref": {"window": "fixed: listed by X; kept 72 h"}}), "by a fixed rule: listed by X")

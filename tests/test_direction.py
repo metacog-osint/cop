@@ -130,6 +130,25 @@ class Direction(unittest.TestCase):
 
 
 class RedatedAlerts(unittest.TestCase):
+    def test_each_layer_carries_its_21_days_for_the_sparkline(self):
+        days = [f"2026-11-{n:02d}" for n in range(2, 23)]
+        mem = {"days": {x: ["cordon"] for x in days if x != "2026-11-05"},
+               "subjects": {"cordon:alert:QA:1": {"p": "cordon", "c": ["QA"], "t": "Security Alert: Doha", "at": ["2026-11-20"]},
+                            "cordon:alert:QA:2": {"p": "cordon", "c": ["QA"], "t": "Security Alert: Al Khor", "at": ["2026-11-21"]}}}
+        out = d.read_count(mem, {"worldwide": True}, "notices", "2026-11-23", d._d("2026-11-22"), None, False)
+        s = out["daily"]
+        self.assertEqual((s["through"], s["recent_days"], len(s["values"])), ("2026-11-22", 7, 21))
+        self.assertEqual((s["values"][18], s["values"][19], s["values"][20]), (1, 1, 0))
+        self.assertEqual(sum(v or 0 for v in s["values"]), out["test"]["a"] + out["test"]["b"])
+        if "notices" not in d.FEED_HISTORY_DAYS:
+            self.assertIsNone(s["values"][3], "a day the program was not read is a gap, not a zero")
+        mem["subjects"] = {}
+        self.assertNotIn("daily", d.read_count(mem, {"worldwide": True}, "notices", "2026-11-23", d._d("2026-11-22"), None, False))
+        v = {x: 100 + i for i, x in enumerate(days)}
+        press = d.read_press({"subjects": {"watchfloor:zone:z": {"id": "x", "v": v}}}, {"press_zone": "z"}, "2026-11-23",
+                             d._d("2026-11-22"))
+        self.assertEqual(press["daily"]["values"], [100 + i for i in range(21)])
+
     def test_a_re_dated_alert_counts_on_its_first_date_only(self):
         """memory.fold keeps every date an alert has carried; direction counts the first, as triage does."""
         area = {"worldwide": True}
