@@ -269,6 +269,12 @@ def sentence_html(s):
     return f'<strong>Ahead:</strong> {title}, {_time_html(s)} <span class="brief-src">({src})</span>.{note}'
 
 
+# A z in a program's sentence ("z 3.4", "z +3.4", "z -0.3") is explained under the list that carries it.
+Z_RE = re.compile(r"\bz\s?[-\u2212+]?\d")
+Z_NOTE = ("z is a z-score: how far a value sits from its own usual level, in units of that measure's usual "
+          "day-to-day spread. 0 is usual; above +2 or below \u22122 is unusual.")
+
+
 def brief_html(b, heading="h2", link_day=False):
     day = _esc(b["day"])
     head = f'<a href="{day}.html">{day}</a>' if link_day else day
@@ -282,6 +288,8 @@ def brief_html(b, heading="h2", link_day=False):
     if 0 < sum(1 for s in b["sentences"] if s["kind"] == "changed") < CHANGED_MAX:
         short = ('\n  <p class="note">Fewer than four programs had a new or changed measurement with a place; the brief '
                  'does not fill the gap with older items.</p>')
+    if any(Z_RE.search(_title(s) + " " + (s.get("against") or "")) for s in b["sentences"]):
+        short += f'\n  <p class="note brief-terms">{_esc(Z_NOTE)}</p>'
     return (f'<article class="brief doc-box" id="d{day}">\n  <{heading}>Brief for {head}</{heading}>\n'
             f'  <p class="note">Written {issued} from COP\'s picture of that time.</p>\n{lst}{short}\n</article>')
 

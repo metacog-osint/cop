@@ -230,6 +230,13 @@ def _through(mem, program, today):
     return None if (_d(today) - end).days > MAX_LAG_DAYS else end
 
 
+def _daily(through, value):
+    """The 21 days read (the 14 before and the last 7), oldest first, one figure a day: value(day), or None for a day
+    the program was not read. The page draws them as a small line; the test itself reads only the two window sums."""
+    return {"through": through.isoformat(), "recent_days": RECENT_DAYS,
+            "values": [value(d) for d in reversed(_days(through, RECENT_DAYS + PRIOR_DAYS))]}
+
+
 def _read_days(mem, program, days):
     return [d for d in days if program in (mem["days"].get(d) or [])]
 
@@ -283,6 +290,9 @@ def read_interference(mem, area, today, index, detail, shapes):
                           "before."}
     if a == 0 and b == 0:
         out |= {"state": "quiet", "text": "None in the last 21 days."}
+    else:
+        out["daily"] = _daily(through, lambda d: sum(1 for x in held[d] if point_in_area(x[0], x[1], area, shapes))
+                              if d in held else None)
     if detail:
         listed = _listed(mem, area, "interference", today, recent, index)
         if listed:
@@ -313,11 +323,13 @@ def read_count(mem, area, layer, today, through, index, detail):
     program = LAYER_PROGRAM[layer]
     recent, prior = _days(through, RECENT_DAYS), _days(through - timedelta(days=RECENT_DAYS), PRIOR_DAYS)
     ra, rb = len(_read_days(mem, program, recent)), len(_read_days(mem, program, prior))
+    was_read = set(_read_days(mem, program, recent + prior))
     if layer in FEED_HISTORY_DAYS and mem["days"]:
         # The feed itself carries this many days back, so days before the program joined COP are still covered.
         reach = (_d(min(d for d, read in mem["days"].items() if program in read))
                  - timedelta(days=FEED_HISTORY_DAYS[layer])).isoformat()
         ra, rb = sum(1 for d in recent if d >= reach), sum(1 for d in prior if d >= reach)
+        was_read = {d for d in recent + prior if d >= reach}
     if ra < MIN_RECENT or rb < MIN_PRIOR:
         return {"layer": layer, "name": LAYER_NAMES[layer], "program": program, "state": "thin",
                 "text": f"Not enough history yet: read on {rb} of the {PRIOR_DAYS} days before this week."}
@@ -333,6 +345,11 @@ def read_count(mem, area, layer, today, through, index, detail):
            "text": f"{a} in the last 7 days, against about {usual:.1f} a week in the 14 days before."}
     if a == 0 and b == 0:
         out |= {"state": "quiet", "text": "None in the last 21 days."}
+    else:
+        per_day = {}
+        for _, d in dated:
+            per_day[d] = per_day.get(d, 0) + 1
+        out["daily"] = _daily(through, lambda d: per_day.get(d, 0) if d in was_read else None)
     if detail:
         listed = _listed(mem, area, layer, today, recent, index)
         if listed:
@@ -361,6 +378,7 @@ def read_press(mem, area, today, through):
     return base | {"state": state, "recent": a, "usual": b, "id": r["id"],
                    "test": {"kind": "level", "recent_median": a, "prior_median": b, "prior_q1": q[0], "prior_q3": q[2],
                             "ra": len(recent), "rb": len(prior), "through": through.isoformat()},
+                   "daily": _daily(through, values.get),
                    "text": f"A median of {a:g} articles a day, against {b:g} in the 14 days before."}
 
 

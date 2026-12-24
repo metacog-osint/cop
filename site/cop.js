@@ -13,6 +13,7 @@ import * as shareCard from "./share-card.js";
 import { orderPicks, risingNote } from "./pick-order.js";
 import { keyClearance, widestSpan, picksThatFit } from "./map-fit.js";
 import { inTheatre } from "./theatres.js";
+import { sparkline } from "./sparkline.js";
 import { tagLines, tagString, hasTag, tagChoices, sameTopic, TAG_NOTE, SAME_TOPIC_NOTE, TAG_LABEL } from "./tags.js";
 
 const T = window.TicTime;
@@ -100,11 +101,13 @@ function laneFor(program, id) {
   }
   return null;
 }
+// "Lane record" is COP's name for one kind of item's own counts (scoring.html#lanes); the gloss stands beside it, not only on hover.
+const LANE_GLOSS = "the count so far for this kind of item: how many were flagged and, once scored, how many a second source confirmed";
 const laneById = (id) => ((lanes && lanes.lanes) || []).find((x) => x.id === id) || null;
 // One record line, counts only. A lane record describes how a measurement has behaved; it is never a warning.
 function laneNote(lane, withReplay = true) {
   if (!lane) return null;
-  return h("p", { class: "note lane-line" }, h("strong", { text: "Lane record. " }), lane.text,
+  return h("p", { class: "note lane-line" }, h("strong", { text: "Lane record. ", title: LANE_GLOSS }), h("span", { class: "gloss", text: `(${LANE_GLOSS}) ` }), lane.text,
     lane.scored_elsewhere ? [" ", h("a", { href: lane.scored_elsewhere.record }, lane.scored_elsewhere.label), "."] : null,
     withReplay && lane.replay ? ` ${lane.replay.text} Credit: ${lane.replay.attribution}.` : null,
     ` ${lanes.not_a_warning} `, h("a", { href: "scoring.html#lanes" }, "How lanes are counted"));
@@ -469,7 +472,7 @@ function closeCard() {
 // Terms explained where they appear (23 Nov 2026): programs write their own item text, so the card
 // looks for the terms it uses and explains each in a <details>, which a phone can open (no hover). The numbers stay.
 const TERMS = [
-  { re: /\bz\s?[-−]?\d/, term: "z", text: "A z-score says how far a value sits from its own usual level, in units of that measure's usual day-to-day spread. 0 is usual; above +2 or below −2 is unusual." },
+  { re: /\bz\s?[-−+]?\d/, term: "z", text: "A z-score says how far a value sits from its own usual level, in units of that measure's usual day-to-day spread. 0 is usual; above +2 or below −2 is unusual." },
   { re: /\b[A-Z]{2}-IND-\d+\b/, term: "Indicator code (for example BO-IND-4)", text: "The program's own label for one kind of measurement. The sentence beside it says what is counted." },
   { re: /\bGLIDE\b/, term: "GLIDE number", text: "An international disaster identifier: hazard type, year, serial number and country code." },
   { re: /\b(NAVAREA|HYDROLANT|HYDROPAC)\b/, term: "NAVAREA, HYDROLANT, HYDROPAC", text: "Navigational warnings to mariners. NAVAREA numbers the world's sea areas; the number after it is that warning's serial and year." },
@@ -563,7 +566,7 @@ function renderCard(f) {
   if (p.cop_rarity && p.cop_rarity.text) fact("Rarity", p.cop_rarity.text);
   const lane = laneFor(p.cop_program, p.id);
   // A lane scored in another program's record (Verdict's of Vis's forecasts) links it; COP restates none of its figures.
-  if (lane) fact("Lane record", [lane.replay ? `${lane.text} ${lane.replay.text} Credit: ${lane.replay.attribution}.` : lane.text,
+  if (lane) fact("Lane record", [h("span", { class: "gloss", text: `(${LANE_GLOSS}) ` }), lane.replay ? `${lane.text} ${lane.replay.text} Credit: ${lane.replay.attribution}.` : lane.text,
     ...(lane.scored_elsewhere ? [" ", h("a", { href: lane.scored_elsewhere.record }, lane.scored_elsewhere.label), "."] : [])]);
   const voicePick = pick || READING_OF.get(p.id);
   const sameVoice = voicePick ? [voicePick.id, ...otherReadings(voicePick).map((r) => r.id)].filter((id) => id !== p.id) : [];
@@ -738,9 +741,11 @@ const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n ==
 const programOrder = (a, b) => CFG.programs.findIndex((x) => x.id === a.properties.cop_program)
   - CFG.programs.findIndex((x) => x.id === b.properties.cop_program);
 // The filters fold under one line so the first screen shows findings; that line names what is narrowing the view.
+// A chosen tag in the filters line by its words, not its key.
+const tagLabel = (key) => (TAG_CHOICES.flatMap((g) => g.values).find((v) => v.key === key) || {}).name || key;
 function filtersOn() {
   const on = [state.preset !== "all" && CFG.presets[state.preset], state.theatre && THEATRES[state.theatre]?.label,
-    state.routine && "routine shown", state.tag && `filed under ${state.tag}`].filter(Boolean);
+    state.routine && "routine shown", state.tag && `filed under ${tagLabel(state.tag)}`].filter(Boolean);
   return on.length ? `: ${on.join(", ")}` : ": all findings";
 }
 function renderPanel() {
@@ -754,6 +759,7 @@ function renderPanel() {
     ...Object.entries(THEATRES).map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(state.theatre === k),
       onclick: () => setTheatre(k) }, t.label)));
   $("tag-filter").value = state.tag || "";
+  if (state.tag) $("advanced").open = true;
   $("filters-on").textContent = filtersOn();
 
   const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program) && tagOk(f.properties) && theatreOk(f));
@@ -871,7 +877,7 @@ function directionLayer(l) {
   const said = l.condition ? (l.label || "Condition") : DIR_LAYER[l.state];
   return h("div", { class: "tri-layer" + (l.state === "thin" ? " dead" : "") },
     h("dt", {}, dotFor(l.program, {}), h("span", { class: "dir-name", text: l.name }), h("span", { class: `dir-state dir-s-${l.condition ? "cond" : l.state}`, text: said })),
-    h("dd", {}, l.text, items.length ? h("details", { class: "dir-items" }, h("summary", {}, `Latest ${items.length === 1 ? "item" : `${items.length} items`}`),
+    h("dd", {}, sparkline(l.daily, l.test && l.test.kind === "level" ? "articles a day" : "count a day"), l.text, items.length ? h("details", { class: "dir-items" }, h("summary", {}, `Latest ${items.length === 1 ? "item" : `${items.length} items`}`),
       ...items.map((x) => h("div", { class: "dir-item" }, triageItem(x), h("span", { class: "row-meta", text: `${dirDay(x.day)}. ${x.memory}` })))) : null));
 }
 function renderDirection() {
@@ -1433,7 +1439,7 @@ $("show-routine").addEventListener("change", (e) => { state.routine = e.target.c
 // "Filed under": every tag value carried today, grouped by framework, with how many items carry it.
 $("tag-filter").replaceChildren(h("option", { value: "", text: "Any framework tag" }),
   ...TAG_CHOICES.map((g) => h("optgroup", { label: g.name },
-    ...g.values.map((v) => h("option", { value: v.key, text: `${v.name} (${v.count.toLocaleString("en-US")})` })))));
+    ...g.values.map((v) => h("option", { value: v.key, text: `${v.name} (${v.count.toLocaleString("en-US")} ${v.count === 1 ? "item" : "items"})` })))));
 $("tag-filter").value = state.tag || "";
 $("tag-filter").addEventListener("change", (e) => {
   state.tag = e.target.value || null; state.showAllAlso = state.showAllOff = state.showAllWarn = false;

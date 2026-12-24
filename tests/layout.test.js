@@ -116,6 +116,23 @@ test("the Places tables show ten rows and a Show all button, and coverage draws 
   assert.match(site("place.css"), /\.pl-bar \{/);
 });
 
+test("the tag filter sits under Advanced with what it is, and terms are glossed where they stand (D8-UX-COP-4)", () => {
+  const html = site("index.html");
+  const adv = html.indexOf('<details class="advanced" id="advanced">');
+  assert.ok(adv > html.indexOf('<details class="filters" id="filters">'), "Advanced is inside the filters fold");
+  const tag = html.indexOf('id="tag-filter"');
+  assert.ok(tag > adv && tag < html.indexOf("</details>", adv), "the tag filter is inside Advanced");
+  assert.match(html.slice(adv, html.indexOf("</details>", adv)), /the number is how many\s+items carry it today/);
+  const js = site("cop.js");
+  assert.match(js, /\$\{v\.count === 1 \? "item" : "items"\}/);
+  assert.match(js, /filed under \$\{tagLabel\(state\.tag\)\}/);
+  assert.equal((js.match(/h\("span", \{ class: "gloss", text: `\(\$\{LANE_GLOSS\}\) ` \}\)/g) || []).length, 2,
+    "the lane record is glossed on the panel and on the card");
+  const zRe = new RegExp(js.match(/\{ re: \/(.+?)\/, term: "z"/)[1]);
+  for (const s of ["(z 3.4)", "(z +3.4 vs", "(z -0.3)", "(z −1.1)"]) assert.ok(zRe.test(s), s);
+  assert.ok(!zRe.test("Zagreb 3"));
+});
+
 test("the header's freshness line wraps between its parts before it is cut", () => {
   const css = site("cop.css");
   const rule = css.match(/\n\.bar-times \{[^}]*\}/)[0];
