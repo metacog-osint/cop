@@ -38,3 +38,5 @@
 .tic-chart-downloads button { font: 12px var(--sans); color: var(--acc); background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
 .tic-chart-downloads button:hover { border-color: var(--acc); }
 .tic-chart-downloads button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* The coverage table's independent source groups as a bar beside the number (D8-UX-COP-6). */
+.pl-bar { width: 48px; height: 8px; vertical-align: middle; }

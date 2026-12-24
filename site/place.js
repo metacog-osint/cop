@@ -214,6 +214,9 @@ function layerGrid(cov, names, order) {
     return h("td", { class: `pl-cell pl-cov-${c.id}`, text: `${SHORT[c.id] || c.label}${off ? " *" : ""}`,
       title: `${names[p] || p} in ${r.name}: ${c.label}, ${groupsText(l.independent)}${off ? "; its feed was not read on time in this picture" : ""}` });
   };
+  const [body, more] = foldRows(cov.places.map((r) => h("tr", {},
+    h("th", { scope: "row" }, h("a", { href: `place.html?area=${encodeURIComponent(r.place)}`, text: r.name })),
+    progs.map((p) => cell(r, p)))));
   return h("div", { class: "pl-layers" },
     h("h3", { id: "layers-h", text: "By layer" }),
     h("p", { class: "rr-meta", text: "Each cell is one program's own class for the place, counted the same way from that "
@@ -226,28 +229,43 @@ function layerGrid(cov, names, order) {
       + "Layers are never added to one another here." }),
     h("div", { class: "doc-table-wrap" }, h("table", { class: "doc-table pl-grid", "aria-labelledby": "layers-h" },
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Place" }), progs.map((p) => h("th", { scope: "col", text: names[p] || p })))),
-      h("tbody", {}, cov.places.map((r) => h("tr", {},
-        h("th", { scope: "row" }, h("a", { href: `place.html?area=${encodeURIComponent(r.place)}`, text: r.name })),
-        progs.map((p) => cell(r, p))))))));
+      body)), ...(more ? [more] : []));
+}
+// A long table shows its first SHOWN rows and a "Show all" button; every row is in the page (D8-UX-COP-6).
+function foldRows(trs) {
+  const body = h("tbody", {}, trs);
+  if (trs.length <= SHOWN) return [body, null];
+  const more = h("button", { type: "button", class: "pl-more" });
+  let all = false;
+  const draw = () => {
+    trs.forEach((tr, i) => { tr.hidden = !all && i >= SHOWN; });
+    more.textContent = all ? "Show fewer" : `Show all ${trs.length}`;
+  };
+  more.addEventListener("click", () => { all = !all; draw(); });
+  draw();
+  return [body, more];
 }
 function coverageTable(cov, names, order = []) {
   if (!cov || !Array.isArray(cov.places)) {
     return h("p", { class: "note", text: "The coverage table was not built for this picture. That says nothing about any place." });
   }
-  const rows = cov.places.map((r) => h("tr", {},
+  const top = Math.max(3, ...cov.places.map((r) => Number(r.independent) || 0));
+  const [rows, more] = foldRows(cov.places.map((r) => h("tr", {},
     h("th", { scope: "row" }, h("a", { href: `place.html?area=${encodeURIComponent(r.place)}`, text: r.name })),
     h("td", { text: placeClass(r).label }),
-    h("td", { class: "pl-num", text: String(r.independent) }),
+    // The count as a bar beside the number; 3 or more groups is "Several" (scoring.html).
+    h("td", { class: "pl-num" }, h("meter", { class: "pl-bar", min: "0", max: String(top), low: "1", high: "3", optimum: String(top),
+      value: String(r.independent), "aria-hidden": "true" }), ` ${r.independent}`),
     h("td", { text: progNames(r.programs, names) || "none" }),
     h("td", { class: "pl-num", text: String(r.set_aside.length) }),
-    h("td", { class: "pl-num", text: String(notCounted(r).length) })));
+    h("td", { class: "pl-num", text: String(notCounted(r).length) }))));
   return h("section", { class: "pl-coverage", "aria-labelledby": "coverage-h" },
     h("h2", { id: "coverage-h", text: "Coverage" }),
     h("p", { class: "rr-meta" }, "How many independent sources stand behind what COP holds for each place now, counted at the picture built ",
       timeEl(cov.generated_at), "."),
     h("div", { class: "doc-table-wrap" }, h("table", { class: "doc-table" },
       h("thead", {}, h("tr", {}, ["Place", "Coverage", "Independent groups", "Programs", "Set aside", "Not counted"].map((c) => h("th", { scope: "col", text: c })))),
-      h("tbody", {}, rows))),
+      rows)), ...(more ? [more] : []),
     layerGrid(cov, names, order),
     coverageNote(cov));
 }

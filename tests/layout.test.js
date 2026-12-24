@@ -88,6 +88,34 @@ test("the panel's controls cannot grow wider than the panel", () => {
   assert.match(css, /\.tag-pick select \{ flex: 1 1 auto; min-width: 0;/);
 });
 
+test("the filters and the method paragraph fold, and findings come before the method (D8-UX-COP-3)", () => {
+  const html = site("index.html");
+  const fold = html.indexOf('<details class="filters" id="filters">');
+  assert.ok(fold > 0, "the filters sit in a closed <details>");
+  assert.doesNotMatch(html, /<details class="filters" id="filters" open/);
+  for (const id of ["presets", "theatres", "show-routine", "tag-filter"]) {
+    const at = html.indexOf(`id="${id}"`);
+    assert.ok(at > fold && at < html.indexOf("</details>", fold), `${id} is inside the fold`);
+  }
+  const problems = html.indexOf('id="direction-problems"');
+  const method = html.indexOf('<details class="method" id="direction-method">');
+  assert.ok(problems > 0 && method > problems, "the movement list comes before the folded method paragraph");
+  assert.ok(html.indexOf('id="direction-note"') > method, "the method paragraph is folded, not dropped");
+  const js = site("cop.js");
+  assert.match(js, /\$\("filters-on"\)\.textContent = filtersOn\(\);/);
+  assert.match(js, /": all findings"/);
+});
+
+test("the Places tables show ten rows and a Show all button, and coverage draws its groups as a bar (D8-UX-COP-6)", () => {
+  const js = site("place.js");
+  assert.match(js, /function foldRows\(trs\) \{/);
+  assert.match(js, /tr\.hidden = !all && i >= SHOWN;/);
+  assert.equal((js.match(/= foldRows\(cov\.places\.map/g) || []).length, 2, "both coverage tables fold");
+  assert.match(js, /const SHOWN = 10;/);
+  assert.match(js, /h\("meter", \{ class: "pl-bar"/);
+  assert.match(site("place.css"), /\.pl-bar \{/);
+});
+
 test("the header's freshness line wraps between its parts before it is cut", () => {
   const css = site("cop.css");
   const rule = css.match(/\n\.bar-times \{[^}]*\}/)[0];
