@@ -77,7 +77,7 @@ try { triage = await getJSON("data/triage.json"); } catch { triage = null; }
 // The three-signal join (published since 15 Nov 2026), built after triage. The picture stands without it too.
 let threeSignal = null;
 try { threeSignal = await getJSON("data/three-signal.json"); } catch { threeSignal = null; }
-// The Hormuz weekly stream (join 0.1). Without the file the page leaves the section out.
+// The Hormuz weekly stream (join 0.2). Without the file the page leaves the section out.
 let hormuzStream = null;
 try { hormuzStream = await getJSON("data/hormuz-stream.json"); } catch { hormuzStream = null; }
 // Direction of concern (21 Nov 2026), read from COP's memory. The picture stands without it too.
@@ -1111,7 +1111,7 @@ function renderThreeSignal() {
   const sl = laneById("cop-three-signal");
   $("three-signal-lane").replaceChildren(...(sl ? [laneNote(sl)] : []));
 }
-// The Hormuz weekly stream (join 0.1): transits and UKMTO's Attack reports side by side, never divided, each against
+// The Hormuz weekly stream (join 0.2): transits and UKMTO's Attack reports side by side, never divided, each against
 // its own history. Dates are whole UTC weeks, so they are shown as dates and not moved to the viewer's zone.
 function streamBase(n, base) {
   if (!base || !base.enough) return "history too short";
@@ -1119,6 +1119,7 @@ function streamBase(n, base) {
 }
 function streamSeverity(s) {
   const coded = ["L0", "L1", "L2", "L3", "L4"].filter((k) => s[k]).map((k) => `${k}: ${s[k]}`);
+  if (s.no_severity) coded.push(`no severity: ${s.no_severity}`);
   if (s.not_coded) coded.push(`not coded yet: ${s.not_coded}`);
   return coded.join(", ") || "none";
 }
