@@ -72,6 +72,12 @@ a { color: var(--acc); }
 /* One column no wider than the panel: without minmax(0, ...) the longest option of the tag list sets the column's
    width, and the chips and the list run past the panel's edge. */
 .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+/* Filters and the method paragraph fold, so the first screen (a phone's above all) shows findings (D8-UX-COP-3). */
+.filters { margin-bottom: 12px; }
+.filters > summary, .method > summary { cursor: pointer; font-size: 13px; color: var(--mut); padding: 7px 0; }
+.filters[open] > summary { margin-bottom: 8px; }
+.filters-on { color: var(--ink); }
+.method { margin: 6px 0 10px; }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 32px; padding: 3px 12px; border-radius: 16px; border: 1px solid var(--rule); background: var(--chip); color: var(--ink);
   font: 500 13px var(--sans); cursor: pointer; }

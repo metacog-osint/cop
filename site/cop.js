@@ -737,6 +737,12 @@ function warningRow(f) {
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const programOrder = (a, b) => CFG.programs.findIndex((x) => x.id === a.properties.cop_program)
   - CFG.programs.findIndex((x) => x.id === b.properties.cop_program);
+// The filters fold under one line so the first screen shows findings; that line names what is narrowing the view.
+function filtersOn() {
+  const on = [state.preset !== "all" && CFG.presets[state.preset], state.theatre && THEATRES[state.theatre]?.label,
+    state.routine && "routine shown", state.tag && `filed under ${state.tag}`].filter(Boolean);
+  return on.length ? `: ${on.join(", ")}` : ": all findings";
+}
 function renderPanel() {
   const presets = $("presets");
   presets.replaceChildren(...Object.entries(CFG.presets).map(([k, label]) =>
@@ -748,6 +754,7 @@ function renderPanel() {
     ...Object.entries(THEATRES).map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(state.theatre === k),
       onclick: () => setTheatre(k) }, t.label)));
   $("tag-filter").value = state.tag || "";
+  $("filters-on").textContent = filtersOn();
 
   const inView = today.features.filter((f) => visibleProgram(f.properties.cop_program) && tagOk(f.properties) && theatreOk(f));
   const out = inView.filter((f) => standsOut(f.properties));

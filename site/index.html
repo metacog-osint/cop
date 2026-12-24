@@ -56,12 +56,15 @@
   <aside class="panel sheet-half" id="panel" aria-label="Today's findings" tabindex="-1">
     <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Show more of the panel" aria-controls="panel"><span aria-hidden="true"></span></button>
     <div class="panel-scroll">
-      <div class="controls">
-        <div class="presets" id="presets" role="group" aria-label="Show"></div>
-        <div class="presets" id="theatres" role="group" aria-label="Theatre"></div>
-        <label class="toggle"><input type="checkbox" id="show-routine"> Show routine findings</label>
-        <label class="toggle tag-pick">Filed under <select id="tag-filter"></select></label>
-      </div>
+      <details class="filters" id="filters">
+        <summary>Filters<span class="filters-on" id="filters-on"></span></summary>
+        <div class="controls">
+          <div class="presets" id="presets" role="group" aria-label="Show"></div>
+          <div class="presets" id="theatres" role="group" aria-label="Theatre"></div>
+          <label class="toggle"><input type="checkbox" id="show-routine"> Show routine findings</label>
+          <label class="toggle tag-pick">Filed under <select id="tag-filter"></select></label>
+        </div>
+      </details>
 
       <section class="card" id="card" hidden aria-live="polite"></section>
 
@@ -70,10 +73,13 @@
         <div class="hrow swx" id="swx" role="group" aria-label="Space weather" hidden></div>
         <div id="direction-sec" hidden>
           <h2 id="direction-h">Where concern is moving</h2>
-          <p class="note" id="direction-note"></p>
           <p class="note">Each name opens its <a href="place.html">place page</a>: every layer there now, and over
             30 and 90 days.</p>
           <ul class="list" id="direction-problems" aria-labelledby="direction-h"></ul>
+          <details class="method" id="direction-method">
+            <summary>How concern is read</summary>
+            <p class="note" id="direction-note"></p>
+          </details>
           <h3 class="dir-sub" id="direction-areas-h">Every area</h3>
           <ul class="list" id="direction-areas" aria-labelledby="direction-areas-h"></ul>
           <p class="note dir-record" id="direction-record"></p>
