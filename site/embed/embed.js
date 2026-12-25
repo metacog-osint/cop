@@ -34,7 +34,7 @@ export function badgesFor(p, progName, opts = {}) {
   if (p.kind === "forecast") b.push("Forecast: a probability, not a measurement");
   else if (p.kind === "assessment") b.push("Judgment: a probability, not a measurement");
   else if (p.tier === "anomaly") b.push(p.status_class === "assessed" ? "Measured, not a warning" : "Measured or reported, not a judgment");
-  else if (p.tier === "routine") b.push(p.baseline_ref ? "Routine: inside its usual range" : "Routine: a record, not measured against a baseline");
+  else if (p.tier === "routine") b.push(p.baseline_ref ? "Ordinary: inside its usual range" : "Ordinary: a record, not compared with a usual level");
   if (p.tier === "warning") b.push(`Warning: ${progName}'s judgment`);
   if (opts.expired) b.push("Expired: past its valid-until time");
   if (p.cop_stale) b.push(`No current data from ${progName}`);
