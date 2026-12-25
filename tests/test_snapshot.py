@@ -287,6 +287,29 @@ class Build(unittest.TestCase):
         h = health_of(health, "vigil")
         self.assertEqual((h["state"], h["items"], h["from_previous"]), ("stale", 0, False))
 
+    def test_noisefloor_reads_its_aircraft_clock(self):
+        # adsb.lol can stop for days while Noisefloor's satellite, ground-station and ship items keep coming: the
+        # program must read late or stale from its aircraft items, and those items must be marked stale.
+        old = (NOW - timedelta(days=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        fresh = (NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lanes = ("noisefloor-limb-s4-", "noisefloor-roti-", "noisefloor-sea-", "noisefloor-swx-")
+
+        def mutate(f):
+            feats = f["noisefloor"]["features"]
+            for x in feats:
+                x["properties"]["data_as_of"] = old
+                x["properties"].pop("data_as_of_precision", None)
+            for prefix in lanes:
+                x = copy.deepcopy(feats[0])
+                x["properties"].update({"id": prefix + "test", "data_as_of": fresh})
+                feats.append(x)
+        today, _, health, _ = build(mutate=mutate)
+        self.assertEqual(health_of(health, "noisefloor")["state"], "stale")
+        mine = [p for p in (f["properties"] for f in today["features"]) if p["cop_program"] == "noisefloor"]
+        aircraft = [p for p in mine if not p["id"].startswith(lanes)]
+        self.assertTrue(aircraft and all(p["cop_stale"] for p in aircraft))
+        self.assertEqual(len([p for p in mine if p["id"].startswith(lanes)]), len(lanes))  # still stored and shown
+
     def test_old_data_is_stale(self):
         _, picks, health, _ = build(now=datetime(2026, 11, 20, tzinfo=timezone.utc))
         self.assertTrue(all(h["state"] == "stale" for h in health["programs"]))

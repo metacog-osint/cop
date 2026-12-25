@@ -657,9 +657,11 @@ def build(feeds, reports, previous, now):
             all_dropped += [{"id": i["properties"]["id"], "program": pid, "index": None,
                              "reason": f"the same launch as Launch's {same_launch[i['properties']['id']]}, shown instead"}
                             for i in gave_way]
-        # Items a program publishes on a faster clock than its main data (config "freshness_skip_prefix": Noisefloor's
-        # hourly space weather items beside its daily interference items) are left out of the program's freshness, so
-        # they cannot make a day-old feed read fresh. They are stored, shown and counted like any item.
+        # Items a program publishes on a faster clock than its main data, or from another source (config
+        # "freshness_skip_prefix": Noisefloor's hourly space weather items, and its limb S4, ROTI and sea items from
+        # satellites, ground stations and ships, beside its daily aircraft items) are left out of the program's
+        # freshness, so they cannot make a feed read fresh while its aircraft data has stopped. They are stored, shown
+        # and counted like any item.
         skip = tuple(prog.get("freshness_skip_prefix") or ())
         clocked = [i for i in items if not (skip and str(i["properties"].get("id") or "").startswith(skip))]
         newest = max((t for t in (not_future(utc(i.get("properties", {}).get("data_as_of")), now) for i in clocked)
