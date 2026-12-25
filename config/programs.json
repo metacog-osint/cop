@@ -25,7 +25,7 @@
     },
     {
       "id": "noisefloor",
-      "freshness_skip_prefix": ["noisefloor-swx-"], "source_health": true, "preset": "spectrum",
+      "freshness_skip_prefix": ["noisefloor-swx-", "noisefloor-limb-s4-", "noisefloor-roti-", "noisefloor-sea-"], "source_health": true, "preset": "spectrum",
       "freshness": "data",
       "mark": "cells", "country_mark": "fill", "area_style": "solid",
       "strength": [
