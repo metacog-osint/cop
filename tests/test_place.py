@@ -286,7 +286,7 @@ class Place(unittest.TestCase):
         cop = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
         # The embed's status words are the map card's own.
         for words in ("Forecast: a probability, not a measurement", "Measured or reported, not a judgment",
-                      "Routine: a record, not measured against a baseline", "Measured, not a warning"):
+                      "Ordinary: a record, not compared with a usual level", "Measured, not a warning"):
             self.assertIn(words, js)
             self.assertIn(words, cop)
         self.assertIn('embedBlock(`embed/?item=${encodeURIComponent(p.id)}`', cop)
