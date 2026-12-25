@@ -12,8 +12,8 @@
     {
       "problem": "unread:headwind:dgtresor-gels",
       "detail_has": "failing",
-      "until": "2026-12-22",
-      "reason": "The French Treasury's asset-freeze register (gels-avoirs.dgtresor.gouv.fr) has not answered since 10 Dec 2026: every request to the host times out, including its home page, from GitHub's runners and from a home connection. The only other copy found is on data.gouv.fr, published by a third party, which Headwind does not use. Headwind keeps its last good copy, 8,419 entries dated 9 Dec 2026, and says so on its page. Recheck on 22 Dec 2026."
+      "until": "2027-01-08",
+      "reason": "The French Treasury's asset-freeze register (gels-avoirs.dgtresor.gouv.fr) has not answered since 10 Dec 2026: every request to the host times out, including its home page, from GitHub's runners and from a home connection. The only other copy found is on data.gouv.fr, published by a third party, which Headwind does not use. Headwind keeps its last good copy, 8,419 entries dated 9 Dec 2026, and says so on its page. Rechecked on 25 Dec 2026: still timing out from GitHub's runners and from a home connection (TCP port 443 does not connect, though DNS resolves). Recheck on 8 Jan 2027."
     }
   ]
 }
