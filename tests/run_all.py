@@ -14,6 +14,7 @@ SCRIPTS = [
     "test_feeds.py",
     "test_cells.py",
     "test_refresh.py",
+    "test_swx_line.py",
     "test_agent_index.py",
     "test_gate.py",
     "test_suite_watch.py",
