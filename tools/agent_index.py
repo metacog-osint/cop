@@ -158,7 +158,7 @@ def row(feature, shard):
         "subdivisions": p.get("subdivisions") or [],  # kit 0.5.7: ISO 3166-2 states (US-HI); none for whole-country items
         "point": point,
         "bbox": bbox,
-        "link": p.get("link"),
+        "link": p.get("link") or (p["visual"].get("url") if isinstance(p.get("visual"), dict) else None),
         "us_person_data": p.get("us_person_data"),
         "stale": bool(p.get("cop_stale")),
         **{k: [v for v in p.get(k) or [] if isinstance(v, str)] for k in TAGS},
