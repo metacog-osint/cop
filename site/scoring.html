@@ -311,6 +311,10 @@
       <li><strong>What to watch</strong>: one dated event ahead, from Verdict's calendar within 7 days, else an
         Orbit scheduled launch within 48 hours; one in a country the brief names first, and one not named in the last
         brief before one that was. A launch time is the provider's, as Launch Library 2 lists it, and often moves.</li>
+      <li><strong>Space weather</strong>: one line under the sentences, from the reading of the same build
+        (<a href="#swx">how COP reads space weather</a>): NOAA's levels then and its forecast, and the ICAO
+        advisories in force, or the reason there was no current reading. It is not one of the sentences and is
+        never given as the cause of anything in them. Briefs written before 26 December 2026 carry no such line.</li>
     </ul>
   </section>
 
@@ -484,7 +488,10 @@
       <li><strong>Beside an item: its own hours.</strong> The reading on a card is what was measured in the item's own
         hours: from its event start to its event end, or to its data time while it has no end. An item dated by day
         only covers its whole UTC day, and a launch is read at its launch time. COP takes the 3-hour Kp windows that
-        meet those hours and gives the highest Kp among them with NOAA's G level for it. For satellite navigation and
+        meet those hours and gives the highest Kp among them with NOAA's G level for it. It also gives NOAA's radio
+        blackout (R) and solar radiation storm (S) levels for the same windows: R from the strongest solar flare
+        measured in them, with the flare's class, and S from the highest flux of solar protons. A scale that was not
+        read for those hours is left out, never shown as below its lowest level. For satellite navigation and
         satellite communications items it also lists the ICAO advisories on that effect whose period covers those
         hours. Values NOAA has not made final are called estimates. Hours outside the file's 7-day Kp record get no
         reading, and an item whose period runs past the record says its reading covers only the part the record holds.
@@ -494,8 +501,9 @@
         never given as the item's cause, and it changes no tier, strength or pick: the picks are made before the
         reading is added.</li>
       <li><strong>The time on the line.</strong> "As of" is the time Noisefloor made the file, shown in the reader's
-        time zone. The age rule is applied when COP builds, about every two hours, so the line always carries that
-        time.</li>
+        time zone. The age rule is applied when COP builds, about every two hours, and again when the page is
+        opened: a reading made over 3 hours before then is shown as "no current reading", with the time it was
+        made.</li>
     </ul>
     <h3>The items that carry a reading, and why</h3>
     <ul>

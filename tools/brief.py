@@ -10,6 +10,11 @@ What a sentence may say (the voice rule, as for COP's joins): the item's own tit
 it against, and who published the data. Never a cause, an intent, a likelihood or a warning in COP's voice. Vis
 forecasts are never in the brief (D12), nor anything stale, expired, ended, unplaced or unchanged.
 
+Under the sentences the brief carries one line of space weather: the summary tools/swx.py wrote in the same build
+(site/data/swx.json, beside the snapshot, or --swx), with the time of the reading. It is NOAA's levels and forecast and
+the ICAO advisories in that file's words, or the reason there is no current reading; it is not one of the five
+sentences and is never read as a cause of anything in them. A build with no such file writes no line.
+
     python tools/brief.py --snapshot site/data/today.geojson --events site/data/agent/events.json \
         --verdict site/data/agent/verdict.json --store out/briefs --publish site/brief [--new-out out/brief-new.txt]
     python tools/brief.py --store out/briefs --publish site/brief --render-only
@@ -204,7 +209,19 @@ def watch(events, verdict, today, now, countries, watched=frozenset()):
     return None
 
 
-def compose(today, events, verdict, now, previous=None):
+def space_weather(swx):
+    """The brief's space weather line from the build's status document (tools/swx.py status()), or None when the
+    build wrote none or read no space weather at all (an offline build). The words are the status's own summary."""
+    if not isinstance(swx, dict) or swx.get("fetch") is None or swx.get("state") not in ("current", "none"):
+        return None
+    text = swx.get("summary")
+    if not isinstance(text, str) or not text.strip():
+        return None
+    return {"state": swx["state"], "text": text.strip(), "as_of": swx.get("as_of") if swx["state"] == "current" else None,
+            "collected_by": "Noisefloor", "method": f"{SITE}/scoring.html#swx"}
+
+
+def compose(today, events, verdict, now, previous=None, swx=None):
     items = changed(today, now, previous)
     sentences = [changed_sentence(f) for f in items]
     countries = {c for s in sentences for c in s["countries"]}
@@ -215,11 +232,13 @@ def compose(today, events, verdict, now, previous=None):
     for n, s in enumerate(sentences, 1):
         s["n"] = n
         s["text"] = plain(s)
-    return {"contract": CONTRACT, "day": f"{now:%Y-%m-%d}", "issued_at": snap.iso(now),
-            "snapshot_generated_at": today.get("generated_at"),
-            "rule": ("Each program's strongest new or changed measurement with a place, one program at a time (those heard "
-                     "in the last brief last), against its own baseline; then one dated event ahead. Measurements and scheduled events, never warnings."),
-            "sentences": sentences}
+    b = {"contract": CONTRACT, "day": f"{now:%Y-%m-%d}", "issued_at": snap.iso(now),
+         "snapshot_generated_at": today.get("generated_at"),
+         "rule": ("Each program's strongest new or changed measurement with a place, one program at a time (those heard "
+                  "in the last brief last), against its own baseline; then one dated event ahead. Measurements and scheduled events, never warnings."),
+         "sentences": sentences}
+    sw = space_weather(swx)
+    return b | {"space_weather": sw} if sw else b
 
 
 # ---------------------------------------------------------------- words
@@ -275,6 +294,15 @@ Z_NOTE = ("z is a z-score: how far a value sits from its own usual level, in uni
           "day-to-day spread. 0 is usual; above +2 or below \u22122 is unusual.")
 
 
+def space_weather_html(sw):
+    """The space weather line under a brief's sentences, or "" for a brief that carries none."""
+    if not isinstance(sw, dict) or not isinstance(sw.get("text"), str):
+        return ""
+    at = f", read {_time_html({'at': sw['as_of']})}" if isinstance(sw.get("as_of"), str) else ""
+    return (f'\n  <p class="note brief-swx"><strong>Space weather{at}.</strong> {_esc(sw["text"])} '
+            f'Collected by Noisefloor. <a href="../scoring.html#swx">How COP reads space weather</a></p>')
+
+
 def brief_html(b, heading="h2", link_day=False):
     day = _esc(b["day"])
     head = f'<a href="{day}.html">{day}</a>' if link_day else day
@@ -290,6 +318,7 @@ def brief_html(b, heading="h2", link_day=False):
                  'does not fill the gap with older items.</p>')
     if any(Z_RE.search(_title(s) + " " + (s.get("against") or "")) for s in b["sentences"]):
         short += f'\n  <p class="note brief-terms">{_esc(Z_NOTE)}</p>'
+    short += space_weather_html(b.get("space_weather"))
     return (f'<article class="brief doc-box" id="d{day}">\n  <{heading}>Brief for {head}</{heading}>\n'
             f'  <p class="note">Written {issued} from COP\'s picture of that time.</p>\n{lst}{short}\n</article>')
 
@@ -474,6 +503,7 @@ def main(argv=None):
     ap.add_argument("--snapshot")
     ap.add_argument("--events")
     ap.add_argument("--verdict")
+    ap.add_argument("--swx", help="the build's space weather status (default: swx.json beside the snapshot)")
     ap.add_argument("--store", required=True, help="folder of <day>.json briefs (the briefs-YYYY releases)")
     ap.add_argument("--publish", required=True, help="where the page, day pages and feed go (site/brief)")
     ap.add_argument("--new-out", help="write the path of a newly written brief here (empty when none)")
@@ -499,7 +529,8 @@ def main(argv=None):
             now = snap.utc(a.now) if a.now else snap.utc(today.get("generated_at"))
             if now and due(now, briefs):
                 previous = briefs[max(briefs)] if briefs else None
-                b = compose(today, _read(a.events), _read(a.verdict), now, previous)
+                swx = _read(a.swx or Path(a.snapshot).parent / "swx.json")
+                b = compose(today, _read(a.events), _read(a.verdict), now, previous, swx)
                 store.mkdir(parents=True, exist_ok=True)
                 new = store / f"{b['day']}.json"
                 if new.exists():                  # never replace a stored brief

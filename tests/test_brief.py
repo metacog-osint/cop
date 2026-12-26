@@ -224,6 +224,29 @@ class Keeping(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
+    def test_the_space_weather_line(self):
+        swx = {"state": "current", "fetch": {"ok": True}, "as_of": "2026-11-24T11:50:00Z",
+               "summary": "NOAA space weather scales now: G0, R1 (minor), S0. No ICAO space weather advisory is in force."}
+        b = brief.compose(snapshot(item(DRAWN[0])), None, None, NOW, None, swx)
+        self.assertEqual((b["space_weather"]["text"], b["space_weather"]["as_of"]), (swx["summary"], swx["as_of"]))
+        self.assertEqual(len(b["sentences"]), 1, "the line is not one of the sentences")
+        page = brief.brief_html(b)
+        self.assertIn('<time datetime="2026-11-24T11:50:00Z" data-tic="datetime">', page)
+        self.assertIn("R1 (minor)", page)
+        self.assertIn('href="../scoring.html#swx"', page)
+        none = brief.compose(snapshot(item(DRAWN[0])), None, None, NOW, None, {
+            "state": "none", "fetch": {"ok": False}, "as_of": None,
+            "summary": "No current space weather reading: Noisefloor's space weather file could not be read (timeout)."})
+        self.assertIsNone(none["space_weather"]["as_of"])
+        self.assertIn("No current space weather reading", brief.brief_html(none))
+        self.assertNotIn(", read <time", brief.brief_html(none))
+        for absent in (None, {}, {"state": "none", "fetch": None, "summary": "offline"}, {"state": "current", "fetch": {}}):
+            old = brief.compose(snapshot(item(DRAWN[0])), None, None, NOW, None, absent)
+            self.assertNotIn("space_weather", old)
+            self.assertNotIn("brief-swx", brief.brief_html(old))
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", (ROOT / "site" / "scoring.html").read_text(encoding="utf-8")))
+        self.assertIn("Space weather: one line under the sentences", text)
+
     def test_scoring_page_states_the_brief_rules(self):
         html = (ROOT / "site" / "scoring.html").read_text(encoding="utf-8")
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
