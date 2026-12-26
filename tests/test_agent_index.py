@@ -51,6 +51,13 @@ class AgentIndex(unittest.TestCase):
         for r in rows:
             self.assertIn(r[col("id")], self.shards[r[col("shard")]]["items"])
 
+    def test_an_item_with_only_a_visual_url_still_has_a_link(self):
+        feature = {"geometry": None, "properties": {"id": "x:1", "visual": {"url": "https://example.org/v"}}}
+        self.assertEqual(ai.row(feature, 0)["link"], "https://example.org/v")
+        feature["properties"]["link"] = "https://example.org/l"
+        self.assertEqual(ai.row(feature, 0)["link"], "https://example.org/l")
+        self.assertIsNone(ai.row({"geometry": None, "properties": {"id": "x:2"}}, 0)["link"])
+
     def test_shards_keep_every_field(self):
         by_id = {i: f for s in self.shards for i, f in s["items"].items()}
         for f in self.today["features"]:
