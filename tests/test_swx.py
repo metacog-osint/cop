@@ -158,6 +158,42 @@ class Reading(unittest.TestCase):
         self.assertIn("does not give it as the cause", r["text"])
         self.assertFalse(r["partial"])
 
+    def test_r_and_s_for_the_same_windows(self):
+        p = item("noisefloor-event-2026-12-09-1", "noisefloor", event_start="2026-12-09T00:00:00Z",
+                 event_end="2026-12-09T07:00:00Z", data_as_of="2026-12-09T08:00:00Z")
+        doc = copy.deepcopy(DOC)
+        doc["indices"]["r_3h"] = [
+            {"start": "2026-12-08T21:00:00Z", "max": 3, "flux_max": 1.2e-4, "class_max": "X1.2"},     # before the item
+            {"start": "2026-12-09T00:00:00Z", "max": 0, "flux_max": 2.0e-6, "class_max": "C2.0"},
+            {"start": "2026-12-09T03:00:00Z", "max": 2, "flux_max": 5.4e-5, "class_max": "M5.4"},
+            {"start": "2026-12-09T06:00:00Z", "max": 1, "flux_max": 1.1e-5, "class_max": "M1.1"},
+            {"start": "2026-12-09T09:00:00Z", "max": 4, "flux_max": 1.1e-3, "class_max": "X11"}]      # after it
+        doc["indices"]["s_3h"] = [{"start": "2026-12-09T03:00:00Z", "max": 0, "pfu_max": 0.4},
+                                  {"start": "2026-12-09T06:00:00Z", "pfu_max": 900.0}]                # no level: left out
+        r = read(p, doc)
+        self.assertEqual((r["r"], r["r_name"], r["flare_max"], r["r_at"]), (2, "moderate", "M5.4", "2026-12-09T03:00:00Z"))
+        self.assertEqual((r["s"], r["s_name"], r["pfu_max"]), (0, None, 0.4))
+        self.assertIn("Solar flares in the same windows: R2 (moderate) on NOAA's radio blackout scale; the strongest "
+                      "flare was class M5.4.", r["text"])
+        self.assertIn("Solar protons in the same windows: below S1, the lowest level of NOAA's solar radiation storm "
+                      "scale.", r["text"])
+        self.assertTrue(r["text"].endswith(X.NOT_CAUSE))
+        self.assertEqual((r["kp_max"], r["g"]), (7.33, 3))                    # the Kp reading is as before
+
+    def test_r_and_s_not_read_are_left_out_never_shown_as_below(self):
+        p = item("noisefloor-event-2026-12-09-1", "noisefloor", event_start="2026-12-09T00:00:00Z",
+                 event_end="2026-12-09T07:00:00Z", data_as_of="2026-12-09T08:00:00Z")
+        plain = read(p)                                                       # the file carries no r_3h or s_3h
+        self.assertFalse({"r", "s", "flare_max", "pfu_max"} & set(plain))
+        self.assertNotIn("Solar", plain["text"])
+        doc = copy.deepcopy(DOC)
+        doc["indices"]["r_3h"] = [{"start": "2026-12-09T03:00:00Z", "max": 2, "class_max": "M5.4"}]
+        doc["indices"]["s_3h"] = [{"start": "2026-12-01T03:00:00Z", "max": 1, "pfu_max": 12.0}]      # outside the hours
+        doc["scales"]["R"]["stale"] = True
+        r = read(p, doc)
+        self.assertFalse({"r", "s"} & set(r))
+        self.assertNotIn("Solar", r["text"])
+
     def test_a_whole_day_item_covers_its_utc_day(self):
         p = item("noisefloor-new-824217fffffffff-2026-12-08", "noisefloor", data_as_of="2026-12-08T00:00:00Z",
                  data_as_of_precision="day", event_start="2026-12-08T00:00:00Z", event_end="2026-12-08T00:00:00Z")
@@ -271,6 +307,14 @@ class MethodPage(unittest.TestCase):
         self.assertIn(X.CONFIG["not_carried"], page)
         self.assertIn(f"over {X.CONFIG['max_age_hours']} hours", page)
         self.assertIn("never as quiet", page)
+        self.assertIn("radio blackout (R) and solar radiation storm (S) levels for the same windows", page)
+        self.assertIn("again when the page is opened", page)
+
+    def test_the_page_applies_the_age_rule_when_it_is_drawn(self):
+        js = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+        self.assertIn("Date.now() - made > maxAge * 3600e3", js)
+        self.assertEqual(status()["max_age_hours"], X.CONFIG["max_age_hours"])
+        self.assertEqual(status(None, {"ok": False, "error": "timeout"})["max_age_hours"], X.CONFIG["max_age_hours"])
 
 
 if __name__ == "__main__":

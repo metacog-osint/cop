@@ -41,6 +41,26 @@ def run(tmp, snapshot, health_doc=None, extra=()):
 
 
 class Watch(unittest.TestCase):
+    def test_no_current_space_weather_reading_is_held_six_hours(self):
+        h = health()
+        self.assertEqual(watch.check_health(h), [], "a health.json with no swx block is not checked")
+        h["swx"] = {"state": "current", "why": None, "fetch": {"ok": True}}
+        self.assertEqual(watch.check_health(h), [])
+        h["swx"] = {"state": "none", "why": "space weather is not read in an offline build", "fetch": None}
+        self.assertEqual(watch.check_health(h), [], "an offline build reads none")
+        h["swx"] = {"state": "none", "why": "the file was last made 4.2 hours ago", "fetch": {"ok": True}}
+        problems = watch.check_health(h)
+        self.assertEqual([p.id for p in problems], ["swx-none"])
+        self.assertIn("no current space weather reading (the file was last made 4.2 hours ago)", problems[0])
+        self.assertEqual((watch.hold_hours("swx-none"), watch.hold_hours("unread:vis:x"), watch.hold_hours("lint:vis")),
+                         (watch.SWX_HOURS, watch.PUBLISHER_HOURS, None))
+        record, failed = {}, []
+        for n in range(5):                                   # runs 3 hours apart
+            new, held, _, record = watch.sort_alerts(problems, problems, record, NOW + timedelta(hours=3 * n))
+            failed.append((len(new), len(held)))
+        self.assertEqual(failed, [(0, 1), (0, 1), (1, 0), (0, 0), (0, 0)], "held under 6 h, fails once, then still open")
+        self.assertIn("swx-none", watch.NOT_LOOKED["health-unreadable"])
+
     def test_a_current_picture_has_no_problems(self):
         self.assertEqual(watch.check(snap(), NOW), [])
 

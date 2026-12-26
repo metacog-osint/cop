@@ -7,8 +7,9 @@ address). COP reads that one file in each build and never the sources behind it.
   S (solar radiation storm) levels now and NOAA's forecast for the next 3 UTC days, the ICAO space weather advisories
   in force, the effect lines exactly as the file gives them, and each source's name and credit.
 - `cop_swx` on each item whose kind config/swx.json lists: the space weather measured in the item's own hours (the
-  highest planetary Kp of the 3-hour windows that meet them, NOAA's G level for it, the ICAO advisories that covered
-  them). For an item still ahead, NOAA's forecast for its UTC day, labelled a forecast.
+  highest planetary Kp of the 3-hour windows that meet them, NOAA's G level for it, NOAA's R and S levels for the
+  same windows, the ICAO advisories that covered them). For an item still ahead, NOAA's forecast for its UTC day,
+  labelled a forecast.
 
 Three rules hold everywhere here. The reading is a fact beside the item: never its cause, and it never changes a tier,
 a strength or a pick. A level is NOAA's classification, quoted as NOAA's. And no reading is never "quiet": a file that
@@ -312,7 +313,7 @@ def status(doc, rep, now):
             "collected_by": "Noisefloor, The Intelligence Company",
             "voice": "Space weather is shown as measured: NOAA's levels are NOAA's classification, forecasts are "
                      "labelled forecasts, and a reading beside an item is never given as the item's cause.",
-            "fetch": rep}
+            "fetch": rep, "max_age_hours": CONFIG["max_age_hours"]}
     if why:
         st = base | {"state": "none", "why": why, "as_of": None, "age_hours": None}
         return st | {"summary": summary_line(st)}
@@ -409,6 +410,26 @@ def kp_windows(doc):
     return sorted(out, key=lambda w: w[0])
 
 
+def level_windows(doc, key, value_key):
+    """[(start, end, level, value, note)] from indices.r_3h or indices.s_3h, oldest first: NOAA's R or S level in each
+    3-hour window, as the file gives it (`max`), with the measurement behind it (`value_key`: the highest X-ray flux
+    or proton flux) and, for R, the class of the strongest flare. A window with no level is left out, never guessed."""
+    out = []
+    for e in _list(_dict(doc.get("indices")).get(key)):
+        start, level = utc(e.get("start")), _level(e.get("max"))
+        if start is None or level is None:
+            continue
+        note = e.get("class_max") if isinstance(e.get("class_max"), str) and e["class_max"].strip() else None
+        out.append((start, utc(e.get("end")) or start + KP_WINDOW, level, _num(e.get(value_key)), note))
+    return sorted(out, key=lambda w: w[0])
+
+
+def _top(windows, start, seen_to):
+    """The window with the highest level (then the highest measurement) among those that meet the hours, or None."""
+    hit = [w for w in windows if w[0] <= seen_to and w[1] > start]
+    return max(hit, key=lambda w: (w[2], w[3] if w[3] is not None else -1.0)) if hit else None
+
+
 def _overlapping(adv, start, end, effects):
     out = []
     for a in adv:
@@ -430,7 +451,7 @@ def none_reading(rule, why):
     return {"effect": rule["effect"], "basis": "none", "text": f"No space weather reading for this item's hours: {why}."}
 
 
-def reading(props, rule, doc, st, now, windows=None, adv=None):
+def reading(props, rule, doc, st, now, windows=None, adv=None, rs=None):
     """The `cop_swx` block for one item a rule covers."""
     if st["state"] != "current":
         return none_reading(rule, st["why"])
@@ -463,14 +484,32 @@ def reading(props, rule, doc, st, now, windows=None, adv=None):
     partial = hit[0][0] > start + KP_WINDOW or end > now
     found = [] if "unread" in st["advisories"] else _overlapping(advisories(doc) if adv is None else adv,
                                                                  start, seen_to, set(rule.get("advisories") or []))
+    # NOAA's R and S levels for the same windows, each only when its scale was read and the file's record meets
+    # these hours. A scale left out here is not read for them; it is never shown as below its lowest level.
+    rs = {"R": level_windows(doc, "r_3h", "flux_max"), "S": level_windows(doc, "s_3h", "pfu_max")} if rs is None else rs
+    r_top = None if "unread" in st["scales"]["R"] else _top(rs["R"], start, seen_to)
+    s_top = None if "unread" in st["scales"]["S"] else _top(rs["S"], start, seen_to)
+    more = {}
+    more_text = ""
+    if r_top:
+        more |= {"r": r_top[2], "r_name": LEVEL_NAMES.get(r_top[2]), "r_at": iso(r_top[0])}
+        if r_top[4]:
+            more["flare_max"] = r_top[4]
+        more_text += (f" Solar flares in the same windows: {level_words('R', r_top[2])}"
+                      + (f"; the strongest flare was class {r_top[4]}" if r_top[4] else "") + ".")
+    if s_top:
+        more |= {"s": s_top[2], "s_name": LEVEL_NAMES.get(s_top[2]), "s_at": iso(s_top[0])}
+        if s_top[3] is not None:
+            more["pfu_max"] = s_top[3]
+        more_text += f" Solar protons in the same windows: {level_words('S', s_top[2])}."
     text = (f"NOAA's planetary Kp index reached {top[2]:g} in "
             + ("the part of this item's period that the 7-day record covers" if partial else "this item's hours")
             + f": {level_words('G', top[3])}."
             + (" Some of these values are NOAA's estimates, not yet final." if estimated else "")
-            + _advisory_words(found) + " " + NOT_CAUSE)
+            + more_text + _advisory_words(found) + " " + NOT_CAUSE)
     out |= {"basis": "estimated" if estimated else "observed", "kp_max": top[2], "g": top[3],
             "g_name": LEVEL_NAMES.get(top[3]), "kp_at": iso(top[0]), "windows": len(hit), "partial": partial,
-            "advisories": found, "text": text}
+            "advisories": found, "text": text} | more
     # NOAA's own words for what that level does, when the file carries them by level (scale_words.G.<level>.<effect>).
     words = _dict(_dict(_dict(doc.get("scale_words")).get("G")).get(str(top[3]))).get(rule["effect"])
     if isinstance(words, str) and words.strip():
@@ -486,13 +525,14 @@ def add(features, doc, st, now):
         return counts
     windows = kp_windows(doc) if doc else []
     adv = advisories(doc) if doc else []
+    rs = {"R": level_windows(doc or {}, "r_3h", "flux_max"), "S": level_windows(doc or {}, "s_3h", "pfu_max")}
     for f in features:
         p = f.get("properties") or {}
         p.pop(FIELD, None)       # never carried over from a kept copy
         rule = rule_for(p)
         if rule is None:
             continue
-        p[FIELD] = reading(p, rule, doc or {}, st, now, windows, adv)
+        p[FIELD] = reading(p, rule, doc or {}, st, now, windows, adv, rs)
         counts[p[FIELD]["basis"]] = counts.get(p[FIELD]["basis"], 0) + 1
     return counts
 

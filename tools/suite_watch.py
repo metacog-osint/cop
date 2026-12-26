@@ -61,6 +61,11 @@ It checks these things the picture cannot say about itself:
      FAULT_HOURS old, or with entries that have no id, subject or readable deadline is a problem at once (since 15 Dec
      2026). Read only when the snapshot is an address, or when --faults names a file.
 
+  20. COP's space weather reading (health.json's `swx`, written by tools/swx.py from Noisefloor's one file) has state
+     "none": the file could not be read, is over its age limit or names another contract. It is most often a late
+     run at Noisefloor, so like a source not read it is held, and fails a run only once it has lasted SWX_HOURS, 6 h
+     (since 26 Dec 2026). A health.json with no `swx` block is not checked, and neither is an offline build's.
+
 Each problem has a stable id made where it is found (the check, the program, the source where there is one:
 `state:vigil`, `dropped:elements`, `unread:blackout:ioda-gatech`, `lint:launch`, `empty:orbit`,
 `snapshot-unreadable`, `sitecheck-page:orbit`, `verdict-sync-age`, `triage-stale`, `ledger-age`, `mcp-down`,
@@ -138,11 +143,13 @@ OPEN_HOURS = 48.0       # a record older than this no longer says which problems
 PUBLISHER_HOURS = 24.0  # a source not read fails a run only once it has lasted this long
 RETURN_HOURS = 24.0     # a QUIET_RETURN problem back within this long of clearing is the same problem
 PUBLISHER = ("unread:",)
+SWX_HOURS = 6.0         # no current space weather reading fails a run only once it has lasted this long
+HOLD_HOURS = {"unread:": PUBLISHER_HOURS, "swx-none": SWX_HOURS}  # id prefix: hours a confirmed problem is held
 QUIET_RETURN = ("unread:", "lint:")
 NOT_LOOKED = {          # the problem that says a document was not read: the ids of the problems found in it
     "snapshot-unreadable": ("state:", "missing:", "future:", "snapshot-age", "snapshot-no-"),
-    "health-unreadable": ("dropped:", "lint:", "empty:", "frozen:", "unread:"),
-    "health-no-programs": ("dropped:", "lint:", "empty:", "frozen:", "unread:"),
+    "health-unreadable": ("dropped:", "lint:", "empty:", "frozen:", "unread:", "swx-none"),
+    "health-no-programs": ("dropped:", "lint:", "empty:", "frozen:", "unread:", "swx-none"),
     "sitecheck-unreadable": ("sitecheck-",), "sitecheck-shape": ("sitecheck-",), "sitecheck-no-pages": ("sitecheck-",),
     "verdict-unreadable": ("verdict-no-time",), "verdict-sync-unreadable": ("verdict-sync-",),
     "triage-unreadable": ("triage-stale", "triage-no-time"), "ledger-unreadable": ("ledger-",),
@@ -261,6 +268,21 @@ def check_frozen(prog, now):
                     f"(limit {limit / 24:.0f} days)", f"frozen:{pid}", waits=True)]
 
 
+def check_swx(swx):
+    """The problem of no current space weather reading, from health.json's `swx` block (tools/swx.py health()). An
+    offline build reads no space weather (`fetch` is null) and is not a problem; nor is a health.json without the
+    block. sort_alerts holds it for SWX_HOURS before it fails a run."""
+    if not isinstance(swx, dict) or swx.get("state") != "none" or swx.get("fetch") is None:
+        return []
+    return [Problem(f"COP: no current space weather reading ({str(swx.get('why') or 'no reason given')[:200]})",
+                    "swx-none")]
+
+
+def hold_hours(pid):
+    """How long a confirmed problem with this id is held before it fails a run, or None when it fails at once."""
+    return next((hours for prefix, hours in HOLD_HOURS.items() if pid.startswith(prefix)), None)
+
+
 def check_health(health, accepted=(), now=None, notes=None):
     """Problems from COP's health.json: every program whose feed had items the build left out as malformed.
     A listed source documented in `accepted` and reading as documented is not a problem; it is added to `notes`."""
@@ -268,7 +290,7 @@ def check_health(health, accepted=(), now=None, notes=None):
     if not isinstance(progs, list) or not progs:
         return [Problem("COP: health.json lists no programs, so malformed items were not checked",
                         "health-no-programs")]
-    problems = []
+    problems = check_swx(health.get("swx"))
     for prog in progs:
         if not isinstance(prog, dict):
             continue
@@ -591,7 +613,8 @@ def stamp(t):
 
 def sort_alerts(confirmed, problems, opened, now):
     """Split the confirmed problems into (new, held, still) and give the next run's open record.
-    new: fails this run. held: a source not read for under PUBLISHER_HOURS. still: failed an earlier run.
+    new: fails this run. held: a problem with hold hours (HOLD_HOURS: a source not read, no current space weather
+    reading) that has not yet lasted them. still: failed an earlier run.
     `problems` is everything this run found, so a problem that only waits for a newer build is not taken as cleared."""
     new, held, still, record = [], [], [], {}
     for p in confirmed:
@@ -600,8 +623,8 @@ def sort_alerts(confirmed, problems, opened, now):
             e = {"first": stamp(now), "alerted": e["alerted"] if e else None, "cleared": None}
         if e["alerted"]:
             still.append(p)
-        elif (opened is not None and p.id.startswith(PUBLISHER)
-              and now - when(e["first"]) < timedelta(hours=PUBLISHER_HOURS)):
+        elif (opened is not None and hold_hours(p.id) is not None
+              and now - when(e["first"]) < timedelta(hours=hold_hours(p.id))):
             held.append(p)
         else:
             e["alerted"] = stamp(now)
@@ -848,7 +871,7 @@ def main(argv=None):
         return record[p.id]["first"]
     lines = (preface + new + [f"first sighting, fails if still there next run: {p}" for p in first]
              + [f"same build as the last run, waits for a newer one: {p}" for p in same]
-             + [f"held since {since(p)}, fails at {PUBLISHER_HOURS:g} h: {p}" for p in held]
+             + [f"held since {since(p)}, fails at {hold_hours(p.id):g} h: {p}" for p in held]
              + [f"still open since {since(p)}: {p}" for p in still])
     text = "\n".join(lines) if lines else f"all programs current at {now:%Y-%m-%dT%H:%MZ}"
     if notes:

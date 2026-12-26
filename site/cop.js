@@ -1253,11 +1253,19 @@ function renderSwx() {
   const tail = h("p", {}, "Collected by ", https(swx.page) ? h("a", { href: swx.page, rel: "noopener" }, "Noisefloor") : "Noisefloor",
     ". ", h("a", { href: "scoring.html#swx" }, "How COP reads space weather"));
   box.hidden = false;
-  if (swx.state !== "current" || !swx.scales) {
+  // The age rule again, at the time the page is drawn: the build applied it about every two hours, and a page left
+  // open or a late build can show a reading past the limit. Then the levels are not shown at all.
+  const maxAge = Number.isFinite(swx.max_age_hours) && swx.max_age_hours > 0 ? swx.max_age_hours : 3;
+  const made = Date.parse(swx.as_of);
+  const aged = swx.state === "current" && (Number.isNaN(made) || Date.now() - made > maxAge * 3600e3);
+  if (swx.state !== "current" || !swx.scales || aged) {
+    const why = !aged ? [`No current space weather reading: ${swx.why || "the build gives no reason"}.`]
+      : Number.isNaN(made) ? ["No current space weather reading: the last reading does not say when it was made."]
+        : ["No current space weather reading: the last one was made ", timeEl(swx.as_of),
+          `, and a reading over ${maxAge} hours old is never shown as current or as quiet.`];
     box.replaceChildren(h("span", { class: "hname", text: "Space weather" }),
       h("span", { class: "pill stale", text: "No current reading" }),
-      h("div", { class: "hmeta swx-body" },
-        h("p", { text: `No current space weather reading: ${swx.why || "the build gives no reason"}.` }), tail));
+      h("div", { class: "hmeta swx-body" }, h("p", {}, ...why), tail));
     return;
   }
   const sc = swx.scales, adv = swx.advisories || { unread: "the build does not carry them" };
