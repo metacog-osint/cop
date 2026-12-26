@@ -25,6 +25,25 @@ test("rows come out as objects with every column", () => {
   assert.equal(T.rowsOf(index), rows, "converted once per index document");
 });
 
+test("search ranks by tier, then prominence, then newest; an item with no prominence counts as standard", () => {
+  assert.ok(index.fields.includes("prominence"), "the built index carries prominence");
+  const pick = rows.filter((r) => r.tier === "routine").slice(0, 4);
+  assert.equal(pick.length, 4, "the fixtures hold four routine items");
+  const set = [["background", "2026-10-31"], [null, "2026-10-30"], ["lead", "2026-10-29"], ["standard", "2026-10-28"]];
+  const tweaked = rows.map((r) => {
+    const i = pick.indexOf(r);
+    return i < 0 ? r : { ...r, prominence: set[i][0], data_as_of: set[i][1], data_as_of_precision: "day" };
+  });
+  const plain = { ...index, codes: undefined, rows: tweaked.filter((o) => pick.some((q) => q.id === o.id)).map((o) => index.fields.map((k) => o[k])) };
+  const got = T.searchItems(plain, { tier: "routine", limit: 50, include_expired: true }, NOW).items.map((x) => x.id)
+    .filter((id) => pick.some((p) => p.id === id));
+  // lead first, then standard and none (newest first), then background even though it is the newest
+  assert.deepEqual(got, [pick[2].id, pick[1].id, pick[3].id, pick[0].id]);
+  const old = { ...plain, fields: plain.fields.filter((k) => k !== "prominence"),
+    rows: plain.rows.map((r) => r.filter((_, i) => plain.fields[i] !== "prominence")) };
+  assert.equal(T.searchItems(old, { limit: 5, include_expired: true }, NOW).items.length, 4, "an index with no prominence column still searches");
+});
+
 test("coded columns come out as words, and an index without codes searches the same", () => {
   assert.ok(index.codes && Array.isArray(index.codes.tier), "the built index codes its labels");
   const i = index.fields.indexOf("tier");

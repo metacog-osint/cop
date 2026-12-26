@@ -7,6 +7,8 @@
 export const TAGS = ["pmesii_pt", "ie_aspect", "ascope", "ncf"];
 export const SAME_TOPIC_MAX = 10;
 const TIER_RANK = { warning: 0, anomaly: 1, routine: 2 };
+// Prominence (Orbit, orbit-2.89) orders items of one tier for reading; none counts as standard. Same rule as the MCP server.
+const PROMINENCE_RANK = { lead: 0, standard: 1, background: 2 };
 
 // Each tag's name on the page, with what it is in plain words (memory: explain terms in place).
 export const TAG_LABEL = {
@@ -95,7 +97,7 @@ export function sameTopic(features, p) {
     const q = f.properties;
     if (q.cop_program === p.cop_program || q.cop_expired) continue;
     const shared = list(q.ncf).filter((v) => keys.includes(v));
-    if (shared.length) hits.push({ f, shared, rank: TIER_RANK[q.tier] ?? 9, at: String(q.data_as_of || ""), id: String(q.id) });
+    if (shared.length) hits.push({ f, shared, rank: (TIER_RANK[q.tier] ?? 9) * 10 + (PROMINENCE_RANK[q.prominence] ?? PROMINENCE_RANK.standard), at: String(q.data_as_of || ""), id: String(q.id) });
   }
   hits.sort((x, y) => x.rank - y.rank || (y.at < x.at ? -1 : y.at > x.at ? 1 : 0) || (x.id < y.id ? -1 : 1));
   return { ncf: keys, matched: hits.length, items: hits.slice(0, SAME_TOPIC_MAX),
