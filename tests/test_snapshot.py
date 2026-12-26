@@ -936,6 +936,10 @@ class GdeltVoice(unittest.TestCase):
                          [])
         self.assertEqual(vk({"countries": ["US"], "sources": []}), [])
 
+    def test_list_form_group_still_makes_a_shared_voice(self):
+        src = [{"id": "tip", "independence_groups": ["gdelt", "context-ai"]}]
+        self.assertEqual(snap.voice_keys({"warning_problem_id": "WF-WP-Z07", "sources": src}), ["gdelt:Z07"])
+
     def test_gdelt_takes_one_slot_a_round_not_one_per_program(self):
         # The fixtures reproduce the review's case: a Watchfloor anomaly and a Context anomaly each took a slot.
         _, picks, _, _ = build()
