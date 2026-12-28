@@ -6,9 +6,10 @@
 // named instead of read as "nothing found".
 
 import * as z from "zod";
-import { spaceWeather } from "./tools.js";
+import { partGaps, spaceWeather } from "./tools.js";
+import { RULES_TEXT } from "./rules.js";
 
-// How space weather is reported; the server's instructions and the voice rule both carry this one paragraph.
+// How space weather is reported; the voice rule carries this paragraph, and suite_status its short form.
 export const SPACE_WEATHER_RULE =
   "Space weather is collected once for the suite by Noisefloor from NOAA SWPC, the ICAO space weather centres and " +
   "ESA; COP reads that one file (suite_status gives it as space_weather). A level on NOAA's G, R or S scale is " +
@@ -48,13 +49,16 @@ export const GLOSSARY = `# COP glossary
   place; not a warning) or warning (a judged item: Vis's Amber or Red, Blackout's cable-corridor assessment).
 - **Fresh, late, stale**: a program's newest data against its own fresh and stale windows. Late is past the fresh
   window; stale is past the stale window or not read at all, and its items are a last good copy.
+- **Partly stale** (suite_status): the program's newest items are current, but the parts named in not_current are not:
+  every item in them is out of date. A figure from such a part needs its date.
 - **Expired**: an item past its own valid_until. Its program still lists it, but what it reports no longer holds.
 - **Pick**: each program's strongest placed anomaly by its own rules, at most five a day, one program at a time.
   Picks are never compared across programs.
 - **Direction of concern**: for each warning problem and conflict zone, whether each layer moved in the last 7 days
   against the 14 before, and a word that counts the layers moving: Rising (two or more up, more up than down),
   Easing (two or more down, more down than up), Mixed (both ways), Edging up or Edging down (one layer), Steady (none), or Building a baseline (too few
-  days of data to compare).
+  days of data to compare). A new word is published once two days in a row read it, so on the first day the word can
+  lag the layers: reading then holds today's word.
 - **Join**: COP's own reading across layers for one place and time, with base rates: outage triage and the
   four-signal join (tools three_signal, outage_triage, named_join).
 - **Lane**: one kind of item from one program, logged before its outcome so Verdict can score it. No rate is shown
@@ -63,8 +67,10 @@ export const GLOSSARY = `# COP glossary
   with confidence kept separate.
 - **ICD 203**: the US Intelligence Community's analytic standards, whose likelihood terms (almost no chance through
   almost certain) Verdict uses.
+- **near_countries**: on an item that names no country, the countries with land within 200 km of it. A distance only.
+- **Overdue** (a Verdict forecast): still marked open past its resolve_by date, with no outcome recorded.
 - **data_gaps**: on every tool result, the domains that result could not read in full: a program that is stale or not
-  in the snapshot, or a COP file that was not built. An empty list means none.
+  in the snapshot, a part of a program that is out of date (wake:port), or a COP file that was not built. An empty list means none.
 - **US-person label** (us_person_data): whether an item names US organizations or individuals.
 - **Space weather reading**: NOAA's levels on its G (geomagnetic storm), R (radio blackout) and S (solar radiation
   storm) scales, NOAA's 3-day forecast and the ICAO space weather advisories in force, as Noisefloor collects them.
@@ -84,6 +90,7 @@ const FILE_LABELS = {
 };
 
 // need: { programs: string[] | null (null: every program in the snapshot) | undefined (none), files: string[],
+// parts: true, or the part ids to check (see tools.js partGaps), for a program that is fresh with one part weeks old,
 // verdict: string[] (parts of verdict.json), spaceWeather: true when the result carries the space weather status }.
 export async function dataGaps(data, need, now = Date.now()) {
   const gaps = [];
@@ -110,6 +117,7 @@ export async function dataGaps(data, need, now = Date.now()) {
             "newer is not in this result." });
       }
     }
+    if (need.parts) gaps.push(...partGaps(index, now, need.programs, need.parts === true ? null : need.parts));
   }
   for (const f of need.files || []) {
     const read = typeof data[f] === "function" ? data[f] : null;
@@ -238,4 +246,7 @@ export const RESOURCES = [
   { name: "glossary", uri: "cop://guide/glossary", title: "COP glossary", mimeType: "text/markdown",
     description: "The terms COP's results use: kind, tier, fresh, late, stale, pick, direction words, joins, lanes.",
     text: () => GLOSSARY },
+  { name: "program_rules", uri: "cop://guide/program-rules", title: "How to read each program's items", mimeType: "text/markdown",
+    description: "What each kind of item measures and what it never shows: the rules get_item gives one at a time.",
+    text: () => RULES_TEXT },
 ];

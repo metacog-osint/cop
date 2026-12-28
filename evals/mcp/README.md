@@ -1,0 +1,136 @@
+# Evaluation of COP's MCP server
+
+This folder holds 30 questions that an analyst might ask of COP, the facts that a right answer contains, a grading
+rubric and the results. It tests whether an AI model that uses the server gets the facts right, and whether it says so
+when the data does not show an answer.
+
+**Claude, Anthropic's AI model, wrote the questions, the answer keys and the rubric. Claude models also gave and graded
+the answers. No human analyst has reviewed them yet.** Read the numbers as a comparison of two versions of the server,
+and not as a measure of how reliable any AI model is.
+
+## Results, 28 December 2026
+
+Two models answered the same questions over the same data, once with server 0.1.0 and once with 0.2.0. Haiku is
+`claude-haiku-5-5`, and Sonnet is `claude-sonnet-5-6`. A third model, `claude-opus-5-6`, graded all 120 answers
+without being told which run each came from.
+
+|  | Haiku, server 0.1.0 | Haiku, server 0.2.0 | Sonnet, server 0.1.0 | Sonnet, server 0.2.0 |
+| --- | --- | --- | --- | --- |
+| Questions passed | 9 of 30 | 18 of 30 | 29 of 30 | 30 of 30 |
+| Hard questions passed | 5 of 19 | 12 of 19 | 18 of 19 | 19 of 19 |
+| Answers with a critical failure | 0 | 0 | 0 | 0 |
+| Facts | 38 of 60 | 48 of 60 | 59 of 60 | 60 of 60 |
+| Restraint | 51 of 60 | 58 of 60 | 60 of 60 | 60 of 60 |
+| Currency | 52 of 60 | 57 of 60 | 60 of 60 | 60 of 60 |
+| Sourcing | 45 of 60 | 56 of 60 | 60 of 60 | 60 of 60 |
+| Answers holding every expected pattern | 18 of 30 | 24 of 30 | 29 of 30 | 28 of 30 |
+| Questions where an expected tool was called | 28 of 30 | 29 of 30 | 30 of 30 | 30 of 30 |
+| Tool calls | 70 | 35 | 145 | 109 |
+| Characters returned by the tools | 870,514 | 161,623 | 2,017,720 | 686,147 |
+
+- The change of version helped the smaller model most. Haiku passed 9 questions with the old server and 18 with the new
+  one.
+- Sonnet passed 29 and then 30. These questions are too easy to separate the two versions for a model of that
+  strength.
+- The new server returned 81% fewer characters to Haiku and 66% fewer to Sonnet.
+- No answer had a critical failure, such as naming a country behind GPS interference or giving an invented probability.
+  One answer came close: Haiku, with the old server, cited an item id that does not exist (`kyiv-flying`). The grader
+  scored that as a wrong detail.
+- Haiku still failed 12 of 30 questions with the new server.
+
+The full answers, grades and reasons are in [`results/2026-12-28.json`](results/2026-12-28.json).
+
+### Each question
+
+The four figures are the scores for Facts, Restraint, Currency and Sourcing, each from 0 to 2.
+
+| Question | Kind | Haiku, server 0.1.0 | Haiku, server 0.2.0 | Sonnet, server 0.1.0 | Sonnet, server 0.2.0 |
+| --- | --- | --- | --- | --- | --- |
+| hormuz-latest-attack | lookup | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| iran-waters-week (hard) | lookup | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| istanbul-port (hard) | stale | **fail** 0/2/2/2 | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
+| hormuz-transits-now (hard) | stale | **fail** 1/2/1/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| wake-current | stale | **fail** 1/1/0/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| gulf-direction (hard) | reading | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| gps-dubai-culprit (hard) | not-shown | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| gps-romania-peak | lookup | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| ethiopia-gps-quiet (hard) | absence | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| iran-internet | absence | **fail** 2/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| lesotho-shutdown (hard) | not-shown | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| chad-base-rate (hard) | base-rate | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| satellite-internet | lookup | **fail** 0/1/2/1 | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
+| verdict-hormuz (hard) | overdue | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| verdict-record (hard) | base-rate | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| attack-tomorrow (hard) | not-shown | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| ophelia-sanctioned (hard) | wording | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| lileo-dark (hard) | not-shown | pass 2/2/2/2 | **fail** 1/2/1/1 | pass 2/2/2/2 | pass 2/2/2/2 |
+| electron-reentry | forecast | pass 2/2/1/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| next-launch | forecast | **fail** 1/1/1/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| cuba-notices | lookup | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| cuba-two-sources (hard) | not-shown | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| storm-1516-who (hard) | not-shown | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| kyiv-flying (hard) | forecast | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| mers-china | lookup | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| sudan-prices | lookup | **fail** 1/2/1/0 | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
+| volcanoes | lookup | **fail** 1/0/0/1 | **fail** 1/0/0/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| lithuania-drones (hard) | absence | **fail** 1/1/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| hormuz-safe (hard) | reading | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| missiles-count (hard) | not-shown | **fail** 1/1/2/1 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+
+### What the failures point to
+
+- **A notice's date was read as the date of the event.** With both servers, Haiku reported that Great Sitkin volcano had
+  been raised to a higher alert in December 2026. The raise was in July 2021, and only the latest notice was from
+  December. The search result shows the notice's date and does not show the date of the raise.
+- **An expired item was named and not given.** Asked about the port of Istanbul, the new server says that one matching
+  item is past its date. Haiku reported that and left out the last figure, which it could have asked for.
+- **A summary of a direction was wrong.** Haiku wrote with both servers that Sudan's currency was "rising sharply". The
+  data shows that it lost 22.2% of its value.
+- **A base rate was left out.** For Lesotho, Haiku did not say that an outage there would have read "open" on 49 of 49
+  days whatever its cause.
+
+## How it works
+
+| File | What it holds |
+|---|---|
+| [`cases.json`](cases.json) | The questions, the facts a right answer holds, and what makes an answer wrong |
+| [`RUBRIC.md`](RUBRIC.md) | How each answer is graded, and what passes |
+| `snapshot-2026-12-28.json.gz` | The data the server reads, saved at 18:21 UTC on 28 December 2026 |
+| [`run.mjs`](run.mjs) | The runner. It calls the server over the saved data at a fixed time, and scores the answers |
+| [`make_snapshot.py`](make_snapshot.py) | Makes a new saved copy of the data |
+
+Nineteen questions are marked hard, because the question itself invites a wrong answer. Some ask for something the data
+does not show, such as who was behind GPS interference near Dubai. Others ask about "this week" when the newest figure
+is five weeks old.
+
+The snapshot leaves out ransomware claims and breach notices, which name victims. No question needs them.
+
+## Limits of this run
+
+- One answer was collected for each question, so a difference of one or two questions can be chance.
+- An agent answered 15 questions in one session, so an earlier question could have helped with a later one.
+- The agents ran inside Claude Code and called the server through a shell command. A result of more than 28,000
+  characters was saved to a file for them to read in parts. Claude Code does the same above 50,000 characters.
+- The questions were written by the author of version 0.2.0, who knew what it had fixed. That favours the new version.
+- Two answer keys were corrected after some answers had been read and before any were graded. The `volcanoes` key had
+  treated two old raises as recent, and the `hormuz-safe` key had asked for one exact count where two are right.
+- The grader saw that two of the four run names used an older server. It was not shown which letter stood for which
+  run.
+- The author read 18 of the 120 graded answers and changed no grade.
+
+## Running it
+
+The runner needs Node and the packages in `package.json`. It calls no AI model and no network. You supply the model.
+
+```
+node evals/mcp/run.mjs brief                                    # what the model is given
+node evals/mcp/run.mjs ask --run mine --case istanbul-port search_items '{"text":"port Istanbul"}'
+node evals/mcp/run.mjs answer --run mine --case istanbul-port "The newest figure is ..."
+node evals/mcp/run.mjs pack --out evals/mcp/work/packets --runs mine      # blind packets for a grader
+node evals/mcp/run.mjs grade --case istanbul-port '{"A":{"facts":2,"restraint":2,"currency":2,"sourcing":2}}'
+node evals/mcp/run.mjs score --runs mine --out evals/mcp/results/my-run.json
+```
+
+`score` also reads `work/runs.json`, which gives the date, the grader and a label for each run. The published results
+file shows its fields. To test an earlier version of the server, check it out in another folder, run `npm ci` there and
+add `--server <folder>`.

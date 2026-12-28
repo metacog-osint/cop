@@ -22,8 +22,10 @@ own sources[].licence.
 """
 
 import argparse
+import functools
 import importlib.util
 import json
+import math
 import re
 import sys
 import time
@@ -102,7 +104,7 @@ def place(geometry):
 
 
 FIELDS = ("id", "program", "kind", "tier", "status_class", "title", "data_as_of", "data_as_of_precision",
-          "published_at", "valid_until", "countries", "subdivisions", "point", "bbox", "link", "us_person_data",
+          "published_at", "valid_until", "countries", "near_countries", "subdivisions", "point", "bbox", "link", "us_person_data",
           "stale", "pmesii_pt", "ie_aspect", "ascope", "ncf", "prominence", "shard")
 
 # The kit's framework tags (vocab/frameworks.json: PMESII-PT, the information environment's aspects, ASCOPE) and its
@@ -138,6 +140,74 @@ def tag_vocab():
     return out
 
 
+# Items that name no country (28 Dec 2026): a report at sea, such as each of UKMTO's, has a place and no country, so a
+# search by country left it out without a word. Such an item gets `near_countries`, the countries whose land lies
+# within NEAR_COUNTRY_KM of its point, and the server says which matches are there by nearness. It is a distance from
+# the kit's outlines (rounded to about 5 km) and says nothing about whose waters they are or who did what.
+NEAR_COUNTRY_KM = 200
+NEAR_MAX_SPAN_DEG = 10  # the centre of a box wider than this is no place to measure from
+COUNTRIES = ROOT / "doctrine" / "kit" / "geo" / "countries.json"
+_shapes = None
+
+
+def country_shapes():
+    """[(cc, ring, ring's box)] from the kit's country outlines, read once."""
+    global _shapes
+    if _shapes is None:
+        doc = json.loads(COUNTRIES.read_text(encoding="utf-8"))
+        _shapes = [(c["cc"], ring, (min(p[0] for p in ring), min(p[1] for p in ring),
+                                    max(p[0] for p in ring), max(p[1] for p in ring)))
+                   for c in doc["countries"] for ring in c["rings"] if ring]
+    return _shapes
+
+
+AT_SEA = ("wake:",)      # these items happen at sea, so a position well inland is an error at the source
+INLAND_KM = 25
+
+
+def ring_distance_km(lon, lat, ring):
+    """(kilometres from a point to a ring's nearest edge, is the point inside it): each edge is measured on a plane
+    centred on the point, good to about 1% at the few hundred kilometres it is used for."""
+    kx, ky = 111.32 * math.cos(math.radians(lat)), 110.57
+    best, inside = math.inf, False
+    x0, y0 = (ring[-1][0] - lon) * kx, (ring[-1][1] - lat) * ky
+    for q in ring:
+        x1, y1 = (q[0] - lon) * kx, (q[1] - lat) * ky
+        if (y0 > 0) != (y1 > 0) and 0 < (x1 - x0) * (0 - y0) / (y1 - y0) + x0:
+            inside = not inside
+        dx, dy = x1 - x0, y1 - y0
+        d2 = dx * dx + dy * dy
+        t = 0 if d2 == 0 else max(0.0, min(1.0, -(x0 * dx + y0 * dy) / d2))
+        best = min(best, math.hypot(x0 + t * dx, y0 + t * dy))
+        x0, y0 = x1, y1
+    return best, inside
+
+
+def near_countries(point, bbox, km=NEAR_COUNTRY_KM, at_sea=False):
+    """Country codes with land within km of a point, in alphabetical order; none for a box too wide to have a centre,
+    and none for an item at sea whose position is over INLAND_KM inland (UKMTO report 248 of Dec 2026, "Northern
+    Arabian Gulf", is placed in Algeria)."""
+    if not point or (bbox and max(bbox[2] - bbox[0], bbox[3] - bbox[1]) > NEAR_MAX_SPAN_DEG):
+        return []
+    return list(_near(point[0], point[1], km, at_sea))
+
+
+@functools.lru_cache(maxsize=4096)
+def _near(lon, lat, km, at_sea):
+    pad_y = km / 110.57
+    pad_x = km / (111.32 * max(0.05, math.cos(math.radians(lat))))
+    out = set()
+    for cc, ring, (w, s, e, n) in country_shapes():
+        if cc in out or not (w - pad_x <= lon <= e + pad_x and s - pad_y <= lat <= n + pad_y):
+            continue
+        gap, inside = ring_distance_km(lon, lat, ring)
+        if at_sea and inside and gap > INLAND_KM:
+            return ()
+        if inside or gap <= km:
+            out.add(cc)
+    return tuple(sorted(out))
+
+
 def row(feature, shard):
     p = feature.get("properties") or {}
     point, bbox = place(feature.get("geometry"))
@@ -155,6 +225,8 @@ def row(feature, shard):
         "published_at": p.get("published_at"),
         "valid_until": p.get("valid_until"),
         "countries": p.get("countries") or [],
+        "near_countries": [] if p.get("countries") else near_countries(
+            point, bbox, at_sea=str(p.get("id")).startswith(AT_SEA)),
         "subdivisions": p.get("subdivisions") or [],  # kit 0.5.7: ISO 3166-2 states (US-HI); none for whole-country items
         "point": point,
         "bbox": bbox,
@@ -179,8 +251,10 @@ def build_index(today, now):
         shards[s]["items"][f["properties"]["id"]] = f
         rows.append(row(f, s))
     programs = {}
+    sites = {p.get("id"): p.get("site") for p in snap.kittips.registry().get("programs") or []}
     for pid, cp in (today.get("cop_programs") or {}).items():
         programs[pid] = {k: cp.get(k) for k in ("name", "state", "data_as_of", "attribution", "licence")}
+        programs[pid]["site"] = sites.get(pid)  # where the server points for an item with no page of its own
     index = {
         "contract": CONTRACT,
         "generated_at": snap.iso(now),

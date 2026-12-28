@@ -64,7 +64,13 @@ test("the server names itself and gives its instructions", async () => {
 test("every tool answers through the client", async () => {
   const c = await client();
   const status = body(await c.callTool({ name: "suite_status", arguments: {} }));
-  assert.ok(status.programs.some((p) => p.status === "planned"));
+  assert.ok(status.not_in_the_snapshot.some((p) => /planned/.test(p)));
+  const whole = body(await c.callTool({ name: "suite_status", arguments: { detail: "full" } }));
+  assert.ok(whole.programs.some((p) => p.status === "planned"));
+  const one_program = body(await c.callTool({ name: "suite_status", arguments: { program: "wake" } }));
+  assert.deepEqual(one_program.programs.map((p) => p.id), ["wake"]);
+  assert.ok(one_program.programs[0].in_cop.attribution.length > 60, "one program gives its credit line in full");
+  assert.equal((await c.callTool({ name: "suite_status", arguments: { program: "nope" } })).isError, true);
 
   const search = body(await c.callTool({ name: "search_items", arguments: { program: ["cordon"], limit: 3 } }));
   assert.equal(search.returned, 3);
@@ -99,9 +105,9 @@ test("every tool answers through the client", async () => {
   const tri = lanes.lanes.find((x) => x.id === "blackout-outage-triage");
   assert.ok(tri.flagged > 0, "the fixtures' outages are logged");
   assert.equal(tri.scored, 0);
-  assert.match(tri.replay.text, /^Replay, not live/);
-  assert.equal(lanes.lanes.find((x) => x.id === "elements").flagged, null);
-  for (const p of picks.picks) assert.ok(p.lane_record && p.lane_record.lane, `pick ${p.id} carries its lane`);
+  assert.match(tri.replay, /^Replay, not live/);
+  assert.equal(lanes.lanes.find((x) => x.id === "elements").flagged, undefined, "an unlogged lane gives no count");
+  for (const p of picks.picks) assert.ok(p.lane_record.length > 20, `pick ${p.id} carries its lane's line`);
   const one_ = body(await c.callTool({ name: "lane_record", arguments: { lane: "cop-direction" } }));
   assert.deepEqual(one_.lanes.map((x) => x.id), ["cop-direction"]);
   const bad = await c.callTool({ name: "lane_record", arguments: { lane: "no-such-lane" } });
@@ -293,7 +299,7 @@ test("the resources give the voice rule, the glossary and the live source health
   const c = await client();
   const { resources } = await c.listResources();
   assert.deepEqual(resources.map((r) => r.uri).sort(),
-    ["cop://guide/glossary", "cop://guide/voice-rule", "cop://status/source-health"]);
+    ["cop://guide/glossary", "cop://guide/program-rules", "cop://guide/voice-rule", "cop://status/source-health"]);
   const voice = await c.readResource({ uri: "cop://guide/voice-rule" });
   assert.match(voice.contents[0].text, /never states the\s+inference in its own voice/);
   const glossary = await c.readResource({ uri: "cop://guide/glossary" });
@@ -316,12 +322,15 @@ test("space weather: suite_status gives the reading, get_item what was measured 
   const c = await client();
   const status = body(await c.callTool({ name: "suite_status", arguments: {} }));
   assert.equal(status.space_weather.state, "current");
-  assert.equal(status.space_weather.noaa_scales_now.R.level, 1);
-  assert.equal(status.space_weather.icao_advisories.in_force[0].centre, "ACFJ");
+  assert.equal(status.space_weather.icao_advisories_in_force, 1);
+  const full = body(await c.callTool({ name: "suite_status", arguments: { detail: "full" } }));
+  assert.equal(full.space_weather.noaa_scales_now.R.level, 1);
+  assert.equal(full.space_weather.icao_advisories.in_force[0].centre, "ACFJ");
   assert.ok(!status.data_gaps.some((g) => g.domain === "space_weather"), "a current reading is no gap");
   const item = body(await c.callTool({ name: "get_item", arguments: { id: "blackout:outage:tn:2026-10-30T20" } }));
   assert.equal(item.space_weather_in_its_hours.basis, "observed");
-  assert.deepEqual(item.space_weather_in_its_hours, item.item.properties.cop_swx);
+  const whole = body(await c.callTool({ name: "get_item", arguments: { id: "blackout:outage:tn:2026-10-30T20", detail: "full" } }));
+  assert.deepEqual(item.space_weather_in_its_hours, whole.item.properties.cop_swx);
   const other = body(await c.callTool({ name: "search_items", arguments: { program: ["vigil"], limit: 1 } })).items[0];
   assert.equal(body(await c.callTool({ name: "get_item", arguments: { id: other.id } })).space_weather_in_its_hours, null);
   const health = JSON.parse((await c.readResource({ uri: "cop://status/source-health" })).contents[0].text);
@@ -331,7 +340,8 @@ test("space weather: suite_status gives the reading, get_item what was measured 
   const described = Object.fromEntries(tools.map((t) => [t.name, t.description]));
   assert.match(described.suite_status, /space_weather.*a forecast.*no current reading/);
   assert.match(described.get_item, /space_weather_in_its_hours.*never its cause/);
-  for (const text of [INSTRUCTIONS, (await c.readResource({ uri: "cop://guide/voice-rule" })).contents[0].text]) {
+  assert.match(status.space_weather.rule, /never given as the item's cause/);
+  for (const text of [(await c.readResource({ uri: "cop://guide/voice-rule" })).contents[0].text]) {
     assert.match(text, /collected once for the suite by Noisefloor from NOAA SWPC, the ICAO space weather centres and ESA/);
     assert.match(text, /NOAA's classification: quote it as NOAA's/);
     assert.match(text, /A forecast is called a forecast/);
