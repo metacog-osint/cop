@@ -693,7 +693,7 @@ class WhatTheWatchMissed(unittest.TestCase):
         self.assertEqual(watch.check_join("direction", {"generated_at": self.GEN}, self.GEN), [])
         self.assertEqual(watch.check_join("lanes", {"generated_at": "2026-11-14T20:25:00Z"}, self.GEN), [])
         for doc in ({}, {"snapshot_generated_at": "2026-11-14T18:20:00Z"}):
-            self.assertEqual([p.id for p in watch.check_join("red-river", doc, self.GEN)], ["join:red-river"])
+            self.assertEqual([p.id for p in watch.check_join("three-signal", doc, self.GEN)], ["join:three-signal"])
 
     def test_empty_picks_are_a_problem(self):
         self.assertEqual(watch.check_picks({"picks": [1]}), [])

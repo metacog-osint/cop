@@ -1,4 +1,4 @@
-/* Place pages (place.html). Builds on cop.css, scoring.css and red-river.css (its layer boxes and item lists). */
+/* Place pages (place.html). Builds on cop.css, scoring.css and layers.css (the layer boxes and item lists). */
 .pl-figure { margin: 18px 0 8px; }
 .pl-map { height: 340px; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--panel); }
 .pl-map.map-off { display: none; }
