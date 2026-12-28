@@ -25,7 +25,8 @@ It checks these things the picture cannot say about itself:
      UNREAD_RUNS runs in a row by the feed's own failure count, or with no count given (since 24 Nov 2026). One
      failed run is left to the next, so a passing timeout does not mail anyone.
   8. A program's feed has contract lint errors in health.json (since 27 Nov 2026). The items stay in the picture, so
-     the program still reads fresh.
+     the program still reads fresh. It waits for a second, newer build (since 28 Dec 2026): on 15 and 17 Dec one
+     weather warning, issued a moment after its feed was stamped, failed a run and was gone by the next.
   9. A program reads fresh but health.json counts no items for it (since 27 Nov 2026). A smaller fall in a count is
      warned, not failed, by tools/data_quality.py (rows-low).
   10. Outage triage's triage.json (beside the snapshot, or --triage) cannot be read, or was built from an older
@@ -73,15 +74,15 @@ Each problem has a stable id made where it is found (the check, the program, the
 `faults-unreadable:launch`), so its wording and numbers can change between runs without making it a new problem.
 
 Two in a row, with --state (a JSON file kept between runs). Only problems that one bad read can cause wait for a
-second run: a program's state that is not fresh, a program with no items or missing, empty picks, a triage.json or
+second run: a program's state that is not fresh, a feed's lint errors, a program with no items or missing, empty picks, a triage.json or
 join file older than the snapshot, an MCP server or tool that does not answer, and a document (the snapshot, health.json, the site check, Verdict's scorecard,
 triage.json, the ledger release) that could not be read. Seen for the first time, such a problem is printed as a warning and
 remembered; the next run fails if it is still there. Everything else fails the run at once: COP's snapshot age, the
-site check's failed pages and its age, the age of Verdict's sync, the ledger's age, malformed items, lint errors, a data time in the future, a listed source not
+site check's failed pages and its age, the age of Verdict's sync, the ledger's age, malformed items, a data time in the future, a listed source not
 read (which already waits for its feed's own second failure) and problems with watch_accepted.json.
   - The record must be usable: a missing or unreadable state file, one of another format, or one written more than
     STATE_HOURS ago (runs are dispatched every 3 h) is no record, and every problem fails at once, as without --state.
-  - A program's state, or its empty count, is confirmed only by a newer build. The record keeps the snapshot's generated_at; a run that
+  - A program's state, its lint errors or its empty count is confirmed only by a newer build. The record keeps the snapshot's generated_at; a run that
     reads the same build neither confirms nor clears that program's problem: it passes with the warning and carries
     the sighting forward. A build that has stopped is still caught at once by the snapshot's age.
   - A run that could not read the snapshot keeps the programs' sightings from the record, so a run that could not
@@ -135,7 +136,7 @@ BRIEF_HOUR = 14         # UTC; the day's brief is written by the first build aft
 MCP = "https://cop.theintelligence.company/mcp"
 JOIN_FILES = ("three-signal", "direction", "lanes", "red-river", "hormuz-stream")  # site/data/<name>.json
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "programs.json"
-SAME_BUILD = ("state:", "empty:", "missing:", "picks-empty")  # problems of one build: only a newer build confirms them
+SAME_BUILD = ("state:", "empty:", "missing:", "picks-empty", "lint:")  # problems of one build: only a newer build confirms them
 STATE_FORMAT = "suite-watch-state/3"
 STATE_HOURS = 4.0       # a record older than this (a little over one 3-hour dispatch gap) confirms no first sighting
 OPEN_FORMAT = "suite-watch-open/1"
@@ -308,7 +309,7 @@ def check_health(health, accepted=(), now=None, notes=None):
             examples = [e for e in (lint.get("examples") or []) if isinstance(e, str)]
             problems.append(Problem(f"{prog.get('name') or prog.get('id')}: {errors} contract lint "
                                     f"error{'' if errors == 1 else 's'} in its feed"
-                                    + (f" (first: {examples[0][:200]})" if examples else ""), f"lint:{pid}"))
+                                    + (f" (first: {examples[0][:200]})" if examples else ""), f"lint:{pid}", waits=True))
         if prog.get("state") == "fresh" and prog.get("items") == 0:
             problems.append(Problem(f"{prog.get('name') or prog.get('id')}: reads fresh but has no items",
                                     f"empty:{pid}", waits=True))

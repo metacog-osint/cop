@@ -5,6 +5,8 @@
 // Every result carries `as_of` (when the data it rests on was built), `stale` where a part is a last good copy, and
 // the attribution lines of the programs it draws on, so an agent can cite and date every answer.
 
+import { WATCHES, ruleFor } from "./rules.js";
+
 export const LIMIT_DEFAULT = 20;
 export const LIMIT_MAX = 50;
 export const KINDS = ["observation", "assessment", "forecast"];
@@ -106,8 +108,12 @@ export function isExpired(validUntil, now) {
   return Number.isFinite(t) && t < now;
 }
 
-function publicRow(r, now) {
-  const { shard, ...rest } = r; // shard is the server's business
+// site: the program's own site, given in `link`'s place for an item with no page of its own (28 Dec 2026: 302 items),
+// so every row can be cited by an id and an address.
+function publicRow(r, now, site = null) {
+  const { shard, near_countries: near, ...rest } = r; // shard is the server's business
+  if (near && near.length) rest.near_countries = near;
+  if (!rest.link && site) Object.assign(rest, { link: site, link_is: "the program's site; this item has no page of its own" });
   if (rest.data_as_of_precision == null) delete rest.data_as_of_precision; // said only for a date-only item
   if (now !== undefined) rest.expired = isExpired(rest.valid_until, now);
   return rest;
@@ -119,6 +125,62 @@ function busEnvelope(index, now) {
     age_hours: ageHours(index.bus_generated_at, now),
     source: index.bus_url,
   };
+}
+
+// --- parts of a program that are not current -------------------------------------------------------------------------
+
+// A program is judged by its newest item, so one part can be weeks old behind a "fresh" program (Wake's port and
+// chokepoint counts, Dec 2026: read by hand once a week, beside UKMTO's reports, read hourly). A part is the items of
+// one program that share the second piece of their id (wake:port:...). It is not current when every one of its items
+// is marked stale by the build or is past its own valid_until, and the newest was measured over LANE_OLD_DAYS ago.
+export const LANE_OLD_DAYS = 7;
+const partsCache = new WeakMap();
+export function partOf(id) {
+  const p = String(id || "").split(":");
+  return p.length > 2 && /^[a-z][a-z-]*$/.test(p[1]) ? `${p[0]}:${p[1]}` : null;
+}
+function parts(index) {
+  let out = partsCache.get(index);
+  if (out) return out;
+  const C = cols(index);
+  const staleCodes = decoders(index)[C.stale];
+  const progs = decoders(index)[C.program];
+  out = new Map();
+  for (const r of index.rows) {
+    const part = partOf(r[C.id]);
+    if (!part) continue;
+    let x = out.get(part);
+    if (!x) out.set(part, (x = { part, program: progs ? progs[r[C.program]] : r[C.program], items: 0, unexpiring: false, all_stale: true, newest: "", valid_to: "" }));
+    x.items += 1;
+    if (!(staleCodes ? staleCodes[r[C.stale]] : r[C.stale])) x.all_stale = false;
+    x.newest = String(r[C.data_as_of] || "") > x.newest ? String(r[C.data_as_of]) : x.newest;
+    const until = C.valid_until === undefined ? null : r[C.valid_until];
+    if (!until) x.unexpiring = true;
+    else if (until > x.valid_to) x.valid_to = until;
+  }
+  partsCache.set(index, out);
+  return out;
+}
+
+// [{domain, state, data_as_of, items, note}], one for each part that is not current, in the shape of data_gaps. A
+// program that is itself stale is left to its own gap.
+export function partGaps(index, now, programIds = null, only = null) {
+  const out = [];
+  for (const x of parts(index).values()) {
+    if (programIds && !programIds.includes(x.program)) continue;
+    if (only && !only.includes(x.part)) continue;
+    const prog = (index.programs || {})[x.program] || {};
+    if (prog.state === "stale") continue;
+    const done = x.all_stale || (!x.unexpiring && isExpired(x.valid_to, now));
+    if (!done || !(now - Date.parse(x.newest) > LANE_OLD_DAYS * 24 * HOUR)) continue;
+    const day = x.newest.slice(0, 10);
+    out.push({ domain: x.part, state: "stale", data_as_of: x.newest, items: x.items,
+      note: `${prog.name || x.program}'s ${x.part.split(":")[1]} items (${x.items}, ids ${x.part}:...) end on ${day}` +
+        `${x.valid_to && isExpired(x.valid_to, now) ? ` and ran past their valid_until on ${x.valid_to.slice(0, 10)}` : ""}: ` +
+        "there is no current reading of them, though the program's other items are current. Give the date with any " +
+        "figure from them (search_items with include_expired true lists them)." });
+  }
+  return out.sort((a, b) => (a.domain < b.domain ? -1 : 1));
 }
 
 // --- space weather ---------------------------------------------------------------------------------------------------
@@ -218,7 +280,15 @@ export function spaceWeather(doc, now) {
 
 // --- suite_status ---------------------------------------------------------------------------------------------------
 
-export function suiteStatus(programs, now) {
+// index: index.json, or null; with it, a program with a part that is not current says so and reads "partly stale".
+export function suiteStatus(programs, now, index = null) {
+  const gaps = index ? partGaps(index, now) : [];
+  const inCop = (p) => {
+    const mine = gaps.filter((g) => index.programs[p.id] && g.domain.startsWith(`${p.id}:`));
+    if (!p.cop || !mine.length) return p.cop ?? null;
+    return { ...p.cop, state: "partly stale", newest_item_state: p.cop.state,
+      not_current: mine.map(({ domain, data_as_of, items }) => ({ part: domain, items, data_as_of })) };
+  };
   return {
     as_of: programs.bus_generated_at,
     age_hours: ageHours(programs.bus_generated_at, now),
@@ -226,7 +296,8 @@ export function suiteStatus(programs, now) {
     rebuilt_every_hours: programs.bus_refresh_hours,
     note:
       "COP merges every live program's feed into one snapshot. state: fresh, late or stale judges each program's " +
-      "newest data against its own fresh_hours and stale_hours; a program with from_previous true failed to fetch " +
+      "newest data against its own fresh_hours and stale_hours; partly stale means the newest items are current but " +
+      "the parts named in not_current are not, each with the date its data ends; a program with from_previous true failed to fetch " +
       "and shows its last good copy. Planned programs publish nothing yet. page_check is the hub's last site check " +
       "of the program's page (opened in headless Chrome twice a day): ok false means the page failed to load, run " +
       "its scripts or draw its map, whatever its data says; null means the check does not cover that page or was " +
@@ -245,19 +316,61 @@ export function suiteStatus(programs, now) {
       status: p.status,
       ...(p.status_note ? { status_note: p.status_note } : {}),
       family: p.family,
+      watches: WATCHES[p.id] || (p.owns || []).join("; ") || null,
       site: p.site ?? null,
       feed: p.feed ?? null,
       terms: p.terms ?? null,
       fresh_hours: p.fresh_hours ?? null,
       stale_hours: p.stale_hours ?? null,
-      in_cop: p.cop ?? null,
+      in_cop: inCop(p),
       page_check: p.page_check ?? null,
       ...(p.layer_freshness ? { layer_freshness: p.layer_freshness } : {}),
     })),
   };
 }
 
+// suite_status for one program: its whole entry, with nothing left out.
+export function oneProgram(status, id) {
+  if (!id) return status;
+  const programs = status.programs.filter((p) => p.id === id);
+  if (!programs.length) throw new ToolError(`No program "${id}". Programs: ${status.programs.map((p) => p.id).join(", ")}.`);
+  const { as_of, age_hours, source, rebuilt_every_hours, note } = status;
+  return { as_of, age_hours, source, rebuilt_every_hours, note, one_program: id, programs };
+}
+
 // --- search_items ---------------------------------------------------------------------------------------------------
+
+// The words of a search, and of the text they are looked for in: lower case, no accents, split at anything that is not
+// a letter or a digit. "Words to find" means every word, in any order (28 Dec 2026: the whole string was matched as one
+// piece, so "Strait of Hormuz attack" found nothing beside "Attack, Strait of Hormuz").
+const SMALL_WORDS = new Set(["a", "an", "and", "at", "by", "for", "from", "in", "near", "of", "on", "or", "the", "to", "with"]);
+export function fold(s) {
+  const t = String(s || "");
+  if (/^[\x00-\x7f]*$/.test(t)) return t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); // most titles, and much faster
+  return t.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+export function searchWords(text) {
+  const all = [...new Set(fold(text).split(" ").filter(Boolean))];
+  const kept = all.filter((w) => !SMALL_WORDS.has(w));
+  return kept.length ? kept : all;
+}
+// A plural finds its singular ("attacks", "Attack"). A word of up to three letters must start a word ("war" is not in
+// "Delaware"); a longer one may sit inside one, as before.
+function hasWord(folded, w) {
+  const find = (x) => (x.length > 3 ? folded.includes(x) : ` ${folded}`.includes(` ${x}`));
+  return find(w) || (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") && find(w.slice(0, -1)));
+}
+const foldedCache = new WeakMap();
+function foldedRows(index) {
+  let f = foldedCache.get(index);
+  if (!f) {
+    const C = cols(index);
+    f = new Map(index.rows.map((r) => [r, fold(`${r[C.title] || ""} ${r[C.id] || ""}`)]));
+    foldedCache.set(index, f);
+  }
+  return f;
+}
+const CLOSEST_MAX = 5;
 
 function toRad(d) {
   return (d * Math.PI) / 180;
@@ -291,7 +404,9 @@ export function searchItems(index, args, now) {
   }
   const country = a.country ? String(a.country).toUpperCase() : null;
   const state = a.state ? String(a.state).toUpperCase() : null;
-  const text = a.text ? String(a.text).toLowerCase() : null;
+  const words = a.text ? searchWords(a.text) : [];
+  if (a.text && !words.length) throw new ToolError(`text "${a.text}" has no letters or digits to look for.`);
+  const folded = words.length ? foldedRows(index) : null;
   const since = a.since ? Date.parse(a.since) : null;
   if (a.since && !Number.isFinite(since)) throw new ToolError(`since must be an ISO 8601 time, got "${a.since}".`);
   const near = a.near || null;
@@ -315,15 +430,24 @@ export function searchItems(index, args, now) {
     C.prominence === undefined ? null : proms ? proms[r[C.prominence]] : r[C.prominence]);
   const hits = []; // [rank, distance or 0, data_as_of, id, raw row]
   let expiredOut = 0;
+  const expiredParts = new Set();
+  const found = Object.fromEntries(words.map((w) => [w, 0])); // items each word is in, after the other filters
+  const partial = []; // [words found, rank, data_as_of, id, raw row]: some of the words, not all
+  let nearCountry = 0;
+  let noPlace = 0;
   for (const r of index.rows) {
     if (wantPrograms && !wantPrograms.includes(r[C.program])) continue;
     if (wantKind !== null && r[C.kind] !== wantKind) continue;
     if (wantTier !== null && r[C.tier] !== wantTier) continue;
-    if (country && !(r[C.countries] || []).includes(country)) continue;
-    if (state && !(C.subdivisions === undefined ? [] : r[C.subdivisions] || []).includes(state)) continue;
-    if (text && !((r[C.title] || "").toLowerCase().includes(text) || (r[C.id] || "").toLowerCase().includes(text))) {
-      continue;
+    let byNearness = false;
+    let unplaced = false;
+    if (country && !(r[C.countries] || []).includes(country)) {
+      const near_ = C.near_countries === undefined ? [] : r[C.near_countries] || [];
+      if (near_.includes(country)) byNearness = true;
+      else if (!(r[C.countries] || []).length && !near_.length) unplaced = true;
+      else continue;
     }
+    if (state && !(C.subdivisions === undefined ? [] : r[C.subdivisions] || []).includes(state)) continue;
     if (tagWants.length && !tagWants.every(([col, fits]) => fits(r[col]))) continue;
     if (since !== null) {
       const t = Date.parse(r[C.data_as_of] || r[C.published_at] || "");
@@ -334,10 +458,25 @@ export function searchItems(index, args, now) {
       km = distanceKm({ point: r[C.point], bbox: r[C.bbox] }, near.lat, near.lon);
       if (km === null || km > near.km) continue;
     }
-    if (!includeExpired && C.valid_until !== undefined && isExpired(r[C.valid_until], now)) {
-      expiredOut++;
+    const gone = !includeExpired && C.valid_until !== undefined && isExpired(r[C.valid_until], now);
+    if (words.length) {
+      const has = words.filter((w) => hasWord(folded.get(r), w));
+      if (!unplaced && !gone) for (const w of has) found[w] += 1;
+      if (has.length < words.length) {
+        if (has.length && !unplaced && !gone) partial.push([has.length, rank(r), String(r[C.data_as_of] || ""), String(r[C.id]), r]);
+        continue;
+      }
+    }
+    if (unplaced) {
+      if (!gone) noPlace++;
       continue;
     }
+    if (gone) {
+      expiredOut++;
+      expiredParts.add(partOf(r[C.id]));
+      continue;
+    }
+    if (byNearness) nearCountry++;
     hits.push([rank(r), km ?? 0, String(r[C.data_as_of] || ""), String(r[C.id]), r, km]);
   }
   hits.sort((x, y) => x[0] - y[0] || x[1] - y[1] || (y[2] < x[2] ? -1 : y[2] > x[2] ? 1 : 0) || (x[3] < y[3] ? -1 : 1));
@@ -352,8 +491,18 @@ export function searchItems(index, args, now) {
     matched: hits.length,
     returned: page.length,
     ...(expiredOut
-      ? { expired_left_out: expiredOut, expired_note: `${expiredOut} matching items are past their valid_until and are left out; pass include_expired true to list them (each row says expired).` }
+      ? { expired_left_out: expiredOut, expired_note: `${expiredOut} matching ${expiredOut === 1 ? "item is" : "items are"} past valid_until and left out; pass include_expired true to list ${expiredOut === 1 ? "it" : "them"} (each row says expired).` }
       : {}),
+    ...(nearCountry
+      ? { near_country: nearCountry, near_country_note: `${nearCountry} of the matches name no country (most are reports at sea) and are ` +
+          `here because they lie within 200 km of ${country}: see near_countries on the row. That is a distance, and it ` +
+          "says nothing about whose waters they are in or who was responsible." }
+      : {}),
+    ...(noPlace
+      ? { no_country_left_out: noPlace, no_country_note: `${noPlace} more items fit the other filters but name no country and have no place ` +
+          "near one, so this search cannot say whether they concern it; search without country to see them." }
+      : {}),
+    ...(words.length && !hits.length ? noMatch(words, found, partial, expiredOut) : {}),
     ...(offset ? { offset } : {}),
     ...(hits.length > offset + page.length
       ? {
@@ -373,9 +522,37 @@ export function searchItems(index, args, now) {
         }
       : {}),
     note: MEASURED_NOTE,
-    items: page.map((r) => publicRow(r, now)),
+    items: page.map((r) => publicRow(r, now, siteOf(index, r.program))),
     attribution: attributionFor(index, page.map((r) => r.program)),
+    data_gaps: expiredParts.size ? partGaps(index, now, null, [...expiredParts].filter(Boolean)) : [],
   };
+
+  // Nothing carries every word: say which words were found, and list the items that carry the most of them.
+  function noMatch(ws, counts, some, expired) {
+    some.sort((x, y) => y[0] - x[0] || x[1] - y[1] || (y[2] < x[2] ? -1 : y[2] > x[2] ? 1 : 0) || (x[3] < y[3] ? -1 : 1));
+    const best = some.length ? some[0][0] : 0;
+    const top = some.filter((x) => x[0] === best);
+    return {
+      words_found: counts,
+      no_match_note:
+        "No current item carries every word of text in its title or id" +
+        (expired ? `, though ${expired} expired ones do (include_expired true lists them)` : "") +
+        ". words_found counts the items that carry each word. This is a search of titles, so it is no finding that " +
+        "nothing happened: try fewer or other words, or country, near or program.",
+      // One word in common is chance ("day"); two or more make a near miss worth listing.
+      ...(top.length && best > 1 && best < ws.length
+        ? { closest_carry: `${best} of ${ws.length} words`, closest_total: top.length,
+            closest: top.slice(0, CLOSEST_MAX).map((x) => {
+              const o = toObject(index, x[4]);
+              return publicRow(o, now, siteOf(index, o.program));
+            }) }
+        : {}),
+    };
+  }
+}
+
+function siteOf(index, program) {
+  return ((index.programs || {})[program] || {}).site ?? null;
 }
 
 // A tag filter: [column number, does a stored cell fit]. A row fits when it carries any of the values asked for;
@@ -541,19 +718,28 @@ export function getItem(index, shardDoc, id, now, lanes = null) {
   // COP's build puts `cop_swx` on the kinds of item space weather can bear on (tools/swx.py); it is given beside
   // the item under its own name, as stored, and stays in the item's properties too.
   const swx = feature.properties && feature.properties.cop_swx;
+  const p = feature.properties || {};
   return {
     ...busEnvelope(index, now),
     stale: row.stale,
+    expired: isExpired(row.valid_until, now),
+    // What to cite: the id, an address, and the publishers whose data it is.
+    cite: {
+      id, link: row.link || siteOf(index, row.program), program: prog.name ?? row.program, data_as_of: row.data_as_of,
+      publishers: [...new Set((Array.isArray(p.sources) ? p.sources : []).map((s) => s && s.publisher).filter(Boolean))],
+    },
     program: { id: row.program, name: prog.name ?? null, state: prog.state ?? null, licence: prog.licence ?? null },
     note:
       "properties.sources lists every source with its publisher, licence and grade; cite them. " +
       "Feed contract: https://github.com/metacog-osint/tic-doctrine (tic-feed/2). " + MEASURED_NOTE + " " +
       SWX_BESIDE_NOTE,
+    how_to_read: (ruleFor(row.program, id) || {}).full ?? null,
     item: feature,
     space_weather_in_its_hours: swx && typeof swx === "object" ? swx : null,
     lane_record: laneLine(lanes, row.program, id),
     same_topic_in_other_layers: sameTopic(index, row, now),
     attribution: attributionFor(index, [row.program]),
+    data_gaps: partOf(id) ? partGaps(index, now, null, [partOf(id)]) : [],
   };
 }
 
@@ -565,7 +751,7 @@ function readingOf(index, r, now) {
   const row = findRow(index, r.id);
   const prog = index.programs[r.program] || {};
   return {
-    ...(row ? publicRow(row, now) : { id: r.id, program: r.program, missing: true }),
+    ...(row ? publicRow(row, now, siteOf(index, row.program)) : { id: r.id, program: r.program, missing: true }),
     warning_problem_id: r.warning_problem_id ?? null,
     strength: r.strength ?? null,
     licence: prog.licence ?? null,
@@ -579,7 +765,7 @@ export function topPicks(index, picks, now, direction = null, lanes = null) {
   const items = [];
   for (const p of picks.picks || []) {
     const r = findRow(index, p.id);
-    const item = { rank: p.n, reason: p.reason, ...(r ? publicRow(r, now) : { id: p.id, program: p.program, missing: true }) };
+    const item = { rank: p.n, reason: p.reason, ...(r ? publicRow(r, now, siteOf(index, r.program)) : { id: p.id, program: p.program, missing: true }) };
     if (p.voice) Object.assign(item, { voice: p.voice, readings: (p.readings || []).map((x) => readingOf(index, x, now)) });
     if (lanes) item.lane_record = laneLine(lanes, item.program, item.id);
     const at = places.get(p.id);
@@ -700,7 +886,7 @@ export function outageTriage(index, triage, args, now) {
 
 // COP's named joins, as config/joins.json lists them (a test checks they match): which ones are published, and for
 // those, the place argument of the per-join tool that named_join stands in for. outage_triage and three_signal stay
-// as aliases until the next MCP version.
+// as aliases.
 export const NAMED_JOINS = {
   "three-signal": { published: true, place_arg: "area", alias: "three_signal" },
   "outage-triage": { published: true, place_arg: "country", alias: "outage_triage" },
@@ -779,7 +965,11 @@ export function direction(index, doc, args, now) {
     );
   }
   const area = args && args.area ? String(args.area).toLowerCase() : null;
-  const strip = ({ press_zone, ...x }) => x; // eslint-disable-line no-unused-vars
+  // The word is held: a new one is published only when two days in a row read it, while up and down are today's. On the
+  // first day the two disagree (Steady beside a layer up), and `reading` then carries today's word.
+  const strip = ({ press_zone, ...x }) => (!x.reading ? x : { ...x, // eslint-disable-line no-unused-vars
+    word_note: `The published word is still ${x.word}, and today's layers read ${x.reading}. A new word is published once ` +
+      "two days in a row read it, so say both: up and down are today's layers." });
   const problems = (doc.problems || []).filter((x) => !area || x.area === area).map(strip);
   const areas = (doc.areas || []).filter((x) => !area || x.area === area).map(strip);
   if (area && !problems.length && !areas.length) throw new ToolError(`No place "${area}" on the direction board.`);
@@ -792,8 +982,10 @@ export function direction(index, doc, args, now) {
     note:
       doc.not_a_warning +
       " Each place's word (Rising, Easing, Mixed, Edging up, Edging down, Steady, Building a baseline) counts how " +
-      "many of its layers moved against their own 14 days before; quote it with the layers named in up and down, " +
-      "and each layer's own text. A layer marked condition (ship transits) is shown beside the reading and never " +
+      "many of its layers moved against their own 14 days before. It is the published word, and it changes only once " +
+      "two days in a row read a new one; up and down name the layers moving today. Where today reads differently, " +
+      "reading holds today's word and word_note says so: give both. Quote the word with the layers named in up and " +
+      "down, and each layer's own text. A layer marked condition (ship transits) is shown beside the reading and never " +
       "counted, since PortWatch lags by up to 16 days. since is the day the current word began and was the word " +
       "before it. record is Verdict's count of how the registered questions have resolved; it scores forecasts, not " +
       "these words. Cite the item ids a layer gives. Thresholds: https://cop.theintelligence.company/scoring.html",
@@ -803,9 +995,17 @@ export function direction(index, doc, args, now) {
     easing: doc.easing,
     problems,
     areas,
-    record: doc.record ?? null,
+    record: recordOf(doc.record, now),
     attribution: attributionFor(index, DIRECTION_PROGRAMS),
   };
+}
+
+// Verdict's count as the board carries it; `next` is the next question to check, which can be past its day.
+function recordOf(record, now) {
+  const next = record && record.next;
+  if (!next || !(Date.parse(next.check_after || "") < now)) return record ?? null;
+  return { ...record, next: { ...next, overdue: true,
+    note: "This question's check day has passed and Verdict has recorded no outcome yet." } };
 }
 
 // --- Verdict --------------------------------------------------------------------------------------------------------
@@ -831,7 +1031,12 @@ export const FORECAST_STATUSES = ["open", "resolved", "all"];
 export function listForecasts(verdict, args, now) {
   const part = verdictPart(verdict, "forecasts");
   const status = (args && args.status) || "all";
-  const items = (part.data.items || []).filter((f) => status === "all" || f.status === status);
+  // An open question past its resolve_by is not a live forecast: its window has closed and no outcome is recorded.
+  const items = (part.data.items || []).filter((f) => status === "all" || f.status === status).map((f) => {
+    const by = Date.parse(f.resolve_by || "");
+    return f.status === "open" && by < now ? { ...f, overdue: true, days_overdue: Math.floor((now - by) / DAY) } : f;
+  });
+  const overdue = items.filter((f) => f.overdue).length;
   return {
     ...verdictEnvelope(verdict, "forecasts", now),
     ledger_as_of: part.data.as_of ?? null,
@@ -840,6 +1045,12 @@ export function listForecasts(verdict, args, now) {
       "registered is edited or removed. probability is the number; likelihood is its ICD 203 term; confidence is " +
       "separate from likelihood. Quote them as given.",
     count: items.length,
+    overdue,
+    ...(overdue
+      ? { overdue_note: `${overdue} of these ${overdue === 1 ? "is" : "are"} still marked open past ${overdue === 1 ? "its" : "their"} resolve_by date ` +
+          "(overdue true): the window has closed and Verdict has recorded no outcome yet. Say so, and never give the " +
+          "probability as a view of what is still to come." }
+      : {}),
     forecasts: items,
     attribution: [verdict.attribution],
   };

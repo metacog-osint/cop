@@ -617,10 +617,15 @@ class MoreChecks(unittest.TestCase):
         return {"programs": [{"id": "launch", "name": "Launch", "state": "fresh", "items": 5,
                               "lint": {"errors": 0, "warnings": 3, "examples": []}, **extra}]}
 
-    def test_lint_warnings_pass_and_lint_errors_fail_at_once(self):
+    def test_lint_warnings_pass_and_lint_errors_wait_for_a_newer_build(self):
         self.assertEqual(watch.check_health(self.prog()), [])
         [p] = watch.check_health(self.prog(lint={"errors": 2, "examples": ["a: bad date"]}))
-        self.assertEqual((p.id, p.waits), ("lint:launch", False))
+        self.assertEqual((p.id, p.waits), ("lint:launch", True))
+        seen = {"seen": {"lint:launch"}, "generated_at": "g1"}
+        self.assertEqual(watch.confirm([p], {"seen": set(), "generated_at": "g0"}, "g1"), ([], [p], []))
+        self.assertEqual(watch.confirm([p], seen, "g1"), ([], [], [p]), "the same build confirms nothing")
+        self.assertEqual(watch.confirm([p], seen, "g2"), ([p], [], []), "still there in the next build: it fails")
+        self.assertEqual(watch.confirm([p], None, "g1"), ([p], [], []), "with no record it fails at once")
         self.assertIn("2 contract lint errors", p)
         self.assertIn("a: bad date", p)
 

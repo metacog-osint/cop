@@ -96,7 +96,8 @@ test("search: every filter narrows, warnings and anomalies come first, newest fi
   assert.ok(anomalies.items.every((r) => r.tier === "anomaly"));
   const withCountry = rows.find((r) => r.countries.length);
   const cc = T.searchItems(index, { country: withCountry.countries[0].toLowerCase(), limit: 50 }, NOW);
-  assert.ok(cc.items.every((r) => r.countries.includes(withCountry.countries[0])));
+  assert.ok(cc.items.every((r) => r.countries.includes(withCountry.countries[0]) ||
+    (!r.countries.length && r.near_countries.includes(withCountry.countries[0]))));
   const word = withCountry.title.split(/\W+/).find((w) => w.length > 4);
   const byText = T.searchItems(index, { text: word }, NOW);
   assert.ok(byText.items.every((r) => (r.title + r.id).toLowerCase().includes(word.toLowerCase())));

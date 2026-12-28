@@ -1,5 +1,5 @@
 // COP's MCP server: thirteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
-// prompts and three resources (mcp/guide.js), served by
+// prompts and four resources (mcp/guide.js), served by
 // functions/mcp.js at https://cop.theintelligence.company/mcp.
 //
 // Built on the official MCP TypeScript SDK v2 (@modelcontextprotocol/server). Its createMcpHandler serves
@@ -10,33 +10,38 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import * as T from "./tools.js";
 import { makeData } from "./data.js";
-import { PROMPTS, RESOURCES, SPACE_WEATHER_RULE, dataGaps } from "./guide.js";
+import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
+import { BRIEF } from "./brief.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
 
-export const INSTRUCTIONS = `COP is The Intelligence Company's common operational picture: the latest findings of its public monitoring programs (Watchfloor and Context for conflict attention and press framing, Vigil for ransomware claims and exploited vulnerabilities, Noisefloor for GPS interference and for military aircraft seen on ADS-B by role against their own usual level, always a lower bound and never an alert, Elements for natural hazards, Cordon for official notices and travel advisories, Vis for operational weather and night light in Watchfloor's conflict zones, Blackout for internet outages, censorship measurements and cloud and satellite providers' own status reports, Headwind for currencies, energy and food prices against their own normal range and changes to sanctions and screening lists, Orbit for orbital launches, reentries (and, in upcoming_events, USSPACECOM's predicted reentries, kind reentry-prediction: predictions, never observed reentries), satellite catalog changes and the GEO belt (objects near geostationary orbit, their orbit changes and close approaches) from GCAT and Space-Track, Launch for the FAA's space-operations flight restrictions, scheduled launches from Launch Library 2 and launch-site closures with no listed launch, the scheduled launches that coincide with launch closure areas, and launches flown in the last 7 days at their pads (provisional until GCAT lists them), Undertow for covert influence operations that Meta, Google, OpenAI, TikTok and the EEAS have publicly disrupted or named, at operation level, with DISARM technique tags, and, kept apart, reports by independent researchers (DFRLab, CheckFirst, CORRECTIV) and by the G7 Rapid Response Mechanism of operations it tracks and of activity it watches, Wake for vessel transits through 28 maritime chokepoints and port calls at 59 ports from IMF PortWatch, weekly, AIS records of gaps and slow spells near subsea cables and pipelines and of vessels broadcasting an IMO number listed on a sanctions list, and UKMTO's maritime incident reports, Relief for the IFRC's emergency appeals and DREF allocations and the WHO's Disease Outbreak News notices) merged into one snapshot, plus Verdict, its public forecast ledger. Publicly available information only. Site: ${SITE}
+// What an agent reads once, before any tool. Claude Code keeps the first 4,096 characters of a server's instructions and
+// drops the rest without a word (code.claude.com/docs/en/mcp, "For MCP server authors"), so these stay under that and
+// mcp/size.test.js checks it. A rule about one program's items travels with the items (mcp/rules.js), and a rule about
+// one tool's result is in that result's note.
+export const INSTRUCTIONS_MAX = 4096;
+export const INSTRUCTIONS = `COP is The Intelligence Company's common operational picture: the latest public findings of its monitoring programs in one snapshot, rebuilt about every two hours. It covers conflict attention and press framing, GPS interference, natural hazards, official notices and travel advisories, internet outages and censorship, vulnerabilities and ransomware claims, currencies, prices and sanctions, space launches and reentries, influence operations, shipping and maritime incidents, humanitarian emergencies, and weather in conflict zones. Verdict is its public forecast ledger. Access is keyless and read-only. Site: ${SITE}
 
-How to use these tools well:
-1. Cite every claim with the item's id and link, and name the source publisher (get_item gives each item's sources with publisher, licence and grade).
-2. Most snapshot items are measurements or reports (kind "observation"). Tier "anomaly" means unusual against that program's own baseline; it is not a warning or a prediction, so never present one as such. Vis's items are forecasts (kind "forecast"): a probability with its ICD 203 likelihood term and a separate confidence, at indicative thresholds; tier "warning" marks Vis's Amber or Red. Quote them exactly, call them forecasts, and never present them as official forecasts or as fit for flight planning. Blackout's items are measurements except one kind of judgment (kind "assessment", tier "warning", with a probability, its ICD 203 likelihood term and a separate confidence): a cable-corridor outage, when drops coincide along a submarine cable corridor. Quote it exactly as Blackout's judgment. Blackout's country outages are observations with no probability (since blackout-1.1): direction "supports" with hypothesis BO-H-1A means OONI measured blocking rising in the outage's own hours, which supports a shutdown; "neutral" means the drop alone doesn't tell a shutdown from a power or physical fault. Say which, in Blackout's words, and never call an outage a shutdown or give it a likelihood. Its provider items are the providers' own status reports, not outside measurements. Its public-report items (ids blackout:public:..., BO-IND-18 Bluesky post counts and BO-IND-19 GDELT headline counts for watched US companies) count what the public and the press report: they are not outages Blackout measured and the company has not confirmed them, so call them reported and name the lane.
-3. Verdict forecasts carry a probability and its ICD 203 likelihood term, with confidence kept separate. Quote them exactly as given.
-4. Check freshness: every result has as_of and age_hours, and anything marked stale is a last good copy, not current data. An item with data_as_of_precision "day" or "month" has only a date or a month from its source: its data_as_of is midnight UTC on that day or on the 1st of that month, so give the date or the month, never a time, and never convert it to another time zone.
-5. us_person_data says whether an item names US organizations or individuals. Apply your own rules for handling US-person information.
-6. Each item keeps its own program's licence. Credit the attribution lines each result gives. The picture is public and non-commercial.
-7. outage_triage is COP's own reading across layers: for each Blackout outage, whether a new natural hazard (Elements), a fresh travel or embassy notice (Cordon) or unusual press attention (Watchfloor) sits under it in that country around that hour; for each US state power outage (outage_kind "power"), whether a hazard that takes power lines down began in or near that state, where Cordon and Watchfloor answer "Not covered". A reading (natural, tension context, open, unconfirmed or incomplete) sorts public reports; tension context names the notices and attention around an outage, never its cause, and no reading says an outage was deliberate. It is not a warning, not a forecast and not a finding of cause, and it carries no probability, so never present one as such. Always give its base rate (how often an outage would have read that way whatever its cause) and its caveats with it. Each internet-outage record's replay_rate says how often Access Now's documented 2025 shutdowns (#KeepItOn STOP, replayed through triage; credit "Access Now, #KeepItOn STOP") would have read the same way and how often the same countries' ordinary days would have: give both figures, never say triage detects or finds shutdowns, and quote replay.caveats with them. "Nothing found" and "No current data" are different answers: never report a layer with no current data as quiet. Each record's question_draft and cause_question_draft are drafted questions, not registered Verdict forecasts, and have no likelihood.
-8. Undertow has two kinds of item, both at operation level. A disclosure is a publisher's own report of an influence operation it disrupted or named (Meta, Google, OpenAI, TikTok, the EEAS): its countries list the operation's origin beside its targets (Google and OpenAI name no target, so theirs list the countries their description names), and only stated targets are marked on the map. The origin is where the publisher says the operators were, never a finding of who directed them, and Undertow's confidence (Low or Moderate, never High) is about origin only. A reported-activity item (it carries an activity block) says that an independent reporter wrote about an operation Undertow tracks: give the reporter, its grade (B2 or B3, below a platform's own report), the first and last report, and the state. "active" means the reporter's last report is within 180 days and "quiet" means none since; quiet never means the operation ended, and a report says the reporter wrote about the operation, not that it found the operation running. Its countries are the countries named in the reports, which can include where the operators are said to be; only those that a platform's or the EEAS's disclosure of the operation records as targets are marked on the map. They are not an origin, and the item adds no origin and no confidence unless its own summary says a checked register entry does. A watch-register item (id UT-WATCH-...) is a report entered by hand after review: a reporter's description of activity, which may name tracked operations (its named_operations) or none, marked at the targets entered from the report; no platform disclosure has been matched to it unless its activity block's closed_into names one, and its activity_period, when given, is when the activity ran, not the report date. A reporter's "state-aligned" or "Kremlin-aligned" is recorded as alignment, never as an origin. Each item's disarm_rules_status says whether its DISARM technique mapping has been reviewed; while it reads "proposed", call the techniques provisional.
-9. Wake has four kinds of item; the second part of its id names the kind. Chokepoint and port items (wake:chokepoint:..., wake:port:...) are IMF PortWatch's counts of AIS-visible transits or port calls, as 7-day means that Wake computes and compares with the 90 days before and the same weeks a year earlier; tier "anomaly" means the week is unusual against those baselines, not a warning or a finding of cause. PortWatch publishes weekly, so the newest day is usually 2 to 16 days old: give the week the item covers. A ship with its transponder off is not counted, and a port's tonnage is the IMF's estimate from draughts, not customs figures. AIS gap and slow items (wake:ais-gap:..., wake:ais-slow:...) are what one vessel's AIS record shows near a subsea cable or pipeline (Digitraffic, the Baltic): a gap is given between Wake's lower and upper bounds, and a receiver outage, a transponder fault and a vessel switching off look the same, so never say the vessel went dark on purpose or caused damage; a slow spell is not a reason. Listed items (wake:ais-listed:...) say a vessel broadcasts an IMO number listed on a named sanctions list: always say "broadcasts an IMO number listed on", never "sanctioned vessel", because an IMO number in AIS is a claim, not an identity, and the item says nothing about owner, operator or purpose; an item with no geometry had a position that failed Wake's checks. UKMTO items (wake:ukmto:...) are the Royal Navy's UKMTO reports as published (number, type, alert level, place, incident time), always routine, not verified by Wake, and they name no one responsible: give UKMTO as the source, its report type in UKMTO's words, and its own page (sources[0].url) for the report itself.
-10. three_signal is COP's own reading of the Strait of Hormuz and the Gulf, four signals since join 0.3: whether GPS interference (Noisefloor), a new notice (Cordon: a navigation warning naming military activity, a new airspace bulletin or a revision that is not a scheduled renewal, or a US embassy security alert), a confirmed internet outage (Blackout) and unusual press reporting of violence in an area country (Watchfloor) fall in the area within 48 hours of each other, with Vis's weather forecast beside them as context. UKMTO's reports in the circle (via Wake) are context too (context.ukmto, since join 0.4): give UKMTO as the source and its report type in its own words, never as COP's finding of who or why; its Attack reports count toward the notice only when context.ukmto.counts is true, a surge above their own 90th percentile over the last 30 days. A signal that fires on most archived days counts only when it rises above its own rate there (signals_at_usual_rate lists those that did not; with nothing counted the reading is none). Since join 0.5 each signal carries percentile_today (the share of the last 30 archived days with fewer items than today; give the four side by side, never summed), and frequency gives how often all four would count on one day if independent, as "about once in N days", for the last 30 days and for the fixed reference period 13 Nov to 12 Dec 2026, beside the days the replay read converged: quote it as an upper bound, never as a probability or a likelihood. A reading (converged, partial, none or incomplete) says which signals are present and how close together they fall. It is not a warning, a forecast or a finding of cause, and it carries no probability: report what each layer shows and the base rate (how often each signal fires anyway in the archive), and do not state what the pattern means. question_draft is a drafted question, not a registered Verdict forecast.
-11. Relief's items are the publishers' own records: an IFRC emergency appeal or DREF allocation (hazard, amounts in Swiss francs, people targeted, dates) or a WHO Disease Outbreak News notice (title, date, country, link). Tier is "routine" or "anomaly" (anomaly means unusual against that place's own record, under Relief's RL-IND-1 to RL-IND-4); Relief makes no warning or forecast, so never present an item as one, and an anomaly is not a prediction. An allocation made ahead of a forecast hazard is marked appeal.anticipatory; appeal.country_from_code says the country was read from the appeal code, and appeal.recorded_country keeps the country IFRC recorded. An IFRC appeal shows where the Red Cross and Red Crescent asked for money, not every place in need; crises led by others may have no appeal. place_context's Poisson figure (tail_probability) is a measurement of how often the country's emergencies that drew their first IFRC appeal in the last 90 days (emergencies_last_90_days; one emergency with several appeals counts once; appeals_last_90_days and anticipatory_last_90_days are published beside it) have occurred against its own ten-year rate (emergencies_in_baseline), not a warning or a prediction. A WHO notice usually comes weeks after the first report. Never quote WHO notice text: give its title, date, country and link only.
-12. direction is COP's direction of concern: for each warning problem and each of Watchfloor's conflict zones, whether each layer (GPS interference, security notices, confirmed internet outages, press reports of violence, UKMTO's attack reports) moved in the last 7 days against its own 14 days before, and a word that counts the layers moving (Rising, Easing, Mixed, Edging up, Edging down, Steady, Building a baseline). Measurements are never added together. Quote the word with the layers it names and each layer's own text; it is not a warning, a forecast or a finding of cause, and it carries no probability. Ship transits are a condition beside the reading, never counted. top_picks lists a pick in a place read as Rising first and says so in its reason.
-13. lane_record gives each lane's record: a lane is one kind of item from one program (Blackout's internet outages read through triage, COP's direction words, the three-signal join, Vis's forecasts, which Verdict scores against METAR observations in its own record, linked as scored_elsewhere and never added to a lane's counts, and one lane per program with no outside check yet). It counts what the lane flagged since its logging began and, once Verdict scores them, how many a second source confirmed, how many were withdrawn and how many stayed unconfirmed. Counts only: there is no rate or skill figure before 30 independently scored items, and the record never changes the pick order. get_item and top_picks carry the line of the item's own lane as lane_record. A replay figure comes from a labelled past set (Access Now's documented 2025 shutdowns, #KeepItOn STOP; credit "Access Now, #KeepItOn STOP") and is always called replay. A record describes how a measurement has behaved; it is not a warning and gives no likelihood to any single item.
-14. history gives what every layer showed for one place (an ISO country code or a direction-board area key) over up to 31 days: each program's readings as runs of days with the same reading, and its new, changed and ended items, from COP's daily snapshots (since 31 Oct 2026), its ledger and the programs' own logs. days_read says on how many of those days the program was read: a day read with nothing for the place is an absence, a day not read is not. Rows with a note are not comparable with rows outside their period (a change of scope or a named break); compare rows within one method_version. Id churn is left out by default. The full set is Parquet, listed in files.
-15. named_join reads one of COP's named joins by its id (three-signal or outage-triage; the Undertow joins are built but not published), optionally for one place: an area key for three-signal, an ISO country code for outage-triage. It returns what three_signal or outage_triage return, with the same rules for reporting them; those two tools stay as aliases until the next version of this server.
-16. Every tool result has data_gaps: the domains that result could not read in full (a program that is stale or not in the snapshot, a COP file that was not built, a Verdict part that could not be read, space weather with no current reading), each with a note. Name each gap as a gap; never read a missing domain as "nothing found". An empty list means none.
-17. The prompts are research recipes (weekly_gulf_call, outage_check, place_brief, what_changed_today); the resources hold the voice rule, a glossary and the live source health. Access is keyless: no key, account or sign-in. The static JSON files behind these tools are described at ${SITE}/openapi.json.
-18. ${SPACE_WEATHER_RULE}
-Start with suite_status to see what each program covers and how fresh it is, then search_items or top_picks.`;
+Which tool:
+- Anything about a topic or a place: search_items (country, near, program or text), then get_item for the sources.
+- What is changing in a place: direction, then history for the days before.
+- An internet or US power outage: outage_triage. The Strait of Hormuz: three_signal, and search_items for UKMTO's reports.
+- Forecasts and their record: list_forecasts, forecast_record. Dated events ahead: upcoming_events.
+- What each program covers and how fresh it is: suite_status.
+Results are brief. detail "full" adds what was left out.
+
+How to report what you find:
+1. Report measurements, not conclusions. Give each layer's own figure beside its base rate where there is one. COP never says who did something, why, or what will happen next, and neither its items nor its joins support that. If the question asks for it, say that this data does not show it, then say what it does show.
+2. "Anomaly" means unusual against that program's own baseline. It is not a warning or a prediction. A reading or a direction word is not a finding of cause and carries no probability.
+3. A probability comes only from Verdict, Vis or Blackout's cable-corridor assessment. Quote it exactly, with its likelihood term and its confidence as separate things, and say whose it is. A forecast marked overdue has passed its date with no outcome recorded: it is not a view of the future.
+4. Never turn missing data into quiet. data_gaps names what a result could not read, and "no current data", "not covered" and "nothing found" are different answers. A search that matched nothing found no title with those words, which is not evidence that nothing happened.
+5. Date everything. Give as_of, and the item's own data_as_of when it is older. Anything marked stale, expired or partly stale is not current. An item with data_as_of_precision day or month has no time of day, so never convert it to another time zone.
+6. Cite each claim with the item's id and link, and name the source publisher (get_item's cite block has them).
+7. how_to_read, in the results, holds the rule for each kind of item there. Follow it: for example a vessel "broadcasts an IMO number listed on" a sanctions list and is never called a sanctioned vessel, and a UKMTO "Attack" is UKMTO's report type.
+8. us_person_data marks items that name US organizations or individuals: apply your own rules to them. Each item keeps its program's licence, so carry the attribution lines.
+
+The resources hold the voice rule, a glossary and every program's rule in full. The prompts are ready research recipes.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const HOUR_MS = 3600 * 1000;
@@ -49,7 +54,14 @@ function refuse(message) {
   return { isError: true, content: [{ type: "text", text: message }] };
 }
 
-const NoInput = z.object({});
+const Detail = z.enum(["brief", "full"]).optional()
+  .describe("brief (default) keeps the reading, base rates, caveats and ids; full adds every field and licence line.");
+const NoInput = z.object({ detail: Detail });
+const StatusInput = z.object({
+  program: z.string().regex(/^[a-z][a-z-]{1,30}$/).optional()
+    .describe("One program's id (wake): its sources, schedule, licence and credits in full. Default: every program in brief."),
+  detail: Detail,
+});
 
 const SearchInput = z.object({
   program: z
@@ -61,7 +73,8 @@ const SearchInput = z.object({
     .string()
     .regex(/^[A-Za-z]{2}$/)
     .optional()
-    .describe("ISO 3166-1 alpha-2 country code, e.g. \"SD\" for Sudan."),
+    .describe("ISO 3166-1 alpha-2 country code, e.g. \"SD\" for Sudan. Also matches an item that names no country (a report at " +
+      "sea) when it lies within 200 km of that country; the result counts those apart."),
   state: z
     .string()
     .regex(/^[A-Za-z]{2}-[A-Za-z0-9]{1,3}$/)
@@ -70,7 +83,8 @@ const SearchInput = z.object({
       "state (so far Cordon's FAA items and Elements' US hazards); an item for the whole country does not match."),
   kind: z.enum(T.KINDS).optional().describe("observation, assessment or forecast."),
   tier: z.enum(T.TIERS).optional().describe("routine or anomaly (measured), warning (judged)."),
-  text: z.string().min(2).max(100).optional().describe("Words to find in the item's title or id (case-insensitive)."),
+  text: z.string().min(2).max(100).optional().describe("Words to find in the item's title or id. Every word must be there, in any order; case, accents and plurals don't matter. " +
+    "When nothing has them all, the result says which words were found and lists the closest items."),
   since: z.string().optional().describe("ISO 8601 UTC time; only items whose data is this new or newer."),
   near: z
     .object({
@@ -120,9 +134,10 @@ const SearchInput = z.object({
     .max(100000)
     .optional()
     .describe("Skip this many matches, for the next page: pass the next_offset a previous result gave."),
+  detail: Detail,
 });
 
-const GetItemInput = z.object({ id: z.string().min(1).max(200).describe("An item id from search_items or top_picks.") });
+const GetItemInput = z.object({ id: z.string().min(1).max(200).describe("An item id from search_items or top_picks."), detail: Detail });
 
 const TriageInput = z.object({
   country: z
@@ -130,10 +145,12 @@ const TriageInput = z.object({
     .regex(/^[A-Za-z]{2}$/)
     .optional()
     .describe("ISO 3166-1 alpha-2 country code. Default: every outage in the snapshot."),
+  detail: Detail,
 });
 
 const ThreeSignalInput = z.object({
   area: z.string().regex(/^[a-z0-9-]{1,40}$/).optional().describe("An area key (hormuz). Default: every area."),
+  detail: Detail,
 });
 
 const NamedJoinInput = z.object({
@@ -145,10 +162,13 @@ const NamedJoinInput = z.object({
     .regex(/^[A-Za-z0-9-]{1,40}$/)
     .optional()
     .describe("An area key (hormuz) for three-signal, an ISO country code for outage-triage. Default: every place."),
+  detail: Detail,
 });
 
 const DirectionInput = z.object({
-  area: z.string().regex(/^[a-z0-9-]{1,40}$/).optional().describe("A place key (gulf, ukraine, taiwan). Default: every place."),
+  area: z.string().regex(/^[a-z0-9-]{1,40}$/).optional().describe("A place key (gulf, ukraine, taiwan): each layer's counts, words and item ids. Default: " +
+    "every place, with each layer's state only."),
+  detail: Detail,
 });
 
 const HistoryInput = z.object({
@@ -160,20 +180,25 @@ const HistoryInput = z.object({
   days: z.number().int().min(1).max(T.HISTORY_DAYS_MAX).optional().describe("How many days, default 7 (a week)."),
   program: z.string().regex(/^[a-z]{2,20}$/).optional().describe("Only this program's layer."),
   include_churn: z.boolean().optional().describe("Also list ledger lines that are only id churn. Default false."),
-  limit: z.number().int().min(1).max(100).optional().describe("Readings and events listed per program, default 20."),
+  limit: z.number().int().min(1).max(100).optional().describe("Readings and changes listed per program. Default: up to 3, or 20 with program."),
+  detail: Detail,
 });
 
 const LaneInput = z.object({
   lane: z.string().regex(/^[a-z0-9-]{1,60}$/).optional().describe("A lane id (blackout-outage-triage). Default: every lane."),
+  detail: Detail,
 });
 
 const ForecastInput = z.object({
   status: z.enum(T.FORECAST_STATUSES).optional().describe("open, resolved or all (default all)."),
+  detail: Detail,
 });
 
 const EventsInput = z.object({
   days: z.number().int().min(1).max(366).optional().describe("How many days ahead to look, default 30."),
   origin: z.enum(T.EVENT_ORIGINS).optional().describe("Only events found by this program."),
+  limit: z.number().int().min(1).max(200).optional().describe("Events to list, soonest first, default 20."),
+  detail: Detail,
 });
 
 // data: { index(), programs(), picks(), triage(), threeSignal(), direction(), lanes(), verdict(), events(), shard(n) },
@@ -187,7 +212,7 @@ const JOIN_NEEDS = {
   "outage-triage": () => ({ programs: T.TRIAGE_PROGRAMS, files: ["triage"] }),
 };
 export const NEEDS = {
-  suite_status: () => ({ programs: null, spaceWeather: true }),
+  suite_status: () => ({ programs: null, spaceWeather: true, parts: true }),
   search_items: (a) => ({ programs: a.program ? [].concat(a.program) : null }),
   get_item: () => ({ programs: null }),
   top_picks: () => ({ programs: null, files: ["direction"] }),
@@ -197,9 +222,9 @@ export const NEEDS = {
   upcoming_events: (a) => ({ programs: a.origin ? [a.origin] : ["orbit", "launch"], files: ["events"],
     verdict: ["calendar"] }),
   three_signal: JOIN_NEEDS["three-signal"],
-  direction: () => ({ programs: T.DIRECTION_PROGRAMS, files: ["direction"] }),
+  direction: () => ({ programs: T.DIRECTION_PROGRAMS, files: ["direction"], parts: ["wake:chokepoint"] }),
   lane_record: () => ({ files: ["lanes"] }),
-  history: (a) => ({ programs: a.program ? [a.program] : null, files: ["history"] }),
+  history: (a) => ({ programs: a.program ? [a.program] : null, files: ["history"], parts: true }),
   named_join: (a) => (JOIN_NEEDS[a.id] ? JOIN_NEEDS[a.id]() : {}),
 };
 
@@ -229,8 +254,11 @@ export function buildServer(data, clock = Date.now) {
           const a = args || {};
           const now = clock();
           const out = await run(a, now);
-          out.data_gaps = await dataGaps(data, NEEDS[name](a), now);
-          return ok(out);
+          // A tool may name gaps of its own (a part of a program behind the items it left out); the rest are read here.
+          const gaps = [...(out.data_gaps || []), ...(await dataGaps(data, NEEDS[name](a), now))];
+          const res = a.detail === "full" || !BRIEF[name] || out.one_program ? out : BRIEF[name](out, a);
+          res.data_gaps = gaps;
+          return ok(res);
         } catch (e) {
           if (e instanceof T.ToolError) return refuse(e.message);
           throw e;
@@ -244,11 +272,12 @@ export function buildServer(data, clock = Date.now) {
     "Suite status",
     "Every program in The Intelligence Company's suite (live and planned): what it watches, its site and feed, its " +
       "licence, for live programs how fresh its data is in COP's snapshot, and whether its page passed the hub's " +
-      "last site check. Also space_weather, the space weather status Noisefloor collects for the suite: NOAA's G, " +
+      "last site check. A program whose newest items are current while one part is weeks old reads partly stale, and " +
+      "not_current names the part. Also space_weather, the space weather status Noisefloor collects for the suite: NOAA's G, " +
       "R and S scale levels now, NOAA's 3-day forecast (a forecast), the ICAO space weather advisories in force, " +
-      "the effect lines and the source credits, or \"no current reading\" with the reason (never quiet). Start here.",
-    NoInput,
-    async (_a, now) => T.suiteStatus(await data.programs(), now),
+      "the effect lines and the source credits, or \"no current reading\" with the reason (never quiet).",
+    StatusInput,
+    async (a, now) => T.oneProgram(T.suiteStatus(await data.programs(), now, await data.index()), a.program),
   );
   tool(
     "search_items",
@@ -256,8 +285,9 @@ export function buildServer(data, clock = Date.now) {
     "Find items in COP's current snapshot by program, country, kind, tier, words in the title, time, distance from " +
       "a point, the doctrine framework tags (PMESII-PT, information-environment aspect, ASCOPE) or the topic key " +
       "(ncf, CISA National Critical Functions), and optionally count the matches by one tag. Returns compact rows " +
-      "(id, program, title, times, countries, point, link, US-person label, tags), warnings first, then anomalies, " +
-      "then routine items. Use get_item for an item's sources and measurements.",
+      "(id, program, title, times, countries, point, link, US-person label), warnings first, then anomalies, then " +
+      "routine items, so a routine item can matter more to your question than the first row: UKMTO's attack reports are " +
+      "always routine. Use get_item for an item's sources and measurements.",
     SearchInput,
     async (a, now) => T.searchItems(await data.index(), a, now),
   );
@@ -265,7 +295,7 @@ export function buildServer(data, clock = Date.now) {
     "get_item",
     "Get one item",
     "One item in full (feed contract tic-feed/2): every source with publisher, licence and grade, its measurements, " +
-      "baseline, place and links, plus the same topic in other layers: other programs' items that share one of its " +
+      "baseline, place and links, a cite block (id, link, publishers), the rule for reading that kind of item, plus a count of the same topic in other layers: other programs' items that share one of its " +
       "ncf topic keys (a shared filing, not a link between events). For the kinds of item space weather can bear " +
       "on (GPS interference, AIS gaps, satellite providers' status, outages, orbit changes, launches), " +
       "space_weather_in_its_hours gives what was measured in the item's own hours (NOAA's planetary Kp and G " +
@@ -303,7 +333,8 @@ export function buildServer(data, clock = Date.now) {
     "list_forecasts",
     "Verdict forecasts",
     "Verdict's public forecasts: each question, its probability and ICD 203 likelihood term, confidence, the rule " +
-      "that settles it, when the answer becomes knowable, and the outcome once resolved.",
+      "that settles it, when the answer becomes knowable, and the outcome once resolved. An open forecast past its " +
+      "resolve_by date is marked overdue: its window has closed and no outcome is recorded.",
     ForecastInput,
     async (a, now) => T.listForecasts(await data.verdict(), a, now),
   );
@@ -341,7 +372,8 @@ export function buildServer(data, clock = Date.now) {
     "What is getting more or less concerning, place by place: for each warning problem and conflict zone, whether " +
       "GPS interference, security notices, internet outages, press reports of violence and UKMTO's attack reports " +
       "moved in the last 7 days against the 14 before, each on its own, and a word counting the layers moving " +
-      "(Rising, Easing, Mixed, Edging up, Edging down, Steady). Not a warning, a forecast or a finding of cause.",
+      "(Rising, Easing, Mixed, Edging up, Edging down, Steady). A new word is published after two days in a row read " +
+      "it, so a word can stay Steady on the first day a layer moves; reading then holds today's. Not a warning, a forecast or a finding of cause.",
     DirectionInput,
     async (a, now) => T.direction(await data.index(), await data.direction(), a, now),
   );
@@ -410,7 +442,7 @@ export function buildServer(data, clock = Date.now) {
     },
     async (uri) => ({
       contents: [{ uri: uri.href, mimeType: "application/json",
-        text: JSON.stringify(T.suiteStatus(await data.programs(), clock())) }],
+        text: JSON.stringify(T.suiteStatus(await data.programs(), clock(), await data.index())) }],
     }),
   );
   return server;
@@ -433,7 +465,7 @@ const HELP = `This is COP's MCP server, for AI agents (Model Context Protocol, S
 Add it to an MCP client with this address: ${SITE}/mcp
 Claude Code: claude mcp add --transport http cop ${SITE}/mcp
 
-Thirteen read-only tools over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and three reference resources. Public information only.
+Thirteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
 Access is keyless: no API key, account, OAuth or sign-in, for the MCP server and for the JSON files behind it.
 The JSON files are described for other clients in OpenAPI: ${SITE}/openapi.json
 The map itself is at ${SITE}/

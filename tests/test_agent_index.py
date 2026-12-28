@@ -58,6 +58,24 @@ class AgentIndex(unittest.TestCase):
         self.assertEqual(ai.row(feature, 0)["link"], "https://example.org/l")
         self.assertIsNone(ai.row({"geometry": None, "properties": {"id": "x:2"}}, 0)["link"])
 
+    def test_an_item_at_sea_names_the_countries_near_it(self):
+        def row(id_, lon, lat, countries=()):
+            return ai.row({"geometry": {"type": "Point", "coordinates": [lon, lat]},
+                           "properties": {"id": id_, "countries": list(countries)}}, 0)
+        hormuz = row("wake:ukmto:ukmto-275", 56.567, 26.3)
+        self.assertEqual((hormuz["countries"], hormuz["near_countries"]), ([], ["AE", "IR", "OM"]))
+        self.assertEqual(row("wake:ukmto:x", 56.567, 26.3, ["IR"])["near_countries"], [], "a named country is enough")
+        self.assertEqual(row("wake:ukmto:x", -30.0, 0.0)["near_countries"], [], "nothing within 200 km in mid-Atlantic")
+        # UKMTO report 248 of Dec 2026 reads "Northern Arabian Gulf" and is placed at 5.0 E, in Algeria.
+        self.assertEqual(row("wake:ukmto:ukmto-248", 5.039, 28.25)["near_countries"], [])
+        self.assertEqual(row("elements:x:1", 5.039, 28.25)["near_countries"], ["DZ"], "an item on land keeps its country")
+        self.assertEqual(ai.near_countries([0, 0], [-20, -20, 20, 20]), [], "a wide box has no centre to measure from")
+        self.assertEqual(ai.near_countries(None, None), [])
+
+    def test_every_program_gives_its_site(self):
+        for pid in IDS:
+            self.assertTrue(str(self.index["programs"][pid]["site"]).startswith("https://"), pid)
+
     def test_shards_keep_every_field(self):
         by_id = {i: f for s in self.shards for i, f in s["items"].items()}
         for f in self.today["features"]:

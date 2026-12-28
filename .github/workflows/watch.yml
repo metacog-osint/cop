@@ -21,7 +21,7 @@ name: watch
 # (a test_failure run pings its /fail address), so Healthchecks.io can say when this watchdog itself has stopped.
 # Without it nothing is sent anywhere. The secret is set by the repository owner; the address is never written in a file.
 #
-# Two in a row: a program's state that is not fresh, or a document that could not be read, fails the run only when
+# Two in a row: a program's state that is not fresh, a feed's lint errors, or a document that could not be read, fails the run only when
 # the run before saw it too, from an older build, so one bad read between two good ones sends no alert. Every other
 # problem fails at once. The record of what the last run saw, and of which problems have failed a run, is kept in the
 # Actions cache between runs (watch-state-*). With a missing or unreadable record every problem fails at once, so a
