@@ -58,6 +58,12 @@ class AgentIndex(unittest.TestCase):
         self.assertEqual(ai.row(feature, 0)["link"], "https://example.org/l")
         self.assertIsNone(ai.row({"geometry": None, "properties": {"id": "x:2"}}, 0)["link"])
 
+    def test_a_cordon_notice_without_a_link_gets_its_source_page(self):
+        p = {"id": "cordon:navwarn:1", "program": "cordon", "sources": [{"url": "https://example.org/s"}]}
+        self.assertEqual(ai.row({"geometry": None, "properties": p}, 0)["link"], "https://example.org/s")
+        p["program"] = "noisefloor"
+        self.assertIsNone(ai.row({"geometry": None, "properties": p}, 0)["link"])
+
     def test_an_item_at_sea_names_the_countries_near_it(self):
         def row(id_, lon, lat, countries=()):
             return ai.row({"geometry": {"type": "Point", "coordinates": [lon, lat]},
