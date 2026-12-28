@@ -42,4 +42,5 @@ The MCP server runs under Cloudflare's Pages runtime: `npm ci --ignore-scripts`,
 
 ## AI assistance
 
-This repository is built with AI coding assistance (Anthropic's Claude Code). The Intelligence Company is responsible for everything published here.
+The Intelligence Company builds and maintains this repository with AI coding agents (Anthropic's Claude Code).
+Automated tests run on each pull request.
