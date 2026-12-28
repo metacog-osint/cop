@@ -16,5 +16,5 @@ test("each page's brand link name contains its visible text", () => {
     const visible = m[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
     assert.ok(m[1].toLowerCase().includes(visible), `${f}: "${m[1]}" does not contain "${visible}"`);
   }
-  assert.ok(seen >= 8, `expected at least 8 pages with a brand link, found ${seen}`);
+  assert.ok(seen >= 7, `expected at least 7 pages with a brand link, found ${seen}`);
 });

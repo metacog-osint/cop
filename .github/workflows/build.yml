@@ -209,11 +209,6 @@ jobs:
           gzip -nf "out/cooccurrence/$DAY.json" out/cooccurrence/latest.json || skip "the files could not be packed"
           gh release view cooccurrence >/dev/null 2>&1 || gh release create cooccurrence --title "COP co-occurrence diagnostic"             --notes "A diagnostic, not a finding: per place, the COP layers whose items departed from their own normal in the same 72 hours, with independent source groups counted once, and how often as many did on the archived days before (tools/meet.py states the rule). One file per UTC day (the last build of the day wins) and latest.json.gz. Not a warning, not a forecast, not a finding of cause; not shown on the site."             || skip "the release could not be created"
           gh release upload cooccurrence out/cooccurrence/*.json.gz --clobber || skip "the upload failed; the next build writes the day again"
-      # The Red River Valley view: what this snapshot holds for North Dakota and Minnesota, by layer. It adds
-      # no source. A failure never fails the build: without red-river.json the page says the view was not built.
-      - name: Red River Valley view (site/data/red-river.json)
-        run: |
-          python tools/red_river.py --snapshot site/data/today.geojson --publish site/data             || { rm -f site/data/red-river.json; echo "::warning::Red River view failed; its page says it was not built"; }
       # The Hormuz weekly stream (join 0.1): PortWatch transits and UKMTO's Attack reports by week, from Wake's
       # items. Every report is kept in the release "hormuz-stream". A state that is listed but cannot be downloaded is
       # never started over. A failure never fails the build: without the file the page leaves the section out.

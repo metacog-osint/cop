@@ -63,7 +63,7 @@ python tools/serve.py
 ```
 
 Then open http://127.0.0.1:5071. `selfhost.py` runs the build's own tools in the build's order: the snapshot of every
-program's feed, the files for the MCP server, outage triage, the four-signal join, the Red River view, COP's memory and
+program's feed, the files for the MCP server, outage triage, the four-signal join, COP's memory and
 the direction of concern, the feeds and the place pages, then the join check. The joins that compare today with earlier
 days read COP's public release assets (about 50 MB: this month's and last month's daily snapshots, the memory and the
 history set). `--feeds-only` downloads none of them and leaves those joins out; their pages then say so. `--dry-run`

@@ -98,8 +98,6 @@ def plan(archive, memory, history):
         steps.append(("four-signal join", ["tools/joins.py", "run", "three-signal", "--", "--snapshot", SNAP,
                                            "--archive", rates, "--publish", "site/data"],
                       ["site/data/three-signal.json"], False))
-    steps.append(("Red River Valley view", ["tools/red_river.py", "--snapshot", SNAP, "--publish", "site/data"],
-                  ["site/data/red-river.json"], False))
     if archive:
         mem = (["tools/memory.py", "--snapshot", SNAP, "--assets", "out/selfhost/memory"] if memory else
                ["tools/memory.py", "--replay", rates, "--snapshot", SNAP, "--assets", "out/selfhost/memory"])

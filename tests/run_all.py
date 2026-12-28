@@ -43,7 +43,6 @@ SCRIPTS = [
     "test_direction_month.py",
     "test_lane_log.py",
     "test_brief.py",
-    "test_red_river.py",
     "test_place.py",
     "test_fragility.py",
     "test_history.py",
