@@ -12,7 +12,7 @@
                    "runs": "Once a UTC day: the ADS-B day job from 04:25, the satellite and ground-station jobs from 04:50 to 22:30"},
     "elements": {"every_hours": 0.5, "runs": "05 and 35 past every hour", "scheduler": "tic-dispatch"},
     "cordon": {"every_hours": 0.5, "runs": "10 and 40 past every hour", "scheduler": "tic-dispatch"},
-    "vis": {"every_hours": 12, "runs": "08:25 and 20:25, after the 00Z and 12Z ensembles", "scheduler": "tic-dispatch"},
+    "vis": {"every_hours": 12, "runs": "09:45 and 21:45, after the 00Z and 12Z ensembles", "scheduler": "tic-dispatch"},
     "blackout": {"every_hours": 4, "runs": "01:45, 05:45, 09:45, 13:45, 17:45 and 21:45", "scheduler": "tic-dispatch"},
     "headwind": {"every_hours": 6, "runs": "03:50, 09:50, 15:50 and 21:50", "scheduler": "tic-dispatch"},
     "orbit": {"every_hours": 6, "runs": "00:55, 06:55, 12:55 and 18:55; the satellite catalog once a day at 17:30",
