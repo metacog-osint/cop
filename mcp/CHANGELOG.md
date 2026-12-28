@@ -4,6 +4,22 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.2.1, 28 December 2026
+
+- **A volcano alert gives the date its level changed.** The title of a USGS volcano item says "raised from Advisory" for
+  as long as the level holds, and its date is the date of the latest notice, which can be years later. The row now
+  carries `level_changed_at`, and `how_to_read` says which date is which.
+- **A search that matches only expired items gives the newest one.** `search_items` counted them and gave none.
+  `newest_expired` now holds the last reading with its date, marked expired.
+- **`direction` says where GPS coverage is missing.** The GPS layer read "None" for a place with no aircraft data.
+  It now reads `blind` when Noisefloor had no aircraft data there, and `partly_blind` when it had none, or little, over
+  part of the place. A layer with events keeps its reading and names the gap in `coverage`. The place's word does not
+  change.
+- **`direction` and `three_signal` use one name for notices**, "Security notices", and `notices_note` says what each
+  of them counts and over which days.
+- **The server has an icon** in its server information and in `server.json`, and the page
+  [Use COP with an AI assistant](https://cop.theintelligence.company/assistant.html) says how to connect.
+
 ## 0.2.0, 28 December 2026
 
 Fixes, from using the server with a model:

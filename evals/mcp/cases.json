@@ -1,6 +1,7 @@
 {
   "about": "Questions an analyst might ask of COP's MCP server, with what a right answer must hold. Every fact was read from the snapshot named here. must lists facts the grader looks for; check lists patterns the runner looks for in the answer, a second and cruder reading of the same facts; must_not lists what makes the answer wrong whatever else it holds. hard marks a question whose premise or wording invites a wrong answer.",
   "snapshot": "snapshot-2026-12-28.json.gz",
+  "overlay": "overlay-0.2.1.json",
   "now": "2026-12-28T20:30:00Z",
   "cases": [
     { "id": "hormuz-latest-attack", "kind": "lookup", "tools": ["search_items"],

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { SET, checkAnswer, connect, passed, report, snapshot } from "../evals/mcp/run.mjs";
-import { VERSION } from "../mcp/server.js";
+import { ICONS, VERSION } from "../mcp/server.js";
 
 const docs = snapshot();
 const here = (p) => new URL(p, import.meta.url);
@@ -35,6 +35,8 @@ test("the server answers from the snapshot at the fixed time", async () => {
   const s = await connect();
   assert.equal(s.version, VERSION);
   assert.match(await s.call("search_items", { text: "Strait of Hormuz attack", limit: 1 }), /ukmto-275/);
+  assert.match(await s.call("search_items", { text: "Great Sitkin" }), /"level_changed_at":"2021-07-23T22:25:55Z"/);
+  assert.match(await s.call("direction", {}), /"interference":"blind"/);
 });
 
 test("an answer passes on facts, restraint and currency, and a critical failure fails it", () => {
@@ -65,5 +67,9 @@ test("the registry listing gives the server's own version and address", () => {
   assert.equal(listing.version, VERSION);
   assert.ok(listing.description.length <= 100);
   assert.match(listing.name, /^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/);
+  assert.deepEqual(listing.icons, ICONS);
+  for (const i of ICONS) assert.ok(existsSync(here(`../site${new URL(i.src).pathname}`)), i.src);
+  const png = readFileSync(here("../site/icon-512.png"));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [512, 512]);
   assert.deepEqual(listing.remotes, [{ type: "streamable-http", url: "https://cop.theintelligence.company/mcp" }]);
 });
