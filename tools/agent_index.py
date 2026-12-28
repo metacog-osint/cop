@@ -103,7 +103,7 @@ def place(geometry):
 
 FIELDS = ("id", "program", "kind", "tier", "status_class", "title", "data_as_of", "data_as_of_precision",
           "published_at", "valid_until", "countries", "subdivisions", "point", "bbox", "link", "us_person_data",
-          "stale", "pmesii_pt", "ie_aspect", "ascope", "ncf", "shard")
+          "stale", "pmesii_pt", "ie_aspect", "ascope", "ncf", "prominence", "shard")
 
 # The kit's framework tags (vocab/frameworks.json: PMESII-PT, the information environment's aspects, ASCOPE) and its
 # topic key (vocab/infrastructure.json: CISA's National Critical Functions, `ncf`), each a list on the item. A list
@@ -114,7 +114,7 @@ TAGS = ("pmesii_pt", "ie_aspect", "ascope", "ncf")
 # column (15 Nov 2026, when the index passed 600 KB): about 90 KB less, and the server decodes only the rows it
 # returns. Tool output is unchanged. data_as_of_precision ("day", "month" or null; kit 0.5.6) was added coded on
 # 16 Nov 2026: about 4 KB, one small number a row.
-CODED = ("program", "kind", "tier", "status_class", "data_as_of_precision", "us_person_data", "stale") + TAGS
+CODED = ("program", "kind", "tier", "status_class", "data_as_of_precision", "us_person_data", "stale", "prominence") + TAGS
 
 
 def tag_vocab():
@@ -161,6 +161,7 @@ def row(feature, shard):
         "link": p.get("link") or (p["visual"].get("url") if isinstance(p.get("visual"), dict) else None),
         "us_person_data": p.get("us_person_data"),
         "stale": bool(p.get("cop_stale")),
+        "prominence": p.get("prominence"),  # Orbit (orbit-2.89): lead, standard or background; null where a program sets none
         **{k: [v for v in p.get(k) or [] if isinstance(v, str)] for k in TAGS},
         "shard": shard,
     }

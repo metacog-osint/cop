@@ -10,6 +10,10 @@ export const LIMIT_MAX = 50;
 export const KINDS = ["observation", "assessment", "forecast"];
 export const TIERS = ["routine", "anomaly", "warning"]; // routine and anomaly are measured; warning is judged
 const TIER_RANK = { warning: 0, anomaly: 1, routine: 2 };
+// An item's prominence (Orbit, from orbit-2.89) orders items of one tier for reading; it is not a tier. An item with
+// none counts as standard. Tier decides first, prominence second, then the caller's own tie-breaks.
+const PROMINENCE_RANK = { lead: 0, standard: 1, background: 2 };
+const rankOf = (tier, prominence) => (TIER_RANK[tier] ?? 9) * 10 + (PROMINENCE_RANK[prominence] ?? PROMINENCE_RANK.standard);
 const HOUR = 3600 * 1000;
 
 const MEASURED_NOTE =
@@ -306,7 +310,9 @@ export function searchItems(index, args, now) {
   const wantKind = a.kind ? stored(index, "kind", a.kind) : null;
   const wantTier = a.tier ? stored(index, "tier", a.tier) : null;
   const tiers = decoders(index)[C.tier];
-  const rank = (t) => TIER_RANK[tiers ? tiers[t] : t] ?? 9;
+  const proms = C.prominence === undefined ? null : decoders(index)[C.prominence];
+  const rank = (r) => rankOf(tiers ? tiers[r[C.tier]] : r[C.tier],
+    C.prominence === undefined ? null : proms ? proms[r[C.prominence]] : r[C.prominence]);
   const hits = []; // [rank, distance or 0, data_as_of, id, raw row]
   let expiredOut = 0;
   for (const r of index.rows) {
@@ -332,7 +338,7 @@ export function searchItems(index, args, now) {
       expiredOut++;
       continue;
     }
-    hits.push([rank(r[C.tier]), km ?? 0, String(r[C.data_as_of] || ""), String(r[C.id]), r, km]);
+    hits.push([rank(r), km ?? 0, String(r[C.data_as_of] || ""), String(r[C.id]), r, km]);
   }
   hits.sort((x, y) => x[0] - y[0] || x[1] - y[1] || (y[2] < x[2] ? -1 : y[2] > x[2] ? 1 : 0) || (x[3] < y[3] ? -1 : 1));
   const groups = groupBy === null ? null : groupCounts(index, groupBy, hits.map((h) => h[4]));
@@ -355,7 +361,7 @@ export function searchItems(index, args, now) {
           more: `${hits.length - offset - page.length} more; pass offset ${offset + page.length} for the next page, or narrow the filters`,
         }
       : {}),
-    order: near ? "warnings, then anomalies, then routine; nearest first within each" : "warnings, then anomalies, then routine; newest first within each",
+    order: `warnings, then anomalies, then routine; within each, lead, standard, then background items where a program labels prominence (none counts as standard); then ${near ? "nearest" : "newest"} first`,
     ...(groups
       ? {
           group_by: groupBy,
@@ -415,6 +421,7 @@ export function sameTopic(index, row, now) {
   const keys = row.ncf || [];
   if (C.ncf === undefined || !keys.length) return { ncf: keys, matched: 0, items: [], note: SAME_TOPIC_NOTE };
   const tiers = decoders(index)[C.tier];
+  const proms = C.prominence === undefined ? null : decoders(index)[C.prominence];
   const progs = decoders(index)[C.program];
   const hits = [];
   for (const r of index.rows) {
@@ -423,7 +430,9 @@ export function sameTopic(index, row, now) {
     const shared = tagValues(index, "ncf", r[C.ncf]).filter((v) => keys.includes(v));
     if (!shared.length) continue;
     if (C.valid_until !== undefined && isExpired(r[C.valid_until], now)) continue;
-    hits.push([TIER_RANK[tiers ? tiers[r[C.tier]] : r[C.tier]] ?? 9, String(r[C.data_as_of] || ""), String(r[C.id]), r, shared]);
+    hits.push([rankOf(tiers ? tiers[r[C.tier]] : r[C.tier],
+      C.prominence === undefined ? null : proms ? proms[r[C.prominence]] : r[C.prominence]),
+      String(r[C.data_as_of] || ""), String(r[C.id]), r, shared]);
   }
   hits.sort((x, y) => x[0] - y[0] || (y[1] < x[1] ? -1 : y[1] > x[1] ? 1 : 0) || (x[2] < y[2] ? -1 : 1));
   const byProgram = {};
