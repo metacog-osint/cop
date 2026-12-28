@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.metacog-osint/cop",
+  "title": "COP, The Intelligence Company",
+  "description": "Public findings on GPS interference, outages, conflict news, hazards, shipping and forecasts.",
+  "version": "0.2.0",
+  "websiteUrl": "https://cop.theintelligence.company/",
+  "repository": {
+    "url": "https://github.com/metacog-osint/cop",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://cop.theintelligence.company/mcp"
+    }
+  ]
+}

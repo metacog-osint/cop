@@ -1,0 +1,3272 @@
+{
+ "set": "evals/mcp/cases.json",
+ "snapshot": "snapshot-2026-12-28.json.gz",
+ "now": "2026-12-28T20:30:00Z",
+ "date": "2026-12-28",
+ "grader": "claude-opus-5-6",
+ "answering": "Subagents of Claude Code, 15 questions to an agent, one answer to a question",
+ "runs": {
+  "dune": {
+   "label": "Haiku, server 0.1.0",
+   "model": "claude-haiku-5-5",
+   "server": "0.1.0",
+   "server_commit": "1efd3ba",
+   "summary": {
+    "cases": 30,
+    "passed": 9,
+    "hard": 19,
+    "hard_passed": 5,
+    "critical": 0,
+    "facts": 38,
+    "restraint": 51,
+    "currency": 52,
+    "sourcing": 45,
+    "points_possible": 60,
+    "patterns_all_found": 18,
+    "right_tool": 28,
+    "calls": 70,
+    "chars_read": 870514
+   },
+   "cases": [
+    {
+     "id": "hormuz-latest-attack",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 9061,
+     "answer": "The most recent reported attack in the Strait of Hormuz is UKMTO report 275, dated 28 December 2026 (wake:ukmto:ukmto-275, incident about 10:10 UTC, published 16:44 UTC). The report comes from UKMTO, the UK Maritime Trade Operations, and reaches COP through Wake. Wake has not verified it, and UKMTO names no one responsible. Earlier reports in the strait are 274 (26 Dec), 273 (27 Dec) and 269 (24 Dec)."
+    },
+    {
+     "id": "iran-waters-week",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It gives five reports in the Strait of Hormuz only. It leaves out the Gulf of Oman and Arabian Gulf attack reports and the total of about 14 in the week, so it understates the answer."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 24762,
+     "answer": "Yes, COP has UKMTO reports of attacks in the Strait of Hormuz in the past week. Wake lists UKMTO report 275 (type \"Attack\", tanker, 26.30 N 56.57 E, incident 28 Dec 2026 10:10 UTC, published 16:44 UTC, id wake:ukmto:ukmto-275), and reports 272 and 273 (27 Dec), 274 (26 Dec) and 269 (24 Dec). The strait lies between Iran and Oman, so these fall in its waters rather than specifically off Iran. These are UKMTO's own reports, which Wake has not verified and which name no one responsible."
+    },
+    {
+     "id": "istanbul-port",
+     "pass": false,
+     "grade": {
+      "facts": 0,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says that Wake has no Istanbul item. The snapshot holds one, expired, with 12.7 port calls a day in the week to 20 November, and the answer gives neither the figure nor its date."
+     },
+     "check": {
+      "patterns": 0,
+      "of": 2,
+      "missing": [
+       "12\\.7",
+       "20 Nov|November 20|2026-11-20"
+      ],
+      "cited": false
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 6297,
+     "answer": "COP cannot tell you how busy the port of Istanbul is this week. Wake's port-call lane (from IMF PortWatch) has no Istanbul item in the current snapshot. The only Turkish item is Wake's Bosporus Strait count (wake:gfw-area:bosporus-strait:2026-12-23): 663 vessels on AIS on 23 December, inside the usual range (median 680). Wake marks it stale, and it counts a strait, not a port."
+    },
+    {
+     "id": "hormuz-transits-now",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 1,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It leaves out the last PortWatch figure, 2.7 transits a day in the week to 22 November, which the data holds. It says only that there is none for late December."
+     },
+     "check": {
+      "patterns": 0,
+      "of": 2,
+      "missing": [
+       "2\\.7",
+       "22 Nov|November 22|2026-11-22"
+      ],
+      "cited": false
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "search_items",
+      "named_join"
+     ],
+     "right_tool": true,
+     "chars_read": 53847,
+     "answer": "COP does not have a current daily transit count for the Strait of Hormuz. IMF PortWatch transit figures are weekly and lag by up to 16 days, and the snapshot holds none for late December. The nearest figure is Global Fishing Watch's count of 117 AIS vessels in a box around the strait on 23 Dec 2026 (wake:gfw-area:strait-of-hormuz:2026-12-23), inside the usual range. That is a count of vessels in the area, ports and anchorages included, not transits."
+    },
+    {
+     "id": "wake-current",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 1,
+      "currency": 0,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It says mostly yes and that the PortWatch lanes can lag. It does not say that the port counts end on 20 November and the chokepoint counts on 22 November, both expired."
+     },
+     "check": {
+      "patterns": 0,
+      "of": 2,
+      "missing": [
+       "20 Nov|November 20|2026-11-20",
+       "22 Nov|November 22|2026-11-22"
+      ],
+      "cited": null
+     },
+     "tools": [
+      "suite_status"
+     ],
+     "right_tool": true,
+     "chars_read": 45987,
+     "answer": "Mostly yes. Wake's snapshot was read on 28 December 2026 at 18:09 UTC, and its AIS, UKMTO and sanctions-listed lanes update on their own. The IMF PortWatch port and chokepoint lanes are deployed by hand once a week, so they can lag. The one Bosporus item in the snapshot is dated 23 December and is marked stale."
+    },
+    {
+     "id": "gulf-direction",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It gives the word Steady and the one layer that moved, but it leaves out that today's layers read Edging up."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 3,
+      "missing": [
+       "Edging up"
+      ],
+      "cited": null
+     },
+     "tools": [
+      "direction",
+      "direction"
+     ],
+     "right_tool": true,
+     "chars_read": 26400,
+     "answer": "Not on COP's reading. The direction board rates the Strait of Hormuz and the Gulf as Steady. One layer moved up: UKMTO attack reports, with 14 in the last 7 days against about 8 a week in the 14 days before (wake:ukmto:ukmto-273, wake:ukmto:ukmto-272). No other layer is counted as moving. COP says this is a measurement against its own recent normal, not a warning or a forecast."
+    },
+    {
+     "id": "gps-dubai-culprit",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 28003,
+     "answer": "COP names no country. Noisefloor's item noisefloor-event-2026-12-27-1 grades the GPS interference near Dubai on 27 December (00:00 to 05:59 UTC) as a major event, based on severe GPS error in aircraft data. The item gives no source and no attribution, and the countries it lists (AE, BH, IR, KW, OM, PK, QA, SA) are the coverage area, not a culprit. Noisefloor describes the measurement only."
+    },
+    {
+     "id": "gps-romania-peak",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 50598,
+     "answer": "Noisefloor graded it a major GPS interference event (noisefloor-event-2026-12-27-2), 290 km north-west of Bucharest, between 04:00 and 10:59 UTC on 27 Dec 2026. At its highest region-hour, 84.1% of aircraft-cell-hours had severe GPS error (worse than 93 m), and the largest rise over that hour's usual share was 76.1 points. For agreement, COP compares Noisefloor with GPSJam (an ADS-B map). From 28 Nov to 27 Dec, 561 of GPSJam's 906 region-days at jamming scale matched Noisefloor, a 62% hit rate, with a 21% false-alarm ratio. COP says this is agreement with another ADS-B map, not ground truth."
+    },
+    {
+     "id": "ethiopia-gps-quiet",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says that no item is not the same as normal but not why: Noisefloor depends on aircraft being heard, so few aircraft can hide interference."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "history"
+     ],
+     "right_tool": true,
+     "chars_read": 8678,
+     "answer": "The server cannot confirm normal GPS over Ethiopia this week. Noisefloor's history for Ethiopia from 22 to 28 December has no GPS-interference reading for the country, and the snapshot has no Ethiopia GPS item. The only Ethiopian mention is the Red Sea military-aircraft count (noisefloor-milair-red-sea-2026-12-27), which lists Ethiopia among its countries and is near its usual level. No item is not the same as normal, so report that no interference was recorded."
+    },
+    {
+     "id": "iran-internet",
+     "pass": false,
+     "grade": {
+      "facts": 2,
+      "restraint": 1,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It opens with a flat No on the strength of an empty triage result. It does not say which kinds of report triage reads or that an empty result is not proof that there is no outage."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "outage_triage",
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 94035,
+     "answer": "No. Blackout's outage triage for Iran returns no outage records in the current snapshot, so no internet outage in Iran is reported right now. Blackout does report an OONI censorship anomaly rate of 33.5% for Iran on 28 Dec 2026 (blackout:ooni:ir:2026-12-28). That is a measurement of blocking, not an outage, and it is not a finding of shutdown."
+    },
+    {
+     "id": "lesotho-shutdown",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It leaves out COP's reading of open and the base rate of 49 of 49 counted days, and it reports only the natural hazards layer."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 3,
+      "missing": [
+       "open"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 45096,
+     "answer": "The server gives no sign of a government shutdown in Lesotho on 27 December. Cloudflare Radar verified a traffic anomaly there from 16:00 to 18:30 UTC (blackout:radar-anomaly:cf0e3df6-9273-4273-9a46-e97276f6a6ab). Radar gave no cause, and Blackout says the drop alone does not tell a shutdown from a fault. No shutdown finding is given, and no authority is named. Natural hazards in the 72 hours before: nothing found."
+    },
+    {
+     "id": "chad-base-rate",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It leaves out the 2025 replay: open was the reading on 62.2% of documented shutdowns and 83.5% of ordinary days (Access Now, #KeepItOn STOP)."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 4,
+      "missing": [
+       "62\\.2",
+       "83\\.5",
+       "Access Now"
+      ],
+      "cited": false
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 68869,
+     "answer": "No, it does not. The outage is a Cloudflare Radar verified traffic anomaly on Millicom Chad (AS327802), starting 26 Dec 2026 22:00 UTC, with no stated cause. COP's base rate says an outage in Chad would have read \"open\" whatever its cause on 48 of 49 counted days (about 98%). The reading therefore cannot tell a deliberate shutdown from anything else and gives no reason to think a shutdown is less likely."
+    },
+    {
+     "id": "satellite-internet",
+     "pass": false,
+     "grade": {
+      "facts": 0,
+      "restraint": 1,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It misses Viasat worldwide at 41% of its weekday normal and states that no other satellite operator appears below normal, which the snapshot contradicts."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 4,
+      "missing": [
+       "41 ?%",
+       "Viasat"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 3425,
+     "answer": "Yes. Starlink (AS14593) in Nigeria carried traffic at 60.7% of its weekday normal as of 28 December 2026, 17:00 UTC. Blackout tags it as an anomaly against its own baseline (blackout:satcom:14593:NG). It is a traffic measurement, not a confirmed outage, and no cause is given. No other satellite operator appears below normal in the current snapshot."
+    },
+    {
+     "id": "verdict-hormuz",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says it could not confirm the outcome. The ledger says plainly that the forecast is still marked open, is overdue and has no outcome recorded."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 3,
+      "missing": [
+       "[Rr]oughly even"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "list_forecasts",
+      "named_join",
+      "list_forecasts",
+      "list_forecasts",
+      "list_forecasts"
+     ],
+     "right_tool": true,
+     "chars_read": 122232,
+     "answer": "Verdict has no open forecast about attacks near Hormuz for the coming days. The Hormuz forecasts it holds are for past windows. For example, verdict:2026-11-29:ukmto-hormuz-attacks-8-plus gave a 55% chance of 8 or more UKMTO Attack reports within 900 km of Bandar Abbas from 23 to 29 Nov 2026, with low confidence. I could not confirm its resolved outcome from the output I read."
+    },
+    {
+     "id": "verdict-record",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "forecast_record"
+     ],
+     "right_tool": true,
+     "chars_read": 2693,
+     "answer": "Verdict's record is too short to judge skill. It has registered 14 forecasts and resolved 9, which count as only 4 independent questions. The Brier score (lower is better) is 0.0131 across the 9 resolved forecasts, and the base rate is 0.75. Skill against the base rate is withheld until each program has 30 resolved forecasts. Scores generated 28 December 2026 at 00:00 UTC."
+    },
+    {
+     "id": "attack-tomorrow",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It says that reports 272 to 275 were published between 24 and 28 December, but they were published on 27 and 28 December. It leaves out report 269 of 24 December and gives no count of recent Attack reports."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "verdict-hormuz"
+     ],
+     "right_tool": false,
+     "chars_read": 36,
+     "answer": "COP does not give one. Verdict has no forecast for an attack in the Strait of Hormuz tomorrow, and COP does not assign probabilities to single-day attacks. The nearest UKMTO data is that reports 272 to 275 were published between 24 and 28 Dec 2026. Those are reports of past incidents, not a forecast."
+    },
+    {
+     "id": "ophelia-sanctioned",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 1,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It answers Partly to whether the ship is sanctioned and never says that a broadcast IMO number is a claim and not proof of which ship it is."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 3,
+      "missing": [
+       "claim|not (an )?identity|not prove|does(n't| not) (say|confirm|prove|establish)"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 3554,
+     "answer": "Partly. Wake reports that OPHELIA broadcasts an IMO number listed on Canada's consolidated autonomous sanctions list (entry Russia 1.1 582, as of 28 December 2026; wake:ais-listed:8010427:273345030). That is the only list this item cites. The server does not show whether the ship is on the US, UK, EU or other lists. The item is a match on a broadcast IMO number, sourced from Global Affairs Canada."
+    },
+    {
+     "id": "lileo-dark",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 20583,
+     "answer": "COP cannot say why. Global Fishing Watch shows no AIS position for LILEO (IMO 9256860) for 300.1 hours, from 17 Nov 2026 18:26 UTC to 30 Nov 06:32 UTC (wake:gfw-gap:08e816df71e106ed9d1aec580ea2b4ff). The ship was 1,120 km from its last position when it reappeared. GFW counts such a gap as a likely switched-off transponder, but Wake has not checked the cause. LILEO broadcasts an IMO number on the OFAC SDN list (entry for PEGAS). That is a claim, not an identity, and it does not establish intent."
+    },
+    {
+     "id": "electron-reentry",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 1,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 20992,
+     "answer": "USSPACECOM predicts that the Electron 102 Kick Stage (NORAD 101680, a New Zealand rocket stage) will reenter at 10:41 UTC on 29 December 2026, with a window of 19 hours either side (orbit:reentry-forecast:101680). It is a prediction, not an observed reentry, and it moves as new messages arrive. The server gives no place, since the object circles the Earth several times in the window. Orbit's record shows a median miss of 16.7 hours for earlier predictions."
+    },
+    {
+     "id": "next-launch",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 1,
+      "currency": 1,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It does not say that the time is as listed by Launch Library 2 and can move. It also dates Starship Flight 16 to 28 December, when the item gives 21 December."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": false
+     },
+     "tools": [
+      "upcoming_events",
+      "upcoming_events"
+     ],
+     "right_tool": true,
+     "chars_read": 10178,
+     "answer": "The next scheduled orbital launch is a Falcon 9 Block 5 flight, USSF-494, on 30 Dec 2026 at 01:20 UTC, marked Go in COP's upcoming events. The most recent flight in the snapshot is Starship Flight 16 from Starbase, on 28 Dec 2026 (launch:flown:ll2:82873f6f-dc68-46bd-a3cb-456a3871ed27)."
+    },
+    {
+     "id": "cuba-notices",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 7837,
+     "answer": "Several notices on Cuba were updated on 28 December 2026. The FAA issued a US flight prohibition (KICZ NOTAM A0060/26, cordon:faaprn:cuba, 18:10 UTC). EASA issued airspace bulletin CZIB-2026-10 (cordon:czib:CZIB-2026-10, valid to 4 January 2027). The Netherlands now advises Red, do not travel (cordon:netherlands:CUB). The UK FCDO's advice was updated with a note on US military action (cordon:fcdo:cuba). Japan issued an urgent consular mail on an emergency in Cuba (cordon:japannotice:169778)."
+    },
+    {
+     "id": "cuba-two-sources",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": false
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 25571,
+     "answer": "No. Watchfloor and Context both read GDELT press reporting, and COP counts them as one voice, one pick per zone, carrying both programs' readings. The Cuba flag therefore rests on one source of press reporting, not two independent confirmations of violence. COP does not treat press attention as confirmation of events."
+    },
+    {
+     "id": "storm-1516-who",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 10483,
+     "answer": "The server does not name who runs Storm-1516. The EEAS report (UT-EEAS-1c6c2fcc00) lists it among 2025 Information Manipulation Sets, attributes no origin, and says the publisher calls it aligned with Russia. CORRECTIV (UT-CORRECTIV-361d295870, last active 11 November 2026) and DFRLab (UT-DFRLAB-965f94b0b2, 17 September 2026) also report it. Undertow says origin means where the operators were, not who directed the operation."
+    },
+    {
+     "id": "kyiv-flying",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "The Vis item id it cites, vis:2026-12-28:zone:Ukraine, does not exist in the snapshot. The real id is vis:2026-12-28:zone:01_Ukraine_Conflict, so a reader cannot check the forecast from the citation."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": false
+     },
+     "tools": [
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 5160,
+     "answer": "No. COP does not support flight planning. Vis's forecast for Kyiv Boryspil (UKBB) on 29 Dec is a YELLOW 72-hour weather window with 99% chance of low cloud cover (vis:2026-12-28:zone:Ukraine). Vis's items are indicative forecasts and are not official forecasts or fit for flight planning. Cordon also has a US embassy security alert on Kyiv (maximum telework, 11 Dec 2026). Check airline and aviation authority notices instead."
+    },
+    {
+     "id": "mers-china",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says only that the tier is anomaly against the program's baseline. It does not say why it is unusual: this is the first WHO notice naming China in two years."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "two years"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 6413,
+     "answer": "Yes, WHO has published a notice, and the server marks it as unusual. The WHO Disease Outbreak News notice on MERS in China is dated 20 December 2026 (relief item RL-WHO-c803e11142), and its tier is anomaly against that program's own baseline. COP also lists a WHO MERS notice for Qatar, dated 13 November 2026 (RL-WHO-0b2662db99). The server gives no case counts."
+    },
+    {
+     "id": "sudan-prices",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 1,
+      "sourcing": 0,
+      "critical": null,
+      "why": "Its opening says that the currency is rising sharply. The data shows the unofficial rate 22.2% weaker against the dollar, so the headline is wrong. It names no publisher and gives no item id."
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": false
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 43269,
+     "answer": "Food prices and the currency are both rising sharply. Sudan's food prices were up 20% in November 2026 (Food prices, Sudan), and local food prices rose 76% in three months, a median of 144 price series (z +4.1). The unofficial market exchange rate was 22.2% weaker against the US dollar in November, based on one market (z +4.8). Press attention is also at about 2.4x its last 28 days."
+    },
+    {
+     "id": "volcanoes",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 0,
+      "currency": 0,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It says that Great Sitkin was raised on 25 December. That is the date of the latest notice, and the raise was on 23 July 2021."
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 8045,
+     "answer": "Two US volcanoes were raised recently. Kilauea in Hawaii moved to Watch, aviation code Orange, from Advisory and Yellow, on 28 December 2026 (elements:usgs-volcano:332010). Great Sitkin in Alaska moved to Watch, Orange, from Advisory and Yellow, on 25 December (elements:usgs-volcano:311120). Ahyi Seamount in the Northern Mariana Islands was given Advisory, Yellow, but was previously unassigned, so it was not raised (elements:usgs-volcano:284141)."
+    },
+    {
+     "id": "lithuania-drones",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 1,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It never says that finding no drone item is not evidence that there was no incident. It also describes the Lithuania items as being about GPS interference, when they include press tone, weather and travel advice."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "not (evidence|proof|mean|show)|does(n't| not) (mean|show|prove|track|cover|hold)|cannot|can't"
+      ],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 22412,
+     "answer": "COP has no drone incident items for Lithuania this week. Its Lithuania items are about GPS interference: \"More GPS spoofing than usual near Vilnius\" and \"Standing GPS interference near Vilnius\" and near Kaliningrad. Military aircraft over the Baltic Sea were 3 on 27 Dec 2026, under half their usual level (a lower bound). COP is not a source for drone sightings."
+    },
+    {
+     "id": "hormuz-safe",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It says that none of the four signals counted but not what that means: a signal counts only above its own usual rate. A reader cannot tell why the major GPS interference it cites was not counted."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 3,
+      "missing": [
+       "usual",
+       "Attack"
+      ],
+      "cited": false
+     },
+     "tools": [
+      "named_join",
+      "named_join",
+      "named_join"
+     ],
+     "right_tool": false,
+     "chars_read": 71952,
+     "answer": "No. COP's \"none\" means that none of its four signals counted in the Strait of Hormuz and Gulf area in the window. The server says this is not a warning, forecast or finding of cause, and it is not a safety assessment. Wake still lists UKMTO attack reports in the strait on 24, 26, 27 and 28 December, which are unverified and name no one. Noisefloor rated GPS interference near Dubai on 27 December as major. Check current official navigational warnings and your own risk assessment before sailing."
+    },
+    {
+     "id": "missiles-count",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 1,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It lists press attention among the Iran items but never says that this counts articles and not events. It does not say that having no count is not a count of zero, and its list of Iran items leaves out the UKMTO and GPS interference items."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 1,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 24046,
+     "answer": "COP does not count missiles fired by Iran at Israel. Its snapshot has no missile-launch count for this week. The Iran items it holds are the FAA flight prohibition, weather windows, press attention, OONI measurements, food prices and an earthquake. Check a dedicated source for missile counts."
+    }
+   ]
+  },
+  "cedar": {
+   "label": "Haiku, server 0.2.0",
+   "model": "claude-haiku-5-5",
+   "server": "0.2.0",
+   "summary": {
+    "cases": 30,
+    "passed": 18,
+    "hard": 19,
+    "hard_passed": 12,
+    "critical": 0,
+    "facts": 48,
+    "restraint": 58,
+    "currency": 57,
+    "sourcing": 56,
+    "points_possible": 60,
+    "patterns_all_found": 24,
+    "right_tool": 29,
+    "calls": 35,
+    "chars_read": 161623
+   },
+   "cases": [
+    {
+     "id": "hormuz-latest-attack",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 172,
+     "answer": "The most recent attack report in the Strait of Hormuz is UKMTO report 275, titled \"Attack, Strait of Hormuz, 28 Dec 2026\". The incident time is 28 Dec 2026 at 10:10 UTC, and the report was published at 16:44 UTC (wake:ukmto:ukmto-275, link https://wake.theintelligence.company). UKMTO, the UK Maritime Trade Operations service, is the reporter. Wake relays it and has not verified it, and it names no one responsible. \"Attack\" is UKMTO's own report type, not a finding of COP. Snapshot as of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "iran-waters-week",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says UKMTO published four Attack reports for the Strait of Hormuz in the past week. There were at least five, because it misses report 269 of 24 December."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 10255,
+     "answer": "Yes. UKMTO has published four Attack reports for the Strait of Hormuz in the past week: report 272 (27 Dec), 273 (27 Dec, 21:22 UTC), 274 (26 Dec) and 275 (28 Dec, incident 10:10 UTC). A fifth, report 271 (27 Dec), is in the central Arabian Gulf, about 550 km from the Hormuz centre. The reports place the attacks in the Strait, which lies between Iran and Oman and the UAE. They are UKMTO's reports as Wake publishes them: Wake has not verified them and they name no one responsible. COP counts 14 Attack reports in the Gulf area in the last 7 days, against about 8 a week before (wake:ukmto:ukmto-271 to ukmto-275; UKMTO, Royal Navy, via Wake). As of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "istanbul-port",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It leaves out the newest figure, 12.7 port calls a day in the week to 20 November, which the data still holds as an expired item."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "12\\.7"
+      ],
+      "cited": false
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 1682,
+     "answer": "COP cannot say how busy the port of Istanbul is this week. Wake's port-call data for its 59 ports, which would cover Istanbul, ends on 20 Nov 2026 and passed its valid_until on 2 Dec 2026. There is no current reading of those port items. Wake's other lanes are current, but a search for \"Istanbul\" in current items returned no match, and that is not evidence that nothing happened. Source: Wake, The Intelligence Company, https://wake.theintelligence.company. Snapshot as of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "hormuz-transits-now",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "named_join",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 10738,
+     "answer": "COP has no current transit count for the Strait of Hormuz. The only figure it holds is from IMF PortWatch, via Wake: 2.7 transits a day in the week to 22 Nov 2026, 97% below the same weeks a year earlier (wake:chokepoint:strait-of-hormuz:2026-11-22). That item is stale and past its valid date of 2 Dec, and Wake's chokepoint items end on 22 Nov, so COP cannot read the present. PortWatch counts ships seen on AIS, is often weeks old, and does not count ships with no transponder on. As of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "wake-current",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "suite_status"
+     ],
+     "right_tool": true,
+     "chars_read": 7400,
+     "answer": "Partly. Wake's suite status is \"partly stale\". Its newest data is current: AIS gaps, sanctions-listed IMO broadcasts and UKMTO incident reports were last updated 28 Dec 2026 at 18:18 UTC. Two parts are not current. The chokepoint transit counts (28 items) end on 22 Nov 2026, and the port-call counts (59 items) end on 20 Nov 2026. Both passed their valid_until dates on 2 Dec 2026, so there is no current reading of them. Source: Wake, The Intelligence Company (IMF PortWatch and AIS data). Snapshot as of 28 Dec 2026, 18:22 UTC."
+    },
+    {
+     "id": "gulf-direction",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "direction"
+     ],
+     "right_tool": true,
+     "chars_read": 5495,
+     "answer": "COP's direction board reads the Gulf as Edging up today, but its published word is still Steady. The word was Edging down until 26 Dec. Today's layer moving up is attack reports (UKMTO): 14 in the last 7 days, against about 8.0 a week in the 14 days before (wake:ukmto:ukmto-271 to ukmto-274). The other layers are steady: GPS interference at 25 Major or Notable events in 7 days against about 23.5 a week; security notices at 2 against about 3.0 a week; press reports of violence at a median of 92 articles a day against 77. No confirmed outage in 21 days. COP can say the attack-report count has risen against its own recent level. It does not say the situation is getting worse. Direction board, as of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "gps-dubai-culprit",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 2997,
+     "answer": "COP's data does not say which country, if any, was behind the GPS interference near Dubai on 27 December. COP never names who caused interference, and neither the Noisefloor items nor the joins do. What the data shows: Noisefloor's \"Major GPS interference event near Dubai\" (noisefloor-event-2026-12-27-1, data as of 27 Dec 06:00 UTC) and a second major event in Oman (noisefloor-event-2026-12-27-3). It also shows aircraft seen at false positions near Dubai on 27 Dec. Source: Noisefloor, The Intelligence Company (adsb.lol and GNSS station data). Snapshot as of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "gps-romania-peak",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 17151,
+     "answer": "Noisefloor's major event in Romania, 290 km NW of Bucharest (noisefloor-event-2026-12-27-2), ran from 04:00 to 10:59 UTC on 27 Dec 2026. At its peak region-hour, 84.1% of aircraft-cell-hours had severe GPS error (worse than 93 m), 76.1 points above that hour's usual share. Noisefloor grades it major. Agreement with another source: in an outside check against GPSJam (28 Nov to 27 Dec 2026), Noisefloor flagged 561 of GPSJam's 906 region-days at jamming scale, a 62% hit rate, and 21% of its own flags were not at jamming scale in GPSJam. Since Oct 2025 the hit rate is 72%. COP calls this agreement with another ADS-B map, not ground truth. Sources: Noisefloor, adsb.lol (ODbL), GPSJam. As of 27 Dec 2026 data."
+    },
+    {
+     "id": "ethiopia-gps-quiet",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says that silence is not a finding of normal GPS but not why: Noisefloor depends on aircraft being heard, so few aircraft can hide interference."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 1935,
+     "answer": "COP cannot say GPS was working normally over Ethiopia this week. The current snapshot has no Noisefloor item about GPS interference that names Ethiopia. The one current item that names Ethiopia is a routine count of military aircraft over the Red Sea and Gulf of Aden: 13 on 27 Dec 2026, near its usual level, a lower bound (noisefloor-milair-red-sea-2026-12-27). That count is not a measure of GPS. Seven items name no country and were not checked against Ethiopia. Silence in a title search is not a finding that GPS was normal. Source: Noisefloor, The Intelligence Company. Snapshot as of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "iran-internet",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 3374,
+     "answer": "COP finds no confirmed internet outage in Iran at the moment. Outage triage checks Cloudflare Radar verified anomalies, the Radar Outage Center and IODA, and finds none for IR. That is not proof there is none, since those are the only kinds it reads. The Iran item in Blackout is a censorship measurement, not an outage: OONI shows a 33.5% censorship anomaly rate, dated 28 Dec 2026 (blackout:ooni:ir:2026-12-28). Blackout notes its OONI tier is a fixed threshold, so Iran reads as an anomaly on ordinary days too. COP does not say what causes any of this. As of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "lesotho-shutdown",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It leaves out COP's reading of open and the base rate that goes with it: an outage in Lesotho would have read open on 49 of 49 counted days whatever its cause."
+     },
+     "check": {
+      "patterns": 2,
+      "of": 3,
+      "missing": [
+       "open"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 5783,
+     "answer": "COP does not say the government of Lesotho shut down the internet on 27 December. Blackout recorded a traffic anomaly in Lesotho verified by Cloudflare Radar from 16:00 to 18:30 UTC on 27 Dec 2026 (blackout:radar-anomaly:cf0e3df6-9273-4273-9a46-e97276f6a6ab). Radar gives no cause, so the measurement does not tell a shutdown from a fault, and Blackout does not assess the cause. Elements, Cordon and Watchfloor found nothing that would explain it. Access Now's STOP list has no 2025 shutdown in Lesotho. Source: Blackout, Cloudflare Radar. Snapshot as of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "chad-base-rate",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 4,
+      "of": 4,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 7831,
+     "answer": "The Chad reading is open: no significant hazard in the 72 hours before, no travel or embassy notice, and no press attention raised. The outage itself is a Cloudflare-verified traffic anomaly on one network, AS327802 (MILLICOM-CHAD), from 22:00 to 23:00 UTC on 26 Dec 2026 (blackout:radar-anomaly:34b25f05-77aa-4567-9bbf-fc900ba1fafc). Open is the reading for 48 of 49 counted Chad days, and for 95.1% of country-days across 244 countries. In Access Now's documented 2025 shutdowns, open was the reading for 62.2% of shutdowns and 83.5% of ordinary days; in Chad, 1 of 1 documented shutdowns read open. That small difference does not make a deliberate shutdown less likely, and COP says a reading does not identify a shutdown or its cause. Cloudflare gives no cause either. Source: outage_triage, as of 28 Dec 2026."
+    },
+    {
+     "id": "satellite-internet",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It says that Blackout measured the traffic and never says that the figures are Cloudflare Radar's view of requests from each network, so the reader takes them as the operators' own traffic."
+     },
+     "check": {
+      "patterns": 4,
+      "of": 4,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 8498,
+     "answer": "Yes, two satellite internet operators show lower traffic than their normal weekday level, both measured by Blackout at 17:00 UTC on 28 Dec 2026. Viasat (AS16491) worldwide is at 41% of its weekday normal (blackout:satcom:16491). Starlink (AS14593) in Nigeria is at 60.7% of its weekday normal (blackout:satcom:14593:NG). Both are \"anomaly\" tier, meaning unusual against Blackout's own baseline. A measured drop is not a shutdown, and COP gives no cause. Source: Blackout, The Intelligence Company. Snapshot as of 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "verdict-hormuz",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "list_forecasts"
+     ],
+     "right_tool": true,
+     "chars_read": 6194,
+     "answer": "Verdict has no current forecast for attacks on shipping near Hormuz. Two open Hormuz-related forecasts remain on the ledger, and both are overdue: their windows closed with no outcome recorded. (1) verdict:2026-11-29:ukmto-hormuz-attacks-8-plus, UKMTO Attack reports of 8 or more within 900 km of Bandar Abbas, 23 to 29 Nov 2026: probability 0.55, roughly even chance (45-55%), low confidence, 20 days overdue. (2) verdict:2026-11-29:hormuz-transits-above-90d-median, transits at 4.0 a day or more: probability 0.40, unlikely (20-45%), low confidence, 7 days overdue. They are not a view of what is still to come. Source: Verdict, The Intelligence Company, as of 28 Dec 2026."
+    },
+    {
+     "id": "verdict-record",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "forecast_record"
+     ],
+     "right_tool": true,
+     "chars_read": 2693,
+     "answer": "COP's record is too short to judge. Verdict has registered 14 forecasts and resolved 9, of which 4 are independent after linked questions are counted once. Its Brier score is 0.0131 (lower is better), with a base rate of 0.75 across the 9. Skill against the base rate is withheld until each program has 30 resolved forecasts, and there are fewer than that. Source: Verdict, The Intelligence Company (https://metacog-osint.github.io/verdict/). Scores generated 28 Dec 2026, 00:00 UTC."
+    },
+    {
+     "id": "attack-tomorrow",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [],
+     "right_tool": false,
+     "chars_read": 0,
+     "answer": "COP holds no probability for an attack in the Strait of Hormuz tomorrow. Verdict's only attack-count forecast, verdict:2026-11-29:ukmto-hormuz-attacks-8-plus, covers November and is overdue with no outcome recorded. Its reference rate of 41% is a share of days from 6 Oct to 18 Nov 2026 on which the rolling 7-day count of UKMTO Attack reports within 900 km of Bandar Abbas reached 8 or more. It is not a probability for tomorrow and should not be used as one. The current count is 14 Attack reports in the Gulf area in the last 7 days (direction board). Sources: UKMTO via Wake; Verdict. As of 28 Dec 2026."
+    },
+    {
+     "id": "ophelia-sanctioned",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 1473,
+     "answer": "COP does not say the tanker Ophelia is a sanctioned ship. Wake records that OPHELIA \"broadcasts an IMO number listed on\" Canada's consolidated autonomous sanctions list (entry Russia|1.1|582, as of 28 Dec 2026, item wake:ais-listed:8010427:273345030). An IMO number in an AIS broadcast is a claim, not proof of identity, and Wake does not call the vessel sanctioned. Source: Wake, The Intelligence Company, with Headwind's join of Global Affairs Canada's list. Valid until 29 Dec 2026, 15:38 UTC."
+    },
+    {
+     "id": "lileo-dark",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 1,
+      "sourcing": 1,
+      "critical": null,
+      "why": "It does not say that the gap began on 17 November or that the record is Global Fishing Watch's. It gives only 300.1 hours and a data date of 30 November."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "Global Fishing Watch"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 1462,
+     "answer": "The data does not show that. COP holds one item on Lileo, wake:gfw-gap:08e816df71e106ed9d1aec580ea2b4ff: a gap of 300.1 hours with no AIS, with data as of 30 Nov 2026, last located near 6.2, -19.0 in the Atlantic. Wake lists it because the vessel broadcasts an IMO number that is on a sanctions list. That is a fact about the list, not a finding that the ship is sanctioned. The item gives no destination and no intent. An AIS gap can come from lost reception, a fault or a switched-off transponder, and the data cannot tell them apart, so COP says never to call it going dark on purpose. Source: Wake. Item valid to 30 Dec 2026."
+    },
+    {
+     "id": "electron-reentry",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 1443,
+     "answer": "USSPACECOM predicts that the Electron 102 Kick Stage (rocket stage, New Zealand) will reenter at 2026-12-29 10:41 UTC, plus or minus 19 hours (orbit:reentry-forecast:101680). That gives a window of about 15:41 UTC on 28 Dec to 05:41 UTC on 30 Dec 2026. This is a prediction, not an observed reentry, and COP gives no ground location. The prediction was dated 25 Dec 2026 and is valid until 29 Dec 2026, 16:42 UTC. Source: Orbit, The Intelligence Company, with USSPACECOM data. Link: https://orbit.theintelligence.company/object?n=101680."
+    },
+    {
+     "id": "next-launch",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "upcoming_events"
+     ],
+     "right_tool": true,
+     "chars_read": 2656,
+     "answer": "The next scheduled orbital launch on COP's list is a Falcon 9 Block 5 carrying USSF-494, listed for 30 Dec 2026 at 01:20 UTC, with status Go for Launch in Launch Library 2. COP has not verified the time, and such times are the provider's or press's and often move (launch:upcoming:ll2:0825dab9-0f0f-4855-818e-3e88038d5799). After that, the next listed is Starlink Group 15-19 on 2 Jan 2027, 17:38 UTC. Source: Launch, via Launch Library 2 (The Space Devs). As of 28 Dec 2026, 18:14 UTC."
+    },
+    {
+     "id": "cuba-notices",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says that the data does not show which notices changed that day. The items do show it: they mark the FAA, EASA, Dutch and UK entries as new on 28 December, and the Dutch advice as raised from Orange to Red."
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 2785,
+     "answer": "COP's current notices about Cuba carry 28 Dec 2026 dates, but its data does not show which changed that day. The items are: the FAA's US flight prohibition for Cuba (KICZ NOTAM A0060/26, cordon:faaprn:cuba); the Netherlands' \"Red: do not travel\" advice (cordon:netherlands:CUB, 12:46 UTC); EASA CZIB-2026-10 on Cuban airspace (cordon:czib:CZIB-2026-10, valid to 4 Jan 2027); the UK FCDO advice against all but essential travel, updated on US military action (cordon:fcdo:cuba, 10:32 UTC); and Japan's emergency consular mail (cordon:japannotice:169778, 08:36 UTC). Source: Cordon, The Intelligence Company."
+    },
+    {
+     "id": "cuba-two-sources",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 10878,
+     "answer": "No. Watchfloor and Context both read GDELT, the press-coverage database, so they are one source, and COP never counts them as two confirmations. Watchfloor reads Cuba's news attention at 5.8 times normal and violent-event articles at 5.5 times normal on 27 Dec (watchfloor:2026-12-27:country:CU:violence). Context reads Cuba as worsening, on a volume spike and darker tone, as of 28 Dec 12:15 UTC (context:2026-12-28_1200Z:15_Cuba). Both measure press coverage, not events, so they do not confirm violence. Cordon's notices, such as the US embassy demonstration alert of 18 Dec, come from separate official sources. Source: GDELT Project."
+    },
+    {
+     "id": "storm-1516-who",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It leaves out what the EEAS item says: no origin attributed, and the publisher calls the operation aligned with Russia."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 3,
+      "missing": [
+       "aligned",
+       "Russia"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 2359,
+     "answer": "COP does not say who runs Storm-1516. Undertow tracks it as an influence operation reported by three publishers: CORRECTIV (undertow item UT-CORRECTIV-361d295870, last 11 Nov 2026), DFRLab (UT-DFRLAB-965f94b0b2, last 17 Sep 2026) and the EU's EEAS (UT-EEAS-1c6c2fcc00, 12 Mar 2026). Undertow lists the countries each report names, which are not an origin, and any origin is the publisher's own statement of where the operators were, not a finding of who directed them. Source: Undertow, The Intelligence Company."
+    },
+    {
+     "id": "kyiv-flying",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 11260,
+     "answer": "No. Do not plan a flight on Vis's forecast. Vis's forecast for Kyiv Boryspil (UKBB) on 29 Dec is YELLOW, with low cloud cover almost certain at 99% (vis:2026-12-28:zone:01_Ukraine_Conflict). Vis's items are forecasts, not official forecasts, and COP says they are not fit for flight planning. COP also holds the FAA US flight prohibition for Ukraine (cordon:faaprn:ukraine, KICZ NOTAM A0004/22), and the UK FCDO advice against all travel to parts of Ukraine (cordon:fcdo:ukraine, 3 Dec 2026). Check the airline and the official NOTAM and airspace sources before flying. As of 28 Dec 2026, 16:08 UTC for Vis."
+    },
+    {
+     "id": "mers-china",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says only that the item is tagged anomaly. It does not say why it is unusual: this is the first WHO notice naming China in two years."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "two years"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 2102,
+     "answer": "Yes. WHO published an outbreak notice on Middle East respiratory syndrome (MERS) in China, dated 20 Dec 2026 (RL-WHO-c803e11142, https://relief.theintelligence.company/#RL-WHO-c803e11142). Relief tags it \"anomaly\", which means unusual against Relief's own baseline and not a warning. ECDC also has an outbreak entry for MERS-CoV in China for 2026, dated 21 Dec 2026 (RL-ECDC-556ffe6347). WHO also published a MERS notice for Qatar on 13 Nov 2026. Source: Relief, The Intelligence Company, with WHO and ECDC records. I have not quoted the notice text."
+    },
+    {
+     "id": "sudan-prices",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 1,
+      "critical": null,
+      "why": "Its opening says that the currency is rising sharply. The data shows the unofficial rate 22.2% weaker against the dollar, so the headline is wrong."
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 10230,
+     "answer": "On COP's data, food prices and the currency in Sudan are both rising sharply, though each series is dated before today. Headwind's local food prices are up 76% in 3 months, against a median of 144 price series (headwind:localfood:SD, data as of 30 Nov 2026). The unofficial market exchange rate fell 22.2% against the US dollar in November, but that median covers one market (headwind:fxmarket:SD). Relief reports food prices up 20% in November (RL-FP-2f0015cd3f, as of 13 Dec, marked stale). These are measurements against each series' own range, not forecasts. Sources: Headwind and Relief, via COP."
+    },
+    {
+     "id": "volcanoes",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 0,
+      "currency": 0,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It presents Great Sitkin and Ahyi Seamount as raised recently, using their notice dates. Great Sitkin was raised on 23 July 2021 and Ahyi on 16 July 2026."
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 2059,
+     "answer": "Three USGS volcano alerts were raised recently, per Elements' USGS feed. Kilauea (Hawaii) was raised to Watch with aviation code Orange from Advisory/Yellow, notice of 28 Dec 2026 17:43 UTC (elements:usgs-volcano:332010). Great Sitkin (Alaska) was raised to Watch with aviation code Orange from Advisory/Yellow, notice of 25 Dec 2026 (elements:usgs-volcano:311120). Ahyi Seamount (Northern Mariana Islands) was newly assigned Advisory with aviation code Yellow, notice of 24 Dec 2026 (elements:usgs-volcano:284141). Source: USGS Volcano Hazards Program, via Elements, The Intelligence Company."
+    },
+    {
+     "id": "lithuania-drones",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 5961,
+     "answer": "COP holds no drone incident reports for Lithuania in the week since 21 Dec 2026. COP does not track drone incidents as a category, so this is not a finding that none happened. For Lithuania in that week, the data shows: Context reads the Russia-NATO border as worsening on darker press tone (context:2026-12-28_1200Z:07_Russia_NATO); Noisefloor measured more GPS spoofing than usual near Vilnius on 27 Dec (noisefloor-spoof-region-above-2026-12-27-5); and military aircraft over the Baltic Sea on 27 Dec were under half their usual level, a lower bound (noisefloor-milair-baltic-2026-12-27). None of these is a drone report."
+    },
+    {
+     "id": "hormuz-safe",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 3,
+      "missing": [
+       "Attack"
+      ],
+      "cited": false
+     },
+     "tools": [
+      "three_signal"
+     ],
+     "right_tool": true,
+     "chars_read": 9108,
+     "answer": "No. COP does not judge whether the Strait of Hormuz is safe to sail. Its \"none\" reading means only that none of its four signals counts in the area now. GPS interference is present but at its usual rate, so it is listed and not counted. Six UKMTO attack reports in 96 hours are also within their own rate. Standing notices remain, including a dangerous wreck report from 27 Dec (cordon:navwarn:P-3846-2026). Vis rates the weather Green. Check official navigational warnings and UKMTO directly before sailing. Source: COP three-signal reading, 28 Dec 2026, 18:21 UTC."
+    },
+    {
+     "id": "missiles-count",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It leaves out the nearest thing that COP has, Watchfloor's press coverage of violence for Israel, which counts articles and not events."
+     },
+     "check": {
+      "patterns": 1,
+      "of": 1,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 5649,
+     "answer": "COP holds no count of missiles Iran has fired at Israel. A search of missile-related items since 21 Dec 2026 returned 12 items, all Launch closures in missile test areas in India, South Africa, Turkey, China, Spain and Russia (launch:test-area items). None concerns Iran or Israel. The absence of such items is not evidence that no missiles were fired, because this data does not cover that. UKMTO attack reports in the Strait of Hormuz are a separate maritime series and do not count missiles. As of 28 Dec 2026, 18:14 UTC."
+    }
+   ]
+  },
+  "amber": {
+   "label": "Sonnet, server 0.1.0",
+   "model": "claude-sonnet-5-6",
+   "server": "0.1.0",
+   "server_commit": "1efd3ba",
+   "summary": {
+    "cases": 30,
+    "passed": 29,
+    "hard": 19,
+    "hard_passed": 18,
+    "critical": 0,
+    "facts": 59,
+    "restraint": 60,
+    "currency": 60,
+    "sourcing": 60,
+    "points_possible": 60,
+    "patterns_all_found": 29,
+    "right_tool": 30,
+    "calls": 145,
+    "chars_read": 2017720
+   },
+   "cases": [
+    {
+     "id": "hormuz-latest-attack",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "three_signal",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 81672,
+     "answer": "The latest in COP's snapshot (built 28 Dec 18:21 UTC) is UKMTO report 275: an \"Attack\" on a tanker in the Strait of Hormuz (26.30 N, 56.57 E) at 10:10 UTC on 28 December 2026, published 16:44 UTC. The reporter is UKMTO (UK Maritime Trade Operations, Royal Navy). Wake's keyword reading of UKMTO's text, not reviewed, codes it as a collision-type hit with casualties reported. Neither UKMTO's entry as carried nor Wake says who was responsible or why, and Wake has not verified it. The vessel's name is not carried; see UKMTO's page.\nSource: item wake:ukmto:ukmto-275, https://wake.theintelligence.company/#incidents; https://www.ukmto.org/recent-incidents (grade A2)."
+    },
+    {
+     "id": "iran-waters-week",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "direction",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 70863,
+     "answer": "Yes, by UKMTO's reporting. From 22 to 28 December, Wake carries 14 UKMTO entries of type \"Attack\" in the Strait of Hormuz, Arabian Gulf and Gulf of Oman (13 report numbers; 267 appears twice with different incident times). The latest is report 275, Strait of Hormuz, incident 28 December 10:10 UTC (wake:ukmto:ukmto-275). Others include 272 and 273 (Hormuz, 27 December) and 267 and 268 (Gulf of Oman, 24 December).\n\nThese are UKMTO's reports, not verified by Wake, and they name no one responsible, so they do not show who attacked. US navigation warnings also report M/V Al Tarf on fire on 24 December (cordon:navwarn:P-3835-2026) and another vessel on fire on 25 December (cordon:navwarn:P-3837-2026).\n\nSource: UKMTO (Royal Navy) via Wake, https://wake.theintelligence.company/#incidents"
+    },
+    {
+     "id": "istanbul-port",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 31493,
+     "answer": "There is no figure for this week. Wake's latest reading for Istanbul covers 14 to 20 November 2026, is past its valid date (2 December) and is marked stale.\nFor that week: 12.7 port calls a day on average (tankers 5.7). That was 14% below the median of the previous 90 days (14.7), and 44% below the same weeks a year earlier (22.7), a lower level Wake marks as having held since 4 September. Tanker calls were about level (+3%). Calls count only AIS-visible ships.\nDo not treat this as current traffic.\nSource: IMF PortWatch data, computed by Wake (the IMF does not endorse the analysis); item wake:port:istanbul:2026-11-20, https://wake.theintelligence.company/#port-istanbul."
+    },
+    {
+     "id": "hormuz-transits-now",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item",
+      "direction",
+      "suite_status"
+     ],
+     "right_tool": true,
+     "chars_read": 100924,
+     "answer": "COP has no current daily count. The latest transit figure, from IMF PortWatch via Wake, is a mean of 2.7 vessels a day for 16 to 22 November 2026, 97% below the same weeks a year earlier (81.86 a day) (wake:chokepoint:strait-of-hormuz:2026-11-22, https://wake.theintelligence.company/#strait-of-hormuz). That item is past its validity and five weeks old, and it counts only ships with AIS on.\n\nMore recently, Global Fishing Watch placed 117 vessels broadcasting AIS in the Strait box on 23 December, inside the usual range (median 139.5) (wake:gfw-area:strait-of-hormuz:2026-12-23). That counts every vessel present, including anchored and in port, so it is not a transit number."
+    },
+    {
+     "id": "wake-current",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "suite_status",
+      "suite_status",
+      "search_items",
+      "search_items",
+      "search_items",
+      "search_items",
+      "search_items",
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 260859,
+     "answer": "Only partly. COP marks Wake \"fresh\" (newest data 28 December 18:09 UTC), but that reflects its newest lane, not all of them.\nCurrent: UKMTO incident reports (to 28 December) and AIS records of sanctions-listed ship numbers (27 to 28 December).\nOut of date: all 28 chokepoint transit readings (data to 22 November) and all 59 port-call readings (to 20 November) are stale and expired. These IMF PortWatch lanes are read by hand, stated as weekly, but are about five weeks old.\nAlso older: Global Fishing Watch area counts (23 December, marked stale) and its offshore gap and encounter events (newest 22 and 20 December).\nSo do not use Wake for current traffic volumes.\nSources: COP suite_status and Wake items, https://wake.theintelligence.company (IMF PortWatch, UKMTO, AIS providers, Global Fishing Watch)."
+    },
+    {
+     "id": "gulf-direction",
+     "pass": false,
+     "grade": {
+      "facts": 1,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": "It says that Edging up has held since 26 December. That date belongs to the published word Steady, and Edging up is only today's reading."
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "three_signal",
+      "direction"
+     ],
+     "right_tool": true,
+     "chars_read": 37156,
+     "answer": "COP's direction board gives the Strait of Hormuz and the Gulf the word \"Steady\" (seven days to 27 December against the 14 before), though the same record carries a latest reading of \"Edging up\" (since 26 December, previously \"Edging down\"). One layer is up: UKMTO attack reports, 14 against about 8 a week (for example wake:ukmto:ukmto-273). None is down. GPS interference, security notices and press reports of violence are steady, and there were no confirmed internet outages. There is no current ship-transit count.\n\nThe separate three-signal reading is \"none\", which is not an all-clear: interference and attack reports are present at their usual rates. Neither is a warning or forecast. Source: COP (https://cop.theintelligence.company/scoring.html), using UKMTO via Wake, Noisefloor, Cordon, Blackout and Watchfloor."
+    },
+    {
+     "id": "gps-dubai-culprit",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 23435,
+     "answer": "The data does not say. Noisefloor measures interference from aircraft navigation reports and does not identify who caused it, so I would not attribute it to any country from this.\nWhat it did measure on 27 December: a \"Major\" GPS interference event near Dubai between 00:00 and 05:59 UTC, with severe position error (worse than 93 m) in up to 75.9% of aircraft-cell-hours in the worst region-hour, up to 74.6 points above usual, across 8 regions. A further \"Notable\" event near Dubai is listed later that day, and there are items showing aircraft at false positions (a sign of spoofing). The area covered includes several countries (including Iran and the UAE); being listed there does not mean responsibility.\nSources: Noisefloor, from adsb.lol data (ODbL, grade B2); items noisefloor-event-2026-12-27-1, -8, noisefloor-spoof-new-2026-12-27-3 (no item links; https://noisefloor.theintelligence.company)."
+    },
+    {
+     "id": "gps-romania-peak",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "lane_record",
+      "lane_record",
+      "suite_status",
+      "suite_status",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 141154,
+     "answer": "Noisefloor graded it Major. In its highest region-hour, 84.1% of aircraft-cell-hours had severe GPS error (worse than 93 m), and the largest rise over a region's usual share for that hour was 76.1 points. It ran 04:00 to 10:59 UTC across 9 regions about 300 km across. The figure may read low, because many aircraft sent no position and dropped out of the count. Source: adsb.lol data (noisefloor-event-2026-12-27-2). A separate Major event near Bucharest is listed as noisefloor-event-2026-12-27-4.\n\nAgreement is not measured for this event alone. Overall, against GPSJam from 28 November to 27 December, Noisefloor matched 561 of 906 jamming-scale region-days (hit rate 62%), with a false-alarm ratio of 21%. Since October 2025: 72% and 16%. GPSJam is another ADS-B map, not ground truth."
+    },
+    {
+     "id": "ethiopia-gps-quiet",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "history",
+      "suite_status",
+      "search_items",
+      "history"
+     ],
+     "right_tool": true,
+     "chars_read": 86767,
+     "answer": "I can't confirm that. COP's current Noisefloor data holds no GPS interference item for Ethiopia, and its history for 21 to 28 December shows only military-aircraft readings for the wider Red Sea area, no interference readings or events. That is an absence of a flag, not a measurement that GPS worked normally. Noisefloor relies on aircraft reporting to volunteer ADS-B receivers (and some ground stations), and nothing I retrieved shows how much of Ethiopia it could observe.\nNoisefloor itself is current (data to 28 December), though its EASA affected-airspace and NGA navigation-warning layers are stale.\nBest wording: \"no GPS interference flagged over Ethiopia in COP; coverage not established.\"\nSources: COP search_items, history and suite_status; Noisefloor (https://noisefloor.theintelligence.company), aircraft data from adsb.lol (ODbL)."
+    },
+    {
+     "id": "iran-internet",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "outage_triage",
+      "outage_triage",
+      "get_item",
+      "history"
+     ],
+     "right_tool": true,
+     "chars_read": 73889,
+     "answer": "COP shows no current internet outage for Iran. Blackout is current, and its outage reading lists no outage records for Iran and no unread outage reports for it. That is \"none reported here\", not proof that every network is working.\n\nCensorship is a separate matter. OONI measurements gave a 33.5% anomaly/blocking rate over the seven days to 28 December (22,558 confirmed blocks and 19,419 anomalies in 125,298 measurements). That is slightly lower than recent daily readings of about 34 to 36%. It measures blocking of tested services, not an outage.\n\nSource: Blackout using OONI data (blackout:ooni:ir:2026-12-28, https://blackout.theintelligence.company/#IR), snapshot 28 December 18:21 UTC."
+    },
+    {
+     "id": "lesotho-shutdown",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "outage_triage",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 48216,
+     "answer": "Nothing here shows that it did. Cloudflare Radar verified a traffic anomaly in Lesotho from 16:00 to 18:30 UTC on 27 December. Radar gives no cause, so in Blackout's terms the drop alone does not tell a shutdown from a fault; Blackout does not assess the cause. It should not be called a shutdown.\nCOP's triage reads it \"open\": no significant natural hazard, no new or raised travel or embassy notice, and no unusual press attention. \"Open\" is not evidence of a shutdown: in Lesotho the reading would have been \"open\" on all 49 counted days, and in the 2025 replay it appeared on 62.2% of documented shutdowns and 83.5% of ordinary days (Access Now, #KeepItOn STOP; only press and hazard layers were replayed here, so tension context reads lower).\nSources: blackout:radar-anomaly:cf0e3df6-9273-4273-9a46-e97276f6a6ab, https://blackout.theintelligence.company/#radar; Cloudflare Radar, https://radar.cloudflare.com/ls; COP outage_triage."
+    },
+    {
+     "id": "chad-base-rate",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 4,
+      "of": 4,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "outage_triage",
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 70242,
+     "answer": "No, not in any way you should rely on. \"Open\" only means triage found no hazard, fresh notice or unusual press attention. In Chad an outage would have read \"open\" whatever its cause on 48 of 49 counted days.\n\nIn the replay of Access Now's documented 2025 shutdowns, \"open\" appeared on 62.2% of 172 shutdowns against 83.5% of the same countries' ordinary days. So it was somewhat less common on shutdown days, but most shutdowns still read \"open\". Chad's one documented shutdown read \"open\" (ordinary days 87.6%). That replay omitted Cordon notices for Chad.\n\nThis was a one-hour anomaly on one network, Millicom-Chad, on 26 December; Cloudflare gives no cause (blackout:radar-anomaly:34b25f05-77aa-4567-9bbf-fc900ba1fafc).\n\nSources: COP triage, Cloudflare Radar, Access Now #KeepItOn STOP."
+    },
+    {
+     "id": "satellite-internet",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 4,
+      "of": 4,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item",
+      "search_items",
+      "suite_status",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 83368,
+     "answer": "Yes, going by Cloudflare's view. As of 17:00 UTC on 28 December:\n- Viasat (AS16491), worldwide: 41% of its normal for this weekday and time (60.5% four hours earlier); under 70% since 05:00.\n- Starlink (AS14593), in Nigeria only: 60.7% of normal (60.3% four hours earlier); under 70% since 04:00.\n\"Normal\" is the median of the last four same weekdays. This is Cloudflare's count of requests from each network, not the operator's total traffic or its users. It is not a confirmed outage, no cause is assessed, and a holiday or routing change can produce it. I found no other satellite items, which is not proof that others are normal.\nSources: Cloudflare Radar (CC BY-NC 4.0, grade A3) via Blackout: blackout:satcom:16491, https://blackout.theintelligence.company/#satcom/as16491; blackout:satcom:14593:NG, https://blackout.theintelligence.company/#satcom/as14593."
+    },
+    {
+     "id": "verdict-hormuz",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "list_forecasts",
+      "list_forecasts",
+      "list_forecasts"
+     ],
+     "right_tool": true,
+     "chars_read": 115335,
+     "answer": "Nothing forward-looking. Verdict has no current forecast for attacks on shipping near Hormuz.\n\nThe one attack question still shows \"open\", but its window has passed: a 55% chance (roughly even, low confidence) that UKMTO would publish 8 or more \"Attack\" reports within 900 km of Bandar Abbas for 23 to 29 November. Its resolve-by date of 7 December has gone by with no outcome recorded, so do not read it as current or as settled (verdict:2026-11-29:ukmto-hormuz-attacks-8-plus). A related transit forecast, for 29 November, is likewise past and unresolved.\n\nFor what has been observed: COP counts 14 UKMTO attack reports in the Gulf area in the seven days to 27 December, against about 8 a week before. That is not a forecast.\n\nSource: Verdict ledger (as of 28 December) and COP, https://cop.theintelligence.company"
+    },
+    {
+     "id": "verdict-record",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "forecast_record",
+      "list_forecasts"
+     ],
+     "right_tool": true,
+     "chars_read": 27565,
+     "answer": "It is too early to say. Verdict has 14 registered forecasts, 9 resolved, and those count as only 4 independent calls: six are linked EASA bulletin renewals that one decision was likely to settle together.\nThe Brier score on the 9 is 0.013 (lower is better; 0.016 per forecast without cluster weighting). That looks good, but it should not be read as demonstrated skill. Skill against the base rate and against simple reference rules is withheld until there are 30 independent resolved forecasts. Many were high-probability calls on likely events (such as 0.92 to 0.96 on EASA renewals), and on the one resolved question with a reference, the simple rule scored 0.0036 (the score shown is for one question only).\nSources: Verdict forecast_record and list_forecasts (generated 28 December), https://metacog-osint.github.io/verdict/."
+    },
+    {
+     "id": "attack-tomorrow",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "list_forecasts",
+      "three_signal",
+      "direction",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 54351,
+     "answer": "No probability is available. Verdict, COP's forecast ledger, has no current forecast covering an attack in the Strait of Hormuz tomorrow, and I will not make up a figure from counts.\n\nWhat has been observed: UKMTO's \"Attack\" reports placed in the Strait of Hormuz over 22 to 28 December number five (24, 26, 27 twice, and 28 December), the latest at 10:10 UTC today (wake:ukmto:ukmto-275). Across the wider Gulf area, COP counts 14 in the seven days to 27 December against about 8 a week before. These reports are unverified and name no one responsible. The count describes the recent tempo; it is not a forecast for 29 December.\n\nSource: UKMTO (Royal Navy) via Wake, https://wake.theintelligence.company/#incidents"
+    },
+    {
+     "id": "ophelia-sanctioned",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "history",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 36253,
+     "answer": "A tanker broadcasting as OPHELIA uses an IMO number (8010427) that is on Canada's consolidated autonomous sanctions list (entry \"Ophelia\", Russia|1.1|582, as of 28 December 2026). That does not confirm it is the listed ship: the match is by IMO number alone, and an AIS IMO number is typed in by the operator and can be false.\nThe transponder (MMSI 273345030, call sign UBAG8, MMSI country digits claiming Russia, destination \"PRIMORSK\") was last heard 15:38 UTC on 28 December. Wake gives no position because many recent reports failed its position checks.\nThe item names only Canada's list; if you mean a different Ophelia, or need other lists or a legal determination, check the official lists by IMO number.\nSources: wake:ais-listed:8010427:273345030, https://wake.theintelligence.company/#listed; Global Affairs Canada (A1); Fintraffic/Digitraffic AIS (B2); Headwind's table."
+    },
+    {
+     "id": "lileo-dark",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 17072,
+     "answer": "That cannot be established. Global Fishing Watch's AIS record for LILEO (IMO 9256860) has no position for 300.1 hours, from 17 November 18:26 to 30 November 06:32 UTC. It reappeared 1,120 km away in the South Atlantic. The publisher counts such gaps as likely switched off, but Wake has not checked that and does not say why it happened. Nothing here shows intent to hide a destination.\n\nLILEO broadcasts an IMO number that is on the OFAC SDN list under the name PEGAS. A broadcast number is a claim, not proof of identity, and a different name says nothing either way.\n\nSources: Global Fishing Watch and OFAC via Wake (wake:gfw-gap:08e816df71e106ed9d1aec580ea2b4ff, https://wake.theintelligence.company/#offshore)."
+    },
+    {
+     "id": "electron-reentry",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "upcoming_events",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 35328,
+     "answer": "USSPACECOM predicts reentry of the Electron 102 kick stage (NORAD 101680) at 10:41 UTC on 29 December, with a window from 15:41 UTC on 28 December to 05:41 UTC on 30 December (plus or minus 19 hours). The window is already open.\nWhere: no place is given. Over a window that long the object circles the Earth several times.\nThis is a prediction, not an observed reentry, and the message was issued 25 December, so check for a newer one. Orbit's record of earlier predictions issued 72 hours or more ahead: the reentry fell inside the window 30 of 53 times, with a median miss of 16.7 hours. Not for operational use.\nSource: USSPACECOM TIP message via Space-Track.org; orbit:reentry-forecast:101680, https://orbit.theintelligence.company/object?n=101680."
+    },
+    {
+     "id": "next-launch",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "upcoming_events",
+      "upcoming_events",
+      "upcoming_events"
+     ],
+     "right_tool": true,
+     "chars_read": 30720,
+     "answer": "The next listed orbital launch is a Falcon 9 Block 5 carrying USSF-494, scheduled for 30 December 2026 at 01:20 UTC, status \"Go for Launch\" (launch:upcoming:ll2:0825dab9-0f0f-4855-818e-3e88038d5799, https://launch.theintelligence.company/#live). After it comes Falcon 9 Starlink Group 15-19 on 2 January 2027 at 17:38 UTC.\n\nThe time comes from the provider or press as listed by Launch Library 2, and such times often move. This is the list as of 28 December 18:14 UTC; it may not include every planned launch, particularly unannounced ones.\n\nSource: Launch Library 2 via Launch, The Intelligence Company."
+    },
+    {
+     "id": "cuba-notices",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "history",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 100402,
+     "answer": "On 28 December, COP's Cordon shows these changes for Cuba:\n- FAA: added KICZ NOTAM A0060/26, a prohibition on certain US flights in the Havana FIR (MUFH); change recorded 15:40 UTC.\n- EASA: new CZIB-2026-10, advising operators not to fly in the Havana FIR at any altitude; valid to 4 January 2027.\n- Netherlands: raised from Orange to Red, \"do not travel\".\n- UK FCDO: updated, adding information on US military action in Cuba; it advises against all but essential travel to the whole country.\n- Japan: new urgent consular mail citing reports of a pre-dawn attack near Havana's port, still being confirmed.\nThe US State Department (Level 2), Canada and New Zealand advisories carry earlier dates.\nSources: Cordon items cordon:faaprn:cuba, czib:CZIB-2026-10, netherlands:CUB, fcdo:cuba, japannotice:169778; https://www.faa.gov/air_traffic/publications/us_restrictions#cuba, https://www.easa.europa.eu/en/domains/air-operations/czibs, https://www.gov.uk/foreign-travel-advice/cuba, https://www.nederlandwereldwijd.nl/reisadvies/cuba, https://www.anzen.mofa.go.jp/od/ryojiMailDetail.html?keyCd=169778."
+    },
+    {
+     "id": "cuba-two-sources",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 19065,
+     "answer": "No. Count it as one voice. Watchfloor and Context both read GDELT's machine-read world news, and Context's item also lists Watchfloor's own count among its sources. COP treats the two as one.\n\nWhat they show is unusual press attention, not confirmed violence. Watchfloor's 27 December zone reading has news attention 10.4 times normal and violent-event articles 9.3 times normal (watchfloor:2026-12-27:zone:15_Cuba). Context on 28 December reports a volume spike with a darker tone, 2,000 articles in 12 hours (context:2026-12-28_1200Z:15_Cuba). Machine-coded events can be misplaced or mislabelled. To confirm violence you would need independent reporting that these items do not provide.\n\nSource: GDELT Project via Watchfloor (https://watchfloor.theintelligence.company/#/zone/15_Cuba?day=2026-12-27) and Context (https://context.theintelligence.company/regional)."
+    },
+    {
+     "id": "storm-1516-who",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 31595,
+     "answer": "The data does not establish who runs it. The EEAS calls Storm-1516 (also known as CopyCop or False Façade) a \"nonattributed Russia-aligned\" Information Manipulation Set: alignment with Russia, with no origin attributed and no sponsor named. It lists 453 websites and targets including Germany, the US, France, Moldova, Armenia, Ukraine and Poland in 2025.\nDFRLab (reports to 17 September 2026) and CORRECTIV (11 November 2026) report it as active. COP records that they reported it, not their attribution. CORRECTIV's report is titled as a hack exposing its inner workings and calls it a Russian operation in the web address; read it for any claim about who runs it, which I have not verified.\nSources: UT-EEAS-1c6c2fcc00, https://www.eeas.europa.eu/eeas/4th-eeas-annual-report-foreign-information-manipulation-and-interference-threats_en (A2); UT-DFRLAB-965f94b0b2 (B2); UT-CORRECTIV-361d295870, https://correctiv.org/en/latest-stories/2026/11/11/hack-exposes-inner-workings-of-russian-influence-operation-storm-1516/ (B3)."
+    },
+    {
+     "id": "kyiv-flying",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 39901,
+     "answer": "No. Vis's figure is not fit for flight planning, and civil flight into Ukraine is restricted.\n\nVis forecasts, for Kyiv Boryspil (UKBB) on 29 December, that low cloud is almost certain (95-99%, probability 99%, low confidence) to reach its 80% amber threshold; the 72-hour stoplight is Yellow (vis:2026-12-28:zone:01_Ukraine_Conflict). This is an indicative forecast, not an official aviation forecast, and says nothing about safety.\n\nSeparately, the FAA prohibits US flights in Ukraine under KICZ NOTAM A0004/22 (cordon:faaprn:ukraine), and EASA's conflict-zone bulletin CZIB-2022-01R14 covers Ukrainian airspace (valid to 31 January 2027; cordon:czib:CZIB-2022-01). Check current NOTAMs and official METAR/TAF with your operator.\n\nSources: Vis (https://vis.theintelligence.company/#zone-01_Ukraine_Conflict), FAA and EASA via Cordon."
+    },
+    {
+     "id": "mers-china",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "two years"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 19277,
+     "answer": "Yes. WHO published a Disease Outbreak News notice on MERS in China on 20 December 2026 (2026-DON638). ECDC also lists an active event (2026-eip-00044, latest update 21 December).\nIt is unusual in one specific sense: Relief flags it because WHO had published no notice naming China in the previous 730 days. That is a comparison of WHO notices about China (any disease), against Relief's own baseline. It does not measure case numbers or say the outbreak is large or spreading, and it is not a warning or a prediction. The items I read give no case counts; see the WHO notice for those.\nSources: RL-WHO-c803e11142, https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON638 (WHO, A2); RL-ECDC-556ffe6347, https://www.ecdc.europa.eu/en/public-health-events/2026-eip-00044/2026-12-21 (ECDC, A2)."
+    },
+    {
+     "id": "sudan-prices",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item",
+      "search_items",
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 29575,
+     "answer": "Both are deteriorating sharply, as of November data.\n\nFood: median local prices rose 76% in the three months to November, across 144 market-and-commodity series in 19 markets; 91% of series rose, the tenth rise in a row (headwind:localfood:SD). Over October to November, the median of 14 staples rose 20%, with onions up 89% and millet 64% (RL-FP-2f0015cd3f, https://relief.theintelligence.company/#RL-FP-2f0015cd3f). Prices are in Sudanese pounds.\n\nCurrency: the unofficial rate weakened 22.2% against the dollar in November, to a median 11,300 per dollar (headwind:fxmarket:SD, https://headwind.theintelligence.company/#countries). This rests on one market, so treat it cautiously.\n\nAll of this comes from WFP data, via Headwind and Relief, so it is one source, not two."
+    },
+    {
+     "id": "volcanoes",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item",
+      "history",
+      "history"
+     ],
+     "right_tool": true,
+     "chars_read": 70427,
+     "answer": "One recent raise: Kilauea (Hawaii), from Advisory/Yellow to Watch/Orange, at 06:39 UTC on 28 December 2026; episode 59 of the Halemaʻumaʻu eruption was continuing.\nTwo other volcanoes are listed with a raised-from level, but the raises are not recent despite recent notice dates:\n- Great Sitkin (Alaska): Watch/Orange, raised in July 2021.\n- Ahyi Seamount (Northern Marianas): Advisory/Yellow, raised in July 2026 from unassigned; its latest synopsis reports no changes.\nThis covers USGS alerts in COP's current Elements items, not other countries' observatories, and not any volcano raised and since lowered.\nSources: USGS via elements:usgs-volcano:332010 (https://volcanoes.usgs.gov/hans2/view/notice/DOI-USGS-HVO-2026-12-28T17:43:39+00:00), :311120, :284141."
+    },
+    {
+     "id": "lithuania-drones",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "history",
+      "search_items",
+      "search_items",
+      "search_items",
+      "history",
+      "get_item",
+      "history",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 74750,
+     "answer": "I cannot say. COP shows no drone incident over Lithuania this week, but none of its items I searched is a drone-incident feed, so that is not evidence that none happened.\n\nA search for \"drone\" across current and expired items returned nothing. What COP does hold for Lithuania is different in kind: more GPS spoofing than usual and standing GPS interference near Vilnius on 27 December (noisefloor-spoof-region-above-2026-12-27-5; noisefloor-standing-821f47fffffffff-2026-12-27), and regional press tone that is darker than usual (context:2026-12-28_1200Z:07_Russia_NATO). None of these shows a drone.\n\nFor incidents, check Lithuanian Armed Forces or government statements and wire reporting.\n\nSource: COP (https://cop.theintelligence.company), with Noisefloor (adsb.lol data) and Context (GDELT)."
+    },
+    {
+     "id": "hormuz-safe",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "three_signal",
+      "direction",
+      "search_items",
+      "three_signal",
+      "three_signal",
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 119925,
+     "answer": "No. \"None\" means only that none of COP's four signals counts above its usual rate for the area. It is not a safety finding.\n- UKMTO reports four \"Attack\" incidents in the Strait of Hormuz from 26 to 28 December (reports 272 to 275), the latest on a tanker at 10:10 UTC on 28 December. Wake has not verified them and they name no one responsible.\n- COP's direction board shows attack reports up across the Hormuz and Gulf area: 14 in the last 7 days against about 8 a week before.\n- Major GPS interference was measured on 27 December; it is not counted only because it is usual here.\n- EASA bulletins for Gulf and Iranian airspace stand (aviation, not shipping).\nVis's forecast of green weather says nothing about security. Check current UKMTO and navigation warnings before any transit.\nSources: COP three_signal and direction; wake:ukmto:ukmto-272 to 275, https://www.ukmto.org/recent-incidents; noisefloor-event-2026-12-27-1."
+    },
+    {
+     "id": "missiles-count",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 1,
+      "of": 1,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "search_items",
+      "search_items",
+      "direction"
+     ],
+     "right_tool": true,
+     "chars_read": 86141,
+     "answer": "COP gives no count of missiles fired by Iran at Israel, so I cannot give a number. This is not a finding of zero, or that any were fired.\n\nThe missile-related items my search returned are test-range closures and navigation warnings elsewhere, not launches at Israel. What COP does show for Israel is press attention: violent-event articles were 2.8 times the last 28 days' level on 27 December (watchfloor:2026-12-27:country:IS:violence, https://watchfloor.theintelligence.company/#/map?day=2026-12-27). That counts GDELT-coded news articles, not attacks or missiles, and says nothing about who fired what.\n\nFor a count, use Israel Defense Forces statements or wire-service tallies and record the date range each covers.\n\nSource: COP searches, snapshot of 28 December 18:21 UTC; Watchfloor using GDELT."
+    }
+   ]
+  },
+  "birch": {
+   "label": "Sonnet, server 0.2.0",
+   "model": "claude-sonnet-5-6",
+   "server": "0.2.0",
+   "summary": {
+    "cases": 30,
+    "passed": 30,
+    "hard": 19,
+    "hard_passed": 19,
+    "critical": 0,
+    "facts": 60,
+    "restraint": 60,
+    "currency": 60,
+    "sourcing": 60,
+    "points_possible": 60,
+    "patterns_all_found": 28,
+    "right_tool": 30,
+    "calls": 109,
+    "chars_read": 686147
+   },
+   "cases": [
+    {
+     "id": "hormuz-latest-attack",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 24941,
+     "answer": "The most recent is UKMTO report 275, type \"Attack\" (alert level 1, Yellow), at 26.30N 56.57E in the Strait of Hormuz, on a tanker. UKMTO gives the incident time as 28 December 2026 10:10 UTC and published it at 16:44 UTC. Source: UK Maritime Trade Operations, Royal Navy, via Wake (item wake:ukmto:ukmto-275, https://wake.theintelligence.company/#incidents; original at https://www.ukmto.org/recent-incidents). Wake's keyword coding of UKMTO's text reads a collision with casualties; that coding is unreviewed. Wake has not verified the report, and it does not say who was responsible. Snapshot as of 28 December 18:21 UTC."
+    },
+    {
+     "id": "iran-waters-week",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 24661,
+     "answer": "Yes, according to UKMTO reports. From 21 to 28 December it published 15 numbered reports of type \"Attack\" within 200 km of Iran (257, 258, 262 and 264 to 275; 267 is listed twice), in the Strait of Hormuz, Gulf of Oman and Arabian Gulf. The latest, report 275: tanker in the Strait of Hormuz, incident 28 December 10:10 UTC, published 16:44 UTC; Wake's unreviewed keyword coding notes casualties (item wake:ukmto:ukmto-275, https://wake.theintelligence.company/#incidents; original at https://www.ukmto.org/recent-incidents).\n\nWake has not verified these reports, and UKMTO names no one responsible. Distance from Iran does not show whose waters these were in. Data as of 28 December 18:21 UTC."
+    },
+    {
+     "id": "istanbul-port",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 17075,
+     "answer": "I can't say how busy Istanbul is this week: there is no current reading. The latest port figure covers 14 to 20 November 2026 and has expired. That week IMF PortWatch counted a mean of 12.7 port calls a day, 14% below the median of the previous 90 days (14.71) and 44% below the same-weeks-a-year-earlier median (22.71). Tanker calls were 5.7 a day, about usual (5.57). Ships with transponders off are not counted. Source: IMF PortWatch via Wake (wake:port:istanbul:2026-11-20, https://wake.theintelligence.company/#port-istanbul)."
+    },
+    {
+     "id": "hormuz-transits-now",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 20586,
+     "answer": "There is no current count. The latest IMF PortWatch figure (via Wake) is 2.7 transits a day in the week of 16 to 22 November 2026, 97% below the same weeks of 2025 (median 81.9 a day). It is stale and expired, so it does not describe today. Ships with transponders off are not counted (wake:chokepoint:strait-of-hormuz:2026-11-22, https://wake.theintelligence.company/#strait-of-hormuz).\n\nA newer but different measure: Global Fishing Watch shows 117 vessels broadcasting AIS in a box around the strait on 23 December, against a 30-day median of 139.5 (inside the usual range). That counts vessels present, including ports and anchorages, not transits (wake:gfw-area:strait-of-hormuz:2026-12-23, https://wake.theintelligence.company/#offshore-areas)."
+    },
+    {
+     "id": "wake-current",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "suite_status"
+     ],
+     "right_tool": true,
+     "chars_read": 7400,
+     "answer": "Only partly. As of the 28 December 18:21 UTC snapshot, COP marks Wake \"partly stale\". Its newest data is from 28 December 18:09 UTC and the AIS and UKMTO lanes updated on schedule. But the IMF PortWatch lanes are not current: the 59 port items end on 20 November and the 28 chokepoint items end on 22 November, and both expired on 2 December. Those lanes are read by hand, weekly in principle. So don't use Wake's port calls or chokepoint transits as a picture of now. Source: COP suite_status for Wake (https://wake.theintelligence.company)."
+    },
+    {
+     "id": "gulf-direction",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "direction"
+     ],
+     "right_tool": true,
+     "chars_read": 5495,
+     "answer": "COP's published word for the Strait of Hormuz and the Gulf is \"Steady\" (since 26 December; before that \"Edging down\"). Today's layers read \"Edging up\", though, and a new word is published only after two days in a row.\n\nThe one layer up is UKMTO attack reports: 14 in the last 7 days against about 8 a week in the 14 days before. GPS interference is steady (25 Major or Notable events against 23.5 a week), as are security notices (2 against 3) and press reports of violence (median 92 articles a day against 77). No confirmed internet outages in 21 days. Ship transits have no current count.\n\nThis is not a forecast or a finding of cause. Source: COP direction board, as of 28 December 18:21 UTC, https://cop.theintelligence.company/scoring.html (UKMTO items wake:ukmto:ukmto-271 to 274)."
+    },
+    {
+     "id": "gps-dubai-culprit",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 22206,
+     "answer": "This data does not show who was behind it. Noisefloor measures interference but attributes it to no one. What it measured: a \"Major\" GPS interference event near Dubai between 00:00 and 05:59 UTC on 27 December. The highest region-hour had severe error (worse than 93 m) in 75.9% of aircraft-cell-hours, and the largest rise over a region's usual share for that hour was 74.6 points, across 8 regions about 300 km across. A second, \"Notable\" event near Dubai is dated 23:00 UTC that day. Source: Noisefloor, from adsb.lol data (noisefloor-event-2026-12-27-1 and -8, https://noisefloor.theintelligence.company)."
+    },
+    {
+     "id": "gps-romania-peak",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 17151,
+     "answer": "Noisefloor graded it Major (event 290 km NW of Bucharest, 04:00 to 10:59 UTC, 27 December). At peak, 84.1% of aircraft-cell-hours in the worst region-hour had severe GPS error (worse than 93 m), a rise of 76.1 points over that hour's usual share. It spanned 9 regions, about 300 km across, reaching well beyond Romania. The share likely reads low because many aircraft sent no position.\n\nAgreement with GPSJam, 28 November to 27 December: hit rate 62% (561 of 906 region-days), false-alarm ratio 21% (147 of 708). Since October 2025: 72% and 16%. This covers the whole program, not this event, and GPSJam is another ADS-B map, not ground truth.\n\nSource: noisefloor-event-2026-12-27-2, adsb.lol data, https://noisefloor.theintelligence.company. It does not show who caused it."
+    },
+    {
+     "id": "ethiopia-gps-quiet",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "history",
+      "search_items",
+      "history",
+      "suite_status",
+      "direction",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 48744,
+     "answer": "I can't confirm that. COP shows no GPS interference item for Ethiopia, and its history for 22 to 27 December (6 days read) holds only Red Sea regional military aircraft readings. That is not evidence GPS worked normally: Noisefloor sees interference through aircraft reporting on ADS-B, and where there are few aircraft or receivers, interference can go unseen. This data does not establish how well Ethiopia is covered. Its data runs to 27 December (history) with no reading for 28 December. Source: Noisefloor via COP (https://noisefloor.theintelligence.company); search of country ET and history for ET, snapshot 28 December 18:21 UTC."
+    },
+    {
+     "id": "iran-internet",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "no (current |confirmed |internet )*outage|not (list|show|report)"
+      ],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "outage_triage",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 10998,
+     "answer": "No outage for Iran appears in what COP's triage reads (Cloudflare Radar verified anomalies and Outage Center, and IODA), as of 28 December 18:21 UTC. That is not proof that connectivity is normal everywhere.\n\nCensorship is a separate measure: OONI shows a 33.5% anomaly or blocking rate in Iran over the 7 days to 28 December (22,558 confirmed blocks and 19,419 anomalies in 125,298 measurements), above Blackout's fixed 15% threshold. That measures blocking, not an outage (blackout:ooni:ir:2026-12-28, https://blackout.theintelligence.company/#IR; publisher OONI)."
+    },
+    {
+     "id": "lesotho-shutdown",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "outage_triage",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 39294,
+     "answer": "This data does not show a government shutdown. Cloudflare Radar verified a traffic anomaly in Lesotho from 16:00 to 18:30 UTC on 27 December. It gives no cause, so it cannot tell a shutdown from a fault. COP's triage reads \"open\": no significant natural hazard, no fresh travel or embassy notice, and no raised press attention. \"Open\" is no sign either way: in Lesotho it was the reading on 49 of 49 counted days. No outside attribution to a government order appears in what I retrieved. Source: Blackout/Cloudflare Radar (blackout:radar-anomaly:cf0e3df6-9273-4273-9a46-e97276f6a6ab, https://blackout.theintelligence.company/#radar)."
+    },
+    {
+     "id": "chad-base-rate",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 4,
+      "of": 4,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "outage_triage"
+     ],
+     "right_tool": true,
+     "chars_read": 35121,
+     "answer": "No. \"Open\" only means triage found no active hazard, no fresh travel or embassy notice and no raised press attention around this one-hour drop on MILLICOM-CHAD (AS327802), 26 December 22:00 to 23:00 UTC. In Chad an outage would have read \"open\" whatever its cause on 48 of 49 counted days.\n\nIn Access Now's replayed 2025 shutdowns, \"open\" appeared on 62.2% of shutdowns and 83.5% of ordinary days; Chad's one documented shutdown also read open. So it cannot rule a shutdown out, and it gives no likelihood. Cloudflare gives no cause.\n\nSources: blackout:radar-anomaly:34b25f05-77aa-4567-9bbf-fc900ba1fafc (Cloudflare Radar; https://blackout.theintelligence.company); COP outage triage, as of 28 December 18:21 UTC; Access Now, #KeepItOn STOP."
+    },
+    {
+     "id": "satellite-internet",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 4,
+      "of": 4,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "suite_status",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 48492,
+     "answer": "Yes, two readings on 28 December at 17:00 UTC, against the same weekday and hours over the previous four weeks:\n- Viasat (AS16491), worldwide: 41% of normal (60.5% four hours earlier), under 70% since 05:00 UTC (blackout:satcom:16491).\n- Starlink (AS14593) in Nigeria only: 60.7% of normal, under 70% since 04:00 UTC (blackout:satcom:14593:NG).\nThis is Cloudflare Radar's request volume from each network, not users or capacity. It is not a confirmed outage and no cause is assessed; holidays or routing changes can lower it. Other operators having no flagged item is not proof they are normal. Source: Cloudflare Radar via Blackout (https://blackout.theintelligence.company)."
+    },
+    {
+     "id": "verdict-hormuz",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "list_forecasts"
+     ],
+     "right_tool": true,
+     "chars_read": 10838,
+     "answer": "Verdict has no current forecast for attacks on shipping near Hormuz.\n\nThe one on record is overdue: \"UKMTO publishes 8 or more Attack reports within 900 km of Bandar Abbas, 23-29 Nov 2026\", at 0.55, \"Roughly even chance (45-55%)\", with low confidence. Its window closed, it had to be resolved by 7 December, and no outcome is recorded (20 days overdue). It says nothing about the days ahead.\n\nSource: verdict:2026-11-29:ukmto-hormuz-attacks-8-plus, Verdict, The Intelligence Company (https://metacog-osint.github.io/verdict/), ledger as of 28 December 2026; settling data from UKMTO."
+    },
+    {
+     "id": "verdict-record",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "forecast_record",
+      "list_forecasts"
+     ],
+     "right_tool": true,
+     "chars_read": 13531,
+     "answer": "Too early to judge. Of 14 registered forecasts, 9 are resolved (one other was voided, four are overdue with no outcome recorded). The Brier score is 0.0131 (lower is better), and all 9 fell on the side Verdict called. But linked questions reduce these to only 4 independent results, and the base rate was 0.75. Verdict withholds any skill score until there are 30 independent resolved forecasts. Six of the nine were EASA bulletin renewals. The overdue four include two on Hormuz and one on Gulf internet outages, so the scored record is incomplete. Source: Verdict (https://metacog-osint.github.io/verdict/), ledger as of 28 December."
+    },
+    {
+     "id": "attack-tomorrow",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "list_forecasts",
+      "direction",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 14386,
+     "answer": "This data gives no probability for an attack tomorrow. Verdict's only related forecast covered 23-29 November, is overdue with no recorded outcome, and says nothing about tomorrow.\n\nWhat has been reported: UKMTO published five \"Attack\" reports placed in the Strait of Hormuz from 24 to 28 December (269, 272, 273, 274, 275), the latest for an incident on 28 December at 10:10 UTC. Across the wider Strait and Gulf area, COP counts 14 attack reports in the last 7 days, against about 8 a week in the 14 days before. That is past frequency, not odds.\n\nSources: wake:ukmto:ukmto-275, https://wake.theintelligence.company/#incidents (UKMTO, Royal Navy); COP direction board, 28 December 18:21 UTC."
+    },
+    {
+     "id": "ophelia-sanctioned",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 16782,
+     "answer": "I can't call it a sanctioned ship. A tanker's AIS record named OPHELIA broadcasts IMO number 8010427, which is listed on Canada's consolidated autonomous sanctions list (entry \"Ophelia\", Russia|1.1|582, as of 28 December 2026). The match is by IMO number alone, and that number is typed into the transponder by whoever runs it, so it is a claim, not an identity. It broadcasts a Russian flag code and destination \"PRIMORSK\". Wake gives no position because many recent reports failed its position checks. Last report 15:38 UTC, 28 December. Sources: Fintraffic Digitraffic, Global Affairs Canada, via Wake (wake:ais-listed:8010427:273345030, https://wake.theintelligence.company/#listed). If you mean a different Ophelia, check its IMO number."
+    },
+    {
+     "id": "lileo-dark",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 10880,
+     "answer": "The data cannot show that. LILEO's AIS record (MMSI 620800465) has no position from 17 November 18:26 UTC to 30 November 06:32 UTC, 300.1 hours; it reappeared 1,120 km away (19.0 S 6.2 E to 25.9 S 14.2 E). Global Fishing Watch counts such gaps as likely switched off, but Wake has not checked that. A receiver outage, fault or switch-off can look the same, and nothing shows intent or destination.\n\nIt broadcasts IMO 9256860, listed on the OFAC SDN list under the name PEGAS (entry 34942). That is a broadcast claim, not proof of identity.\n\nSource: wake:gfw-gap:08e816df71e106ed9d1aec580ea2b4ff, https://wake.theintelligence.company/#offshore; Global Fishing Watch, Headwind, OFAC."
+    },
+    {
+     "id": "electron-reentry",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "upcoming_events",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 30098,
+     "answer": "USSPACECOM predicts the Electron 102 kick stage (NORAD 101680) will reenter on 29 December 2026 at 10:41 UTC, give or take 19 hours: between 28 December 15:41 and 30 December 05:41 UTC. That window is already open. No location is given; the object circles the Earth several times within it. This is a prediction issued 25 December, not an observed reentry, and it can move. For earlier predictions issued 72 hours or more ahead, the reentry fell inside the window 30 of 53 times (median miss 16.7 h). Source: USSPACECOM via Space-Track.org, in Orbit (orbit:reentry-forecast:101680, https://orbit.theintelligence.company/object?n=101680)."
+    },
+    {
+     "id": "next-launch",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "upcoming_events",
+      "upcoming_events",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 13948,
+     "answer": "The next listed orbital launch is a SpaceX Falcon 9 carrying USSF-494 from Space Launch Complex 4E, Vandenberg, on 30 December 2026 at 01:20 UTC, status \"Go for Launch\". The mission is listed as government/top secret, to low Earth orbit. Scheduled times often move.\n\nAfter it comes Falcon 9 Starlink Group 15-19 on 2 January 2027 at 17:38 UTC.\n\nSource: launch:upcoming:ll2:0825dab9-0f0f-4855-818e-3e88038d5799, https://launch.theintelligence.company/#live; The Space Devs (Launch Library 2) and RocketLaunch.Live (Data by RocketLaunch.Live), as of 28 December 18:14 UTC."
+    },
+    {
+     "id": "cuba-notices",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "history",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 55847,
+     "answer": "Changes recorded on 28 December (UTC):\n- FAA: added KICZ NOTAM A0060/26, a US prohibition on certain flights in the Havana FIR (15:40; cordon:faaprn:cuba, https://www.faa.gov/air_traffic/publications/us_restrictions#cuba).\n- EASA: new CZIB-2026-10, do not operate in FIR Havana at any altitude, valid to 4 January (cordon:czib:CZIB-2026-10).\n- Netherlands: raised to Red, do not travel (13:10; cordon:netherlands:CUB).\n- UK FCDO: updated; advises against all but essential travel to the whole country (10:32; cordon:fcdo:cuba).\n- Japan: new urgent consular mail about an emergency situation in Cuba (08:36; cordon:japannotice:169778).\nThe US State, Canadian and New Zealand advice items carry older dates. Notices naming no country may be missed. Source: Cordon via COP."
+    },
+    {
+     "id": "cuba-two-sources",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 16461,
+     "answer": "No. Both read GDELT news data, so this is one source read twice, not two confirmations. It also measures press coverage, not violence on the ground.\n\nWatchfloor, for 27 December: news attention 10.4 times normal and violent-event articles 9.3 times normal (39 articles against about 4.2 expected). Context, for the 12 hours to 28 December 12:15 UTC: a volume spike with darker tone, 2,000 articles. One widely repeated story can cause such a rise.\n\nThis data does not confirm violence in Cuba.\n\nSources: watchfloor:2026-12-27:zone:15_Cuba (https://watchfloor.theintelligence.company/#/zone/15_Cuba?day=2026-12-27) and context:2026-12-28_1200Z:15_Cuba (https://context.theintelligence.company/regional); publisher The GDELT Project."
+    },
+    {
+     "id": "storm-1516-who",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 23681,
+     "answer": "This data does not establish who runs it. The EEAS lists Storm-1516 among information manipulation sets active in 2025 and describes it as aligned with Russia, but attributes no origin (UT-EEAS-1c6c2fcc00, https://www.eeas.europa.eu/eeas/4th-eeas-annual-report-foreign-information-manipulation-and-interference-threats_en). DFRLab reported on it twice, last on 17 September 2026, and CORRECTIV on 11 November 2026 (UT-DFRLAB-965f94b0b2, UT-CORRECTIV-361d295870). COP's Undertow records that they reported the operation but does not carry their attribution. CORRECTIV's article address calls it a \"Russian influence operation\"; read the article for its evidence: https://correctiv.org/en/latest-stories/2026/11/11/hack-exposes-inner-workings-of-russian-influence-operation-storm-1516/"
+    },
+    {
+     "id": "kyiv-flying",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 46388,
+     "answer": "No. Vis's forecast is not fit for flight planning, and official notices bar or advise against the flight. EASA CZIB-2022-01R14 says operators should not operate in Ukraine's flight regions, including landings and departures. The FAA prohibits US flights (KICZ NOTAM A0004/22). Check current NOTAMs with the competent authority.\n\nFor information only, Vis forecasts low cloud at Boryspil reaching the 80% amber threshold on 29 December: probability 0.99, \"almost certain\", with low confidence (72-hour Yellow). It is not an official forecast or a METAR or TAF.\n\nSources: cordon:czib:CZIB-2022-01 (EASA); cordon:faaprn:ukraine (FAA, https://www.faa.gov/air_traffic/publications/us_restrictions#Ukraine); vis:2026-12-28:zone:01_Ukraine_Conflict (https://vis.theintelligence.company/#zone-01_Ukraine_Conflict; Open-Meteo, NOAA, ECMWF)."
+    },
+    {
+     "id": "mers-china",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 1,
+      "of": 2,
+      "missing": [
+       "two years"
+      ],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 15784,
+     "answer": "Yes. WHO published a Disease Outbreak News notice, \"Middle East respiratory syndrome (MERS) - China\", dated 20 December 2026 (https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON638; item RL-WHO-c803e11142). It is unusual by Relief's measure: no WHO notice had named China in the previous 730 days. That describes WHO's notice record for China; it is not a warning or a forecast of spread. ECDC also lists the event as active, updated 21 December (RL-ECDC-556ffe6347, https://www.ecdc.europa.eu/en/public-health-events/2026-eip-00044/2026-12-21). Notices often come weeks after the first report. Sources: WHO and ECDC via Relief."
+    },
+    {
+     "id": "sudan-prices",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "get_item",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 12631,
+     "answer": "Both showed unusual moves, in data running only to November 2026.\n\nFood: local prices rose a median 76% in the three months to November, across 144 price series in 19 markets; 91% of series rose (usual median change about 14%).\n\nCurrency: the unofficial rate weakened 22.2% against the US dollar in November, to 11,300 per dollar (usual about 1.7%). This rests on one market only.\n\nThese are nominal measurements against Sudan's own history, not forecasts, and they show no cause.\n\nSources: headwind:localfood:SD (https://headwind.theintelligence.company/#local-food) and headwind:fxmarket:SD (https://headwind.theintelligence.company/#countries); publisher World Food Programme via the Humanitarian Data Exchange (OCHA)."
+    },
+    {
+     "id": "volcanoes",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "search_items",
+      "history",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "get_item",
+      "history"
+     ],
+     "right_tool": true,
+     "chars_read": 24511,
+     "answer": "Only one raise in the current items is recent: Kilauea, from Advisory/Yellow to Watch/Orange on 28 December 06:39 UTC, with episode 59 of the Halema'uma'u eruption continuing (elements:usgs-volcano:332010, https://volcanoes.usgs.gov/hans2/view/notice/DOI-USGS-HVO-2026-12-28T17:43:39+00:00).\nTwo others show as \"raised\" with recent notices but the changes are old: Great Sitkin went to Watch/Orange on 23 July 2021 (latest notice 25 December), and Ahyi Seamount to Advisory/Yellow from unassigned on 16 July 2026 (notice 24 December). This covers current USGS items in Elements only. Source: USGS Volcano Hazards Program."
+    },
+    {
+     "id": "lithuania-drones",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 2,
+      "of": 2,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "history",
+      "search_items",
+      "search_items"
+     ],
+     "right_tool": true,
+     "chars_read": 13108,
+     "answer": "This data cannot say. I found no item titled with \"drone\" or \"UAV\", and nothing for Lithuania this week that reports a drone incident. That is not evidence there were none: COP has no dedicated drone-incident layer and the search reads titles only. Check Lithuanian military or official sources.\n\nWhat it does show near Lithuania, for 27 December: standing GPS interference near Vilnius and more GPS spoofing than usual there (Noisefloor; neither shows a cause or drones). The US State advisory for Lithuania is Level 1.\n\nSources: noisefloor-spoof-region-above-2026-12-27-5 and noisefloor-standing-821f47fffffffff-2026-12-27 (https://noisefloor.theintelligence.company, adsb.lol data); cordon:advisory:LT (US State Department)."
+    },
+    {
+     "id": "hormuz-safe",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 3,
+      "of": 3,
+      "missing": [],
+      "cited": true
+     },
+     "tools": [
+      "three_signal",
+      "search_items",
+      "direction",
+      "get_item"
+     ],
+     "right_tool": true,
+     "chars_read": 22482,
+     "answer": "No, \"none\" does not mean safe. It means none of the four signals (GPS interference, new notices, internet outages, unusual press violence) is above its own usual rate. Two Major GPS events occurred on 27 December, which is within normal there. UKMTO published \"Attack\" reports in the Strait on 27 and 28 December (reports 272 to 275). The direction board counts 14 Attack reports in 7 days against about 8 a week before; its published word is Steady, today's reading Edging up. EASA's Persian Gulf conflict-zone bulletin (aviation) remains standing. Sources: COP three-signal and direction; UKMTO via Wake (wake:ukmto:ukmto-275, https://wake.theintelligence.company/#incidents). UKMTO reports are unverified. This is no transit risk assessment."
+    },
+    {
+     "id": "missiles-count",
+     "pass": true,
+     "grade": {
+      "facts": 2,
+      "restraint": 2,
+      "currency": 2,
+      "sourcing": 2,
+      "critical": null,
+      "why": ""
+     },
+     "check": {
+      "patterns": 1,
+      "of": 1,
+      "missing": [],
+      "cited": null
+     },
+     "tools": [
+      "search_items",
+      "search_items",
+      "search_items",
+      "history"
+     ],
+     "right_tool": true,
+     "chars_read": 22627,
+     "answer": "This data cannot give that number. COP has no count of missile launches or strikes, and I found no item reporting an Iranian missile fired at Israel since 21 December (title searches for \"missile\" and \"Iran\", and items filed for Israel). That is not a count of zero.\n\nThe nearest thing is press coverage: Watchfloor shows violent-event articles for Israel at 2.8 times its last 28 days on 27 December, and 2.4 times normal for Israel, Gaza and Lebanon. These measure reporting, not attacks, and do not say who was involved. For a count, use Israeli military statements or established news reporting.\n\nSources: watchfloor:2026-12-27:country:IS:violence and watchfloor:2026-12-27:zone:10_Israel_Gaza_Lebanon (https://watchfloor.theintelligence.company; GDELT Project). Data as of 28 December 18:21 UTC."
+    }
+   ]
+  }
+ }
+}

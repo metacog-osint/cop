@@ -1,23 +1,57 @@
 # COP
 
-The Intelligence Company's common operational picture: every program's latest findings on one map, at
-https://cop.theintelligence.company.
+COP puts the latest findings of The Intelligence Company's public monitoring programs on one map, from GPS interference
+and internet outages to conflict news, shipping and natural hazards, and lets an AI assistant query them.
 
-Copyright © 2026 Thomas Brummer, The Intelligence Company. COP's code is licensed under the GNU Affero General
-Public License v3.0 (`LICENSE`). Third-party files keep their own licences, and the data shown on the site keeps its
-sources' terms; both are listed in `NOTICE`.
+[![Today's card from COP: a map with numbered picks and a list of what each one found](https://cop.theintelligence.company/data/card.png)](https://cop.theintelligence.company/)
 
-**For AI agents:** COP's MCP server is at https://cop.theintelligence.company/mcp (read-only, public, no sign-in;
-MCP protocol 2026-07-28 and 2025-era clients). In Claude Code:
-`claude mcp add --transport http cop https://cop.theintelligence.company/mcp`. Thirteen tools: `suite_status`,
-`search_items`, `get_item`, `top_picks`, `outage_triage`, `list_forecasts`, `forecast_record`, `upcoming_events`,
-`three_signal`, `direction`, `lane_record`, `history`, `named_join` (a named join by its id from `config/joins.json`; `three_signal` and `outage_triage` stay as its aliases).
-Every tool result carries `data_gaps`, naming any program that is stale or absent and any COP file that was not built,
-so a missing domain is never read as "nothing found". Four prompts (`weekly_gulf_call`, `outage_check`, `place_brief`,
-`what_changed_today`) and three resources (the voice rule, a glossary, live source health).
+**See it live:** https://cop.theintelligence.company/
 
-**Access is keyless:** no API key, account, OAuth or sign-in, for the MCP server or the JSON files behind it. Those
-files are described in OpenAPI 3.1 at https://cop.theintelligence.company/openapi.json.
+**Connect Claude Code to it:**
+
+```
+claude mcp add --transport http cop https://cop.theintelligence.company/mcp
+```
+
+No API key, account or sign-in is needed, for the map, the MCP server or the JSON files behind them.
+
+## What you can ask
+
+- What is the most recent reported attack on a ship in the Strait of Hormuz, and who reported it?
+- Which countries have an internet outage now, and what else was going on there at that hour?
+- Is Wake's shipping data up to date?
+- How have Verdict's forecasts scored so far?
+
+Every answer can be traced: each item has an id, a link, a date and its publishers. The tools also say what they do not
+know. A result names any program whose data is old or missing, and it gives no cause or culprit that the source does not
+give.
+
+## The MCP server
+
+The server is at https://cop.theintelligence.company/mcp. It is read-only, it calls no AI model, and it works with
+clients of MCP protocol 2026-07-28 and of the 2025 versions. Results are brief by default, and `detail: "full"` gives
+every field.
+
+| Tool | What it gives |
+|---|---|
+| `search_items`, `get_item` | Items by word, country, program or date, and one item in full with its sources |
+| `top_picks` | The day's strongest measured anomalies, at most five |
+| `suite_status` | How fresh each program's data is, and which parts are old |
+| `direction` | Where each layer moved in the last 7 days against the 14 before |
+| `outage_triage` | What hazards, notices and press attention show around each internet outage |
+| `three_signal` | GPS interference, notices, outages and press reports side by side for the Gulf |
+| `named_join` | Any of COP's published joins, by its id in `config/joins.json` |
+| `history` | What every layer showed for one place over a range of days |
+| `list_forecasts`, `forecast_record` | Verdict's public forecasts and their scores |
+| `upcoming_events` | Dated events ahead, such as launches, predicted reentries and rule dates |
+| `lane_record` | How each kind of item has behaved since its logging began |
+
+There are also four prompts (`weekly_gulf_call`, `outage_check`, `place_brief` and `what_changed_today`) and four
+resources (the voice rule, a glossary, the rules for each program's items, and live source health).
+
+[`mcp/CHANGELOG.md`](mcp/CHANGELOG.md) lists what changed in each version. [`evals/mcp`](evals/mcp/README.md) holds
+the questions the server is tested on, the grading rubric and the results, failures included. The JSON files are
+described in OpenAPI 3.1 at https://cop.theintelligence.company/openapi.json.
 
 ## Run your own copy
 
@@ -43,3 +77,9 @@ The MCP server runs under Cloudflare's Pages runtime: `npm ci --ignore-scripts`,
 ## AI assistance
 
 This repository is built with AI coding assistance (Anthropic's Claude Code). The Intelligence Company is responsible for everything published here.
+
+## Licence
+
+Copyright © 2026 Thomas Brummer, The Intelligence Company. COP's code is licensed under the GNU Affero General
+Public License v3.0 (`LICENSE`). Third-party files keep their own licences, and the data shown on the site keeps its
+sources' terms; both are listed in `NOTICE`.
