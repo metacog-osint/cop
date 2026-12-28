@@ -773,13 +773,14 @@ class Card(unittest.TestCase):
         for k in ('fact("Reported by"', 'fact("First report"', 'fact("Last report"', 'fact("State"'):
             self.assertIn(k, js)
         self.assertIn("(not a sign the operation ended)", js)
-        server = (ROOT / "mcp" / "server.js").read_text(encoding="utf-8")
-        rule = next(line for line in server.splitlines() if line.startswith("8. Undertow"))
+        rules = (ROOT / "mcp" / "rules.js").read_text(encoding="utf-8")
+        rule = rules[rules.index('key: "undertow:reported"'):rules.index('key: "undertow", program')]
+        disclosure = rules[rules.index('key: "undertow", program'):rules.index('key: "wake:portwatch"')]
         for k in ("reported-activity item", "activity block", "DFRLab", "CheckFirst", "CORRECTIV",
                   "quiet never means the operation ended", "not that it found the operation running",
-                  "They are not an origin", "only stated targets are marked on the map",
-                  "records as targets are marked on the map"):
-            self.assertIn(k, server if k in ("DFRLab", "CheckFirst", "CORRECTIV") else rule)
+                  "They are not an origin", "records as targets are marked on the map"):
+            self.assertIn(k, rule)
+        self.assertIn("only stated targets are marked on the map", disclosure)
 
     def test_view_keeps_every_pick_inside_the_map(self):
         today, picks, health, _ = build()

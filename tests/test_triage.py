@@ -507,8 +507,8 @@ class Triage(unittest.TestCase):
         tools = (ROOT / "mcp" / "tools.js").read_text(encoding="utf-8")
         self.assertIn("triage.not_a_warning", tools)
         self.assertNotIn("verdict_draft", tools)
-        server = (ROOT / "mcp" / "server.js").read_text(encoding="utf-8")
-        self.assertIn("It is not a warning, not a forecast and not a finding of cause", server)
+        brief = (ROOT / "mcp" / "brief.js").read_text(encoding="utf-8")
+        self.assertIn("It is not a warning, not a forecast and not a finding of cause", brief)
 
     def test_it_runs_on_a_snapshot_built_from_the_fixtures(self):
         ids = [p["id"] for p in snap.CONFIG["programs"]]
