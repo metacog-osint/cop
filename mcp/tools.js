@@ -361,7 +361,7 @@ export function searchItems(index, args, now) {
           more: `${hits.length - offset - page.length} more; pass offset ${offset + page.length} for the next page, or narrow the filters`,
         }
       : {}),
-    order: near ? "warnings, then anomalies, then routine; nearest first within each" : "warnings, then anomalies, then routine; newest first within each",
+    order: `warnings, then anomalies, then routine; within each, lead, standard, then background items where a program labels prominence (none counts as standard); then ${near ? "nearest" : "newest"} first`,
     ...(groups
       ? {
           group_by: groupBy,
