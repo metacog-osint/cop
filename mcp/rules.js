@@ -104,7 +104,7 @@ export function howToRead(items) {
   return out;
 }
 
-export const UNDERTOW_PUBLISHERS = "Meta, Google, OpenAI, TikTok, the EEAS";
+export const UNDERTOW_PUBLISHERS = "Meta, Google, OpenAI, Anthropic, TikTok, the EEAS";
 for (const r of PROGRAM_RULES) r.full = r.full.replace("@PUBLISHERS@", UNDERTOW_PUBLISHERS);
 
 // What each program watches, in a line, for suite_status.

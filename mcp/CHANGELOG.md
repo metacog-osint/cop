@@ -33,6 +33,8 @@ Size:
 - Long credit lines become the program's name and the address of the full line. `suite_status` with a `program` gives
   that program's credits, sources and schedule in full.
 
+Undertow's publishers now include Anthropic, whose threat reports it reads.
+
 Added: `get_item` returns a `cite` block (id, link, date, publishers), `upcoming_events` takes `limit`, and an item with
 no page of its own gives its program's site as `link`.
 
