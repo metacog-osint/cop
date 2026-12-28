@@ -208,6 +208,16 @@ def _near(lon, lat, km, at_sea):
     return tuple(sorted(out))
 
 
+def item_link(p):
+    """The item's own link or visual. A Cordon notice without one links to its source's page, which lists the notice
+    (NGA's navigational warnings, EASA's bulletins)."""
+    link = p.get("link") or (p["visual"].get("url") if isinstance(p.get("visual"), dict) else None)
+    if link or p.get("program") != "cordon":
+        return link
+    srcs = p.get("sources") or []
+    return srcs[0].get("url") if srcs and isinstance(srcs[0], dict) else None
+
+
 def row(feature, shard):
     p = feature.get("properties") or {}
     point, bbox = place(feature.get("geometry"))
@@ -230,7 +240,7 @@ def row(feature, shard):
         "subdivisions": p.get("subdivisions") or [],  # kit 0.5.7: ISO 3166-2 states (US-HI); none for whole-country items
         "point": point,
         "bbox": bbox,
-        "link": p.get("link") or (p["visual"].get("url") if isinstance(p.get("visual"), dict) else None),
+        "link": item_link(p),
         "us_person_data": p.get("us_person_data"),
         "stale": bool(p.get("cop_stale")),
         "prominence": p.get("prominence"),  # Orbit (orbit-2.89): lead, standard or background; null where a program sets none
