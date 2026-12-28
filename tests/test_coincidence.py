@@ -35,6 +35,19 @@ def run(*features):
     return co.run({"features": list(features)}, NOW)["events"]
 
 
+class GroupList(unittest.TestCase):
+    """A source that carries only the list form (`independence_groups`, kit 0.6.40) counts each group."""
+
+    def test_list_form_counts_each_group_and_keeps_plus_names_whole(self):
+        a = item("cordon:a", "faa")
+        a["properties"]["sources"] = [{"id": "tip", "independence_groups": ["epa", "faa"]}]
+        self.assertEqual(co.groups_of(a["properties"]), ["epa", "faa"])
+        b = item("cordon:b", "x")
+        b["properties"]["sources"] = [{"id": "t", "independence_group": "a+b"}]
+        self.assertEqual(co.groups_of(b["properties"]), ["a+b"])
+        self.assertEqual(co.lines_of([a, b]), ["a+b", "epa", "faa"])
+
+
 class Coincidence(unittest.TestCase):
     def test_two_bodies_naming_one_place_are_one_significant_event(self):
         (e,) = run(TFR, EPA)
