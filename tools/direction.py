@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import gate  # noqa: E402
 import memory as mem_tool  # noqa: E402
 import three_signal as ts  # noqa: E402
+from country_names import country_name  # noqa: E402
 import triage as tri  # noqa: E402
 
 JOIN = {"id": "direction", "version": "0.2", "published": True,
@@ -298,6 +299,52 @@ def read_interference(mem, area, today, index, detail, shapes):
         if listed:
             out["items"] = listed
     return out
+
+
+def coverage_of(snapshot):
+    """Noisefloor's coverage of its newest day, from its daily summary: {day, not_covered_countries, thin_countries}, or
+    None when the snapshot holds none."""
+    found = [p["coverage"] for p in (f.get("properties") or {} for f in snapshot.get("features") or [])
+             if str(p.get("id")).startswith("noisefloor-summary-") and isinstance(p.get("coverage"), dict)
+             and p["coverage"].get("day")]
+    return max(found, key=lambda c: c["day"]) if found else None
+
+
+def _listing(codes):
+    names = [country_name(c) or c for c in codes]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def mark_coverage(doc, coverage, config):
+    """Say where the GPS layer cannot see. Noisefloor measures interference from the aircraft it hears, so no event over a
+    country with no aircraft data is not a reading of none. A place with no event reads "blind" when Noisefloor had no
+    aircraft data over any of its countries, and "partly_blind" when it had none, or few aircraft, over some. A place with
+    events keeps its reading and names the gap in `coverage`. The place's word is not changed: it counts layers that
+    moved, and a layer that saw nothing never moved."""
+    if not coverage:
+        return
+    none, few = set(coverage.get("not_covered_countries") or []), set(coverage.get("thin_countries") or [])
+    countries = {a["area"]: a.get("countries") or [] for a in config["problems"] + config["areas"]}
+    day = _when(coverage["day"])
+    for x in doc["problems"] + doc["areas"]:
+        here = countries.get(x["area"]) or []
+        dark, thin = [c for c in here if c in none], [c for c in here if c in few]
+        if not dark and not thin:
+            continue
+        said = " ".join(([f"Noisefloor had no aircraft data over {_listing(dark)} on {day}."] if dark else [])
+                        + ([f"It heard few aircraft over {_listing(thin)} on {day}." if dark else
+                            f"Noisefloor heard few aircraft over {_listing(thin)} on {day}."] if thin else []))
+        for l in x["layers"]:
+            if l["layer"] != "interference" or l["state"] == "thin":
+                continue
+            if l["state"] != "quiet":
+                l["coverage"] = f"{said} Interference there could go unseen."
+            elif len(dark) == len(here):
+                l |= {"state": "blind", "text": f"Not visible. {said} Interference there would not be seen, so this is "
+                                                "no finding that there was none."}
+            else:
+                l |= {"state": "partly_blind", "text": f"No event seen in the last 21 days. {said} Interference there "
+                                                       "could go unseen."}
 
 
 def dated_events(mem, area, layer, wanted):
@@ -623,6 +670,7 @@ def main(argv=None) -> int:
     if a.picks and Path(a.picks).exists():
         doc["picks"] = pick_places(doc, snapshot, json.loads(Path(a.picks).read_text(encoding="utf-8")), config)
     log_directions(mem, doc)
+    mark_coverage(doc, coverage_of(snapshot), config)
     mem_tool.save(a.memory, mem)
     gate.write(JOIN, doc, a.publish, [PUBLIC_NAME])
     print(f"direction: rising {doc['rising'] or 'none'}; easing {doc['easing'] or 'none'}")

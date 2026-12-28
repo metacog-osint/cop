@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./tools.js";
 import { dataGaps } from "./guide.js";
+import { BRIEF } from "./brief.js";
 
 const NOW = Date.parse("2026-12-28T20:30:00Z");
 const FIELDS = ["id", "program", "kind", "tier", "title", "data_as_of", "valid_until", "countries", "near_countries", "point", "bbox",
@@ -95,6 +96,67 @@ test("one current item, or data only days old, keeps a part current; a stale pro
   assert.deepEqual(T.partGaps(make(port("Istanbul", { data_as_of: "2026-12-24T00:00:00Z", valid_until: "2026-12-27T00:00:00Z" })), NOW), []);
   const ix = make(port("Istanbul"));
   assert.deepEqual(T.partGaps({ ...ix, programs: { wake: { ...PROGRAMS.wake, state: "stale" } } }, NOW), []);
+});
+
+test("a search that only expired items match gives the newest one, marked expired", () => {
+  const ix = make(ukmto(275, "Attack, Strait of Hormuz"), port("Istanbul"),
+    port("Istanbul", { id: "wake:port:istanbul:2026-11-13", title: "Istanbul: 13.1 port calls a day", data_as_of: "2026-11-13T00:00:00Z" }));
+  const r = T.searchItems(ix, { text: "Istanbul port calls" }, NOW);
+  assert.equal(r.matched, 0);
+  assert.equal(r.expired_left_out, 2);
+  assert.equal(r.newest_expired.title, "Istanbul: 12.7 port calls a day");
+  assert.equal(r.newest_expired.data_as_of, "2026-11-20T00:00:00Z");
+  assert.equal(r.newest_expired.expired, true);
+  assert.match(r.newest_expired_note, /as the last reading, and say that there is no current one/);
+  assert.doesNotMatch(r.newest_expired_note, /same date/);
+  assert.ok(r.attribution.includes("Wake"), "its program is credited");
+  const b = BRIEF.search_items(r, {});
+  assert.equal(b.newest_expired.expired, true);
+  assert.match(b.newest_expired.title, /12\.7/);
+  assert.ok(b.how_to_read["wake:portwatch"], "and its rule comes with it");
+  const two = T.searchItems(make(port("Istanbul"), port("Izmir")), { text: "port calls" }, NOW);
+  assert.match(two.newest_expired_note, /1 more expired match has the same date/);
+  assert.equal(T.searchItems(make(port("Istanbul"), port("Izmir", { valid_until: null })), { text: "port calls" }, NOW).newest_expired,
+    undefined, "a current match needs no old one");
+  assert.equal(T.searchItems(ix, { text: "zebra" }, NOW).newest_expired, undefined);
+});
+
+test("a volcano alert gives the date its level changed beside the date of its notice", () => {
+  const volcano = { id: "elements:usgs-volcano:311120", program: "elements", title: "Great Sitkin: Watch (raised from Advisory)",
+    data_as_of: "2026-12-25T19:49:56Z" };
+  const ix = { ...make(volcano, ukmto(1, "Attack")), fields: [...FIELDS, "level_changed_at"] };
+  ix.programs = { ...PROGRAMS, elements: { name: "Elements", state: "fresh", attribution: "Elements" } };
+  ix.rows = ix.rows.map((r, i) => [...r, i ? null : "2021-07-23T22:25:55Z"]);
+  const b = BRIEF.search_items(T.searchItems(ix, {}, NOW), {});
+  const [v, u] = ["elements", "wake"].map((p) => b.items.find((x) => x.program === p));
+  assert.equal(v.level_changed_at, "2021-07-23T22:25:55Z");
+  assert.ok(!("level_changed_at" in u));
+  assert.match(b.how_to_read["elements:volcano"], /date of USGS's latest notice/);
+});
+
+test("direction gives a blind GPS layer as blind, and names notices as three_signal does", () => {
+  const blind = { layer: "interference", name: "GPS interference events", state: "blind", recent: 0, text: "Not visible. No aircraft data." };
+  const seen = { layer: "interference", name: "GPS interference events", state: "steady", text: "25.", coverage: "Few aircraft over Iran." };
+  const place = (area, L) => ({ area, name: area, word: "Steady", up: [], down: [],
+    layers: [L, { layer: "notices", name: "Security notices", state: "quiet", text: "None in the last 21 days." }] });
+  const doc = { join: { id: "direction" }, generated_at: "2026-12-28T18:21:31Z", not_a_warning: "Not a warning.", problems: [place("gulf", seen)],
+    areas: [place("sudan", blind)] };
+  const one = (area) => BRIEF.direction(T.direction(make(), doc, { area }, NOW), { area });
+  assert.deepEqual([one("sudan").areas[0].layers[0].state, one("sudan").areas[0].layers[0].text], ["blind", "Not visible. No aircraft data."]);
+  assert.equal(one("gulf").problems[0].layers[0].coverage, "Few aircraft over Iran.");
+  assert.equal(BRIEF.direction(T.direction(make(), doc, {}, NOW), {}).areas[0].layers.interference, "blind");
+  assert.match(one("sudan").note, /blind means Noisefloor had no aircraft data there.*neither is a finding of no interference/);
+  const signals = Object.fromEntries(["interference", "notice"].map((k) => [k, { present: false, counts: false, items: [] }]));
+  const ts = { join: { id: "three-signal" }, not_a_warning: "Not a warning.", readings: {}, windows: {}, records: [{ area: "hormuz", signals }] };
+  const full = T.threeSignal(make(), ts, {}, NOW);
+  const name = one("gulf").problems[0].layers[1].name;
+  assert.equal(full.records[0].signals.notice.name, name);
+  assert.equal(BRIEF.three_signal(full, {}).records[0].signals.notice.name, name);
+  assert.equal(ts.records[0].signals.notice.name, undefined, "the file as read is not changed");
+  const [d, t] = [one("gulf").notices_note, BRIEF.three_signal(full, {}).notices_note];
+  assert.equal(d.split(". ")[0], t.split(". ")[0], "both say what a notice is in the same words");
+  assert.match(d, /last 7 days/);
+  assert.match(t, /last 96 hours/);
 });
 
 test("direction explains a word that today's layers have not yet changed", () => {
