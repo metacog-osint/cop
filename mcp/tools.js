@@ -15,7 +15,7 @@ const TIER_RANK = { warning: 0, anomaly: 1, routine: 2 };
 // An item's prominence (Orbit, from orbit-2.89) orders items of one tier for reading; it is not a tier. An item with
 // none counts as standard. Tier decides first, prominence second, then the caller's own tie-breaks.
 const PROMINENCE_RANK = { lead: 0, standard: 1, background: 2 };
-const rankOf = (tier, prominence) => (TIER_RANK[tier] ?? 9) * 10 + (PROMINENCE_RANK[prominence] ?? PROMINENCE_RANK.standard);
+export const rankOf = (tier, prominence) => (TIER_RANK[tier] ?? 9) * 10 + (PROMINENCE_RANK[prominence] ?? PROMINENCE_RANK.standard);
 const HOUR = 3600 * 1000;
 
 const MEASURED_NOTE =
@@ -44,7 +44,7 @@ const SAME_TOPIC_NOTE =
 // data_as_of_precision, 16 Nov 2026) hold a number into
 // codes[column], so filters compare numbers and only returned rows are decoded. An index without `codes` reads as is.
 const columnsCache = new WeakMap();
-function cols(index) {
+export function cols(index) {
   let c = columnsCache.get(index);
   if (!c) {
     c = Object.fromEntries(index.fields.map((k, i) => [k, i]));
@@ -54,7 +54,7 @@ function cols(index) {
 }
 
 const decodersCache = new WeakMap();
-function decoders(index) {
+export function decoders(index) {
   let d = decodersCache.get(index);
   if (!d) {
     const codes = index.codes || {};
@@ -90,9 +90,10 @@ function ageHours(iso, now) {
   return Number.isFinite(t) ? Math.round(((now - t) / HOUR) * 10) / 10 : null;
 }
 
-export const COP_CREDIT = "COP, The Intelligence Company (https://cop.theintelligence.company)";
+export const SITE_URL = "https://cop.theintelligence.company";
+export const COP_CREDIT = `COP, The Intelligence Company (${SITE_URL})`;
 
-function attributionFor(index, programIds) {
+export function attributionFor(index, programIds) {
   const out = [COP_CREDIT];
   for (const id of [...new Set(programIds)].sort()) {
     const p = index.programs[id];
@@ -110,7 +111,7 @@ export function isExpired(validUntil, now) {
 
 // site: the program's own site, given in `link`'s place for an item with no page of its own (28 Dec 2026: 302 items),
 // so every row can be cited by an id and an address.
-function publicRow(r, now, site = null) {
+export function publicRow(r, now, site = null) {
   const { shard, near_countries: near, ...rest } = r; // shard is the server's business
   if (near && near.length) rest.near_countries = near;
   if (!rest.link && site) Object.assign(rest, { link: site, link_is: "the program's site; this item has no page of its own" });
@@ -121,7 +122,7 @@ function publicRow(r, now, site = null) {
   return rest;
 }
 
-function busEnvelope(index, now) {
+export function busEnvelope(index, now) {
   return {
     as_of: index.bus_generated_at,
     age_hours: ageHours(index.bus_generated_at, now),
@@ -380,7 +381,7 @@ const CLOSEST_MAX = 5;
 const GPS_WORD = /^(gps|gnss|jam\w*|spoof\w*)$/;
 const NOT_INTERFERENCE = /^noisefloor-(milair|roti|limb|swx|summary)/;
 const isInterference = (id) => /^noisefloor-/.test(id) && !NOT_INTERFERENCE.test(id);
-function countryName(code) {
+export function countryName(code) {
   try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code; } catch { return code; }
 }
 function gpsNote(index, { programs, words, country, placed, hits }) {
@@ -590,7 +591,7 @@ export function searchItems(index, args, now) {
   }
 }
 
-function siteOf(index, program) {
+export function siteOf(index, program) {
   return ((index.programs || {})[program] || {}).site ?? null;
 }
 

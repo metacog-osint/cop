@@ -217,7 +217,8 @@ export const PROMPTS = [
       return say(
         `Brief ${key} from COP.\n` +
           (isCountry
-            ? `1. search_items with country "${key}": current items, warnings and anomalies first.\n`
+            ? `1. country_summary with country "${key}": every program's count, what changed, and what could not be read. ` +
+              "search_items with the same country lists the routine items it only counts.\n"
             : `1. direction with area "${key}": the word and each layer's movement.\n`) +
           `2. history with place "${key}" and days 7: each layer's week and what was new, changed or ended.\n` +
           "3. get_item for each anomaly you cite: its sources, measurements and baseline.\n" +
