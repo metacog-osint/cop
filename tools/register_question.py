@@ -21,6 +21,7 @@ Standard-library Python only.
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -109,7 +110,7 @@ def build_item(doc, record, q, what, probability, approved_by, when):
         "id": vid, "title": question,
         "summary": (f"{probability:.0%} chance ({term['id'].replace('_', ' ')}): {question} Drafted by COP's outage "
                     f"triage from Blackout's {o.get('source') or 'outage'} item {o['id']}, which COP read "
-                    f"\"{record.get('reading')}\"; the probability is {approved_by}'s."),
+                    f"\"{record.get('reading')}\"; the probability was set by {approved_by}."),
         "countries": [cc],
         "alternatives": ALTERNATIVES[what],
         "resolution": {"rule": rule, "source": res.get("source"), "resolve_by": res.get("resolve_by"),
@@ -174,12 +175,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("verdict_id", help="the drafted question's verdict_id, as triage.json and the page show it")
     ap.add_argument("probability", type=float, help="your probability, between 0 and 1")
-    ap.add_argument("--approved-by", required=True, help="who set the probability (Verdict's approved_by)")
+    ap.add_argument("--approved-by", default="tic-analyst", help="the role that set the probability (Verdict's approved_by)")
     ap.add_argument("--triage", default=PUBLISHED, help="triage.json: the published one (default) or a file")
     ap.add_argument("--verdict", default=str(VERDICT), help="your Verdict checkout")
     ap.add_argument("--dry-run", action="store_true", help="show the forecast and its checks; register nothing")
     ap.add_argument("--commit", action="store_true", help="also commit the new ledger line in Verdict (never pushes)")
     a = ap.parse_args(argv)
+    if not re.fullmatch(r"tic-[a-z]+(?:-[a-z]+)*", a.approved_by):
+        raise SystemExit("--approved-by takes a role such as tic-analyst")
     when = now_utc()
     doc = load_triage(a.triage)
     record, q, what = find(doc, a.verdict_id)
