@@ -1,0 +1,46 @@
+{
+ "from": "2026-11-13",
+ "to": "2026-12-12",
+ "note": "signal_rates() over the reference period, kept because the build reads two months of the archive",
+ "areas": {
+  "hormuz": {
+   "days": 29,
+   "enough": true,
+   "window_days": 30,
+   "min_days": 14,
+   "from": "2026-11-13",
+   "to": "2026-12-12",
+   "converged_days": 0,
+   "signals": {
+    "interference": {
+     "days_present": 24,
+     "share": 0.828,
+     "p90_count": 6,
+     "saturated": true,
+     "would_count_share": 0.069
+    },
+    "notice": {
+     "days_present": 21,
+     "share": 0.724,
+     "p90_count": 2,
+     "saturated": true,
+     "would_count_share": 0.069
+    },
+    "connectivity": {
+     "days_present": 2,
+     "share": 0.069,
+     "p90_count": 0,
+     "saturated": false,
+     "would_count_share": 0.069
+    },
+    "press": {
+     "days_present": 3,
+     "share": 0.103,
+     "p90_count": 1,
+     "saturated": false,
+     "would_count_share": 0.103
+    }
+   }
+  }
+ }
+}

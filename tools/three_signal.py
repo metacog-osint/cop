@@ -252,6 +252,16 @@ def percentile_today(rates, signal, n):
     return round(sum(1 for c in counts if c < n) / len(counts), 3) if counts else None
 
 
+def reference_rates(rows, area, day):
+    """signal_rates() over REFERENCE: from the rows when they reach back to its first day, else the kept figures
+    (config/three_signal_reference.json), because the build reads only two months of the archive."""
+    if day > REFERENCE[1] and min((r["day"] for r in rows), default=day) > REFERENCE[0]:
+        kept = json.loads((gate.ROOT / "config" / "three_signal_reference.json").read_text(encoding="utf-8"))
+        if area in kept["areas"]:
+            return kept["areas"][area]
+    return signal_rates(rows, area, day, *REFERENCE)
+
+
 def implied_frequency(rates):
     """How often all four signals would count on one day if they were independent: the product of each signal's
     would_count_share over the window, as a share of days and as "once in N days". An upper bound, since the join
@@ -652,7 +662,7 @@ def read(snapshot, seen=None, ooni=None, rows=None, ukmto=None):
             "archive_given": seen is not None,
             "reference_period": {"from": REFERENCE[0], "to": REFERENCE[1]},
             "records": [read_area(snapshot, k, a, seen, ooni, None if rows is None else signal_rates(rows, k, day),
-                                  ukmto, None if rows is None else signal_rates(rows, k, day, *REFERENCE))
+                                  ukmto, None if rows is None else reference_rates(rows, k, day))
                         for k, a in sorted(AREAS.items())]}
 
 
