@@ -106,6 +106,9 @@ test("a rule reaches the reader with the items it is about", async () => {
   assert.equal(ruleFor("wake", "wake:port:x:2026-11-20").key, "wake:portwatch");
   assert.equal(ruleFor("undertow", "UT-WATCH-1").key, "undertow:watch");
   assert.equal(ruleFor("cordon", "cordon:tfr:1"), null);
+  assert.equal(ruleFor("launch", "launch:call:no-launch:A6508/26-ZLHW").key, "launch:call");
+  assert.match(ruleFor("launch", "launch:call:vehicle:A6508/26-ZLHW").full, /never the chance of a launch/);
+  assert.equal(ruleFor("launch", "launch:upcoming:ll2:1"), null, "a scheduled launch is no forecast of Launch's");
   for (const r of PROGRAM_RULES) {
     assert.ok(r.short.length <= 260, `${r.key}: ${r.short.length}`);
     assert.ok(r.full.length <= 1300, `${r.key}: ${r.full.length}`);

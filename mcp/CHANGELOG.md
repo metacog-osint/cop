@@ -4,6 +4,14 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.2.2, 29 December 2026
+
+- **Launch's calls have a rule.** Launch now publishes its own forecasts about closures that no launch schedule explains:
+  the chance that no launch flies, and the likeliest vehicle if one does. `how_to_read` says how to quote them, and the
+  instructions name Launch among the sources of a probability.
+- **The voice rule and the glossary name every source of a probability.** They named Verdict alone, although items from
+  Vis and Blackout already carried one.
+
 ## 0.2.1, 28 December 2026
 
 - **A volcano alert gives the date its level changed.** The title of a USGS volcano item says "raised from Advisory" for
