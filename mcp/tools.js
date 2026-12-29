@@ -15,7 +15,7 @@ const TIER_RANK = { warning: 0, anomaly: 1, routine: 2 };
 // An item's prominence (Orbit, from orbit-2.89) orders items of one tier for reading; it is not a tier. An item with
 // none counts as standard. Tier decides first, prominence second, then the caller's own tie-breaks.
 const PROMINENCE_RANK = { lead: 0, standard: 1, background: 2 };
-const rankOf = (tier, prominence) => (TIER_RANK[tier] ?? 9) * 10 + (PROMINENCE_RANK[prominence] ?? PROMINENCE_RANK.standard);
+export const rankOf = (tier, prominence) => (TIER_RANK[tier] ?? 9) * 10 + (PROMINENCE_RANK[prominence] ?? PROMINENCE_RANK.standard);
 const HOUR = 3600 * 1000;
 
 const MEASURED_NOTE =
@@ -44,7 +44,7 @@ const SAME_TOPIC_NOTE =
 // data_as_of_precision, 16 Nov 2026) hold a number into
 // codes[column], so filters compare numbers and only returned rows are decoded. An index without `codes` reads as is.
 const columnsCache = new WeakMap();
-function cols(index) {
+export function cols(index) {
   let c = columnsCache.get(index);
   if (!c) {
     c = Object.fromEntries(index.fields.map((k, i) => [k, i]));
@@ -54,7 +54,7 @@ function cols(index) {
 }
 
 const decodersCache = new WeakMap();
-function decoders(index) {
+export function decoders(index) {
   let d = decodersCache.get(index);
   if (!d) {
     const codes = index.codes || {};
@@ -90,9 +90,10 @@ function ageHours(iso, now) {
   return Number.isFinite(t) ? Math.round(((now - t) / HOUR) * 10) / 10 : null;
 }
 
-export const COP_CREDIT = "COP, The Intelligence Company (https://cop.theintelligence.company)";
+export const SITE_URL = "https://cop.theintelligence.company";
+export const COP_CREDIT = `COP, The Intelligence Company (${SITE_URL})`;
 
-function attributionFor(index, programIds) {
+export function attributionFor(index, programIds) {
   const out = [COP_CREDIT];
   for (const id of [...new Set(programIds)].sort()) {
     const p = index.programs[id];
@@ -110,7 +111,7 @@ export function isExpired(validUntil, now) {
 
 // site: the program's own site, given in `link`'s place for an item with no page of its own (28 Dec 2026: 302 items),
 // so every row can be cited by an id and an address.
-function publicRow(r, now, site = null) {
+export function publicRow(r, now, site = null) {
   const { shard, near_countries: near, ...rest } = r; // shard is the server's business
   if (near && near.length) rest.near_countries = near;
   if (!rest.link && site) Object.assign(rest, { link: site, link_is: "the program's site; this item has no page of its own" });
@@ -121,7 +122,7 @@ function publicRow(r, now, site = null) {
   return rest;
 }
 
-function busEnvelope(index, now) {
+export function busEnvelope(index, now) {
   return {
     as_of: index.bus_generated_at,
     age_hours: ageHours(index.bus_generated_at, now),
@@ -331,13 +332,51 @@ export function suiteStatus(programs, now, index = null) {
   };
 }
 
+// --- how late a source usually is ------------------------------------------------------------------------------------
+
+// tools/delays.py measures it from COP's ledger, by the kind of item and its first source. kindOf mirrors kind_of there.
+export function kindOf(id) {
+  const s = String(id || "");
+  if (!s.includes(":")) return s.split("-").slice(0, 2).join("-");
+  const [head, ...rest] = s.split(":");
+  const word = rest.slice(0, -1).find((x) => /^[A-Za-z][A-Za-z0-9-]*$/.test(x));
+  return word ? `${head}:${word}` : head;
+}
+const hasFigure = (s) => ["event", "dated"].some((b) => s[b] && s[b].median_hours !== undefined);
+const delayRow = ({ program, source, ...rest }) => rest; // eslint-disable-line no-unused-vars
+
+// One program's sources: those with a figure, and the rest by name with the reason they have none.
+export function usualDelay(delays, id) {
+  if (!delays) return null;
+  const mine = (delays.sources || []).filter((s) => s.program === id);
+  const why = (s) => {
+    const sum = (k) => Math.max((s.event || {})[k] || 0, (s.dated || {})[k] || 0);
+    if (sum("found_late") >= s.rows / 2) return `${sum("found_late")} of ${s.rows} items were there before COP began to read the source on ${s.from_day}`;
+    if (sum("ahead") >= s.rows / 2) return `${sum("ahead")} of ${s.rows} items are dated ahead of the day they were seen`;
+    if (s.build_time_only) return "the item's date is only the time the program read it";
+    return `${s.rows} items, under the ${delays.min_rows} it takes`;
+  };
+  return { window: delays.window, note: delays.note, sources: mine.filter(hasFigure).map(delayRow),
+    no_figure: mine.filter((s) => !hasFigure(s)).map((s) => `${s.kind} (${s.publisher || s.source || "no source named"}): ${why(s)}`) };
+}
+
+function itemDelay(delays, program, id, sources) {
+  const src = ((sources || [])[0] || {}).id ?? null;
+  const s = delays && (delays.sources || []).find((x) => x.program === program && x.kind === kindOf(id) && x.source === src);
+  if (!s || !hasFigure(s)) return null;
+  const at = (b, from) => (s[b] && s[b].median_hours !== undefined
+    ? `${s[b].median_hours} hours after ${from} (nine in ten within ${s[b].slow_hours}${s[b].day_precision ? "; the dates give only the day, so this can be up to 24 hours too long" : ""})` : null);
+  return `Items of this kind from ${s.publisher || s.source} usually reach COP ${[at("event", "what they describe began"), at("dated", "the date on them")].filter(Boolean).join(", and ")}, ` +
+    `measured from ${delays.window.from} to ${delays.window.to}. It describes the past, not this item.`;
+}
+
 // suite_status for one program: its whole entry, with nothing left out.
-export function oneProgram(status, id) {
+export function oneProgram(status, id, delays = null) {
   if (!id) return status;
   const programs = status.programs.filter((p) => p.id === id);
   if (!programs.length) throw new ToolError(`No program "${id}". Programs: ${status.programs.map((p) => p.id).join(", ")}.`);
   const { as_of, age_hours, source, rebuilt_every_hours, note } = status;
-  return { as_of, age_hours, source, rebuilt_every_hours, note, one_program: id, programs };
+  return { as_of, age_hours, source, rebuilt_every_hours, note, one_program: id, programs, usual_delay: usualDelay(delays, id) };
 }
 
 // --- search_items ---------------------------------------------------------------------------------------------------
@@ -380,7 +419,7 @@ const CLOSEST_MAX = 5;
 const GPS_WORD = /^(gps|gnss|jam\w*|spoof\w*)$/;
 const NOT_INTERFERENCE = /^noisefloor-(milair|roti|limb|swx|summary)/;
 const isInterference = (id) => /^noisefloor-/.test(id) && !NOT_INTERFERENCE.test(id);
-function countryName(code) {
+export function countryName(code) {
   try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code; } catch { return code; }
 }
 function gpsNote(index, { programs, words, country, placed, hits }) {
@@ -590,7 +629,7 @@ export function searchItems(index, args, now) {
   }
 }
 
-function siteOf(index, program) {
+export function siteOf(index, program) {
   return ((index.programs || {})[program] || {}).site ?? null;
 }
 
@@ -744,7 +783,7 @@ export function laneRecord(lanes, args, now) {
   };
 }
 
-export function getItem(index, shardDoc, id, now, lanes = null) {
+export function getItem(index, shardDoc, id, now, lanes = null, delays = null) {
   const row = findRow(index, id);
   const feature = row && shardDoc && shardDoc.items ? shardDoc.items[id] : null;
   if (!feature) {
@@ -776,6 +815,7 @@ export function getItem(index, shardDoc, id, now, lanes = null) {
     item: feature,
     space_weather_in_its_hours: swx && typeof swx === "object" ? swx : null,
     lane_record: laneLine(lanes, row.program, id),
+    usual_delay: itemDelay(delays, row.program, id, p.sources),
     same_topic_in_other_layers: sameTopic(index, row, now),
     attribution: attributionFor(index, [row.program]),
     data_gaps: partOf(id) ? partGaps(index, now, null, [partOf(id)]) : [],

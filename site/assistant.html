@@ -57,11 +57,14 @@
     "cop": { "type": "http", "url": "https://cop.theintelligence.company/mcp" }
   }
 }</code></pre>
+    <p>The server also has the two tools, <code>search</code> and <code>fetch</code>, that OpenAI's guide asks of a server
+      for ChatGPT's deep research and company knowledge. They use the same address.</p>
   </section>
 
   <section aria-labelledby="ask-h">
     <h2 id="ask-h">Example questions</h2>
     <ul>
+      <li>What does COP show for Cuba now, and what changed there this week?</li>
       <li>What changed around the Strait of Hormuz in the last week, and how old is each figure?</li>
       <li>Is there GPS interference near Romania, and how unusual is it there?</li>
       <li>Which internet outages are on the map now, and what else was reported in each place around that time?</li>
@@ -90,11 +93,11 @@
     <h2 id="test-h">How AI models did on 30 test questions</h2>
     <p>Two of Anthropic's Claude models answered 30 questions with the server over saved data from 28 December 2026. An
       answer passed when it held every expected fact, claimed nothing the data does not show, and did not present old
-      data as current.</p>
+      data as current. The server now runs version 0.3.0, which has not been tested on these questions.</p>
     <div class="doc-table-wrap" tabindex="0">
       <table class="doc-table">
         <caption>Questions passed</caption>
-        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.1</th><th scope="col">Server 0.2.3 (current)</th></tr></thead>
+        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.1</th><th scope="col">Server 0.2.3</th></tr></thead>
         <tbody>
           <tr><th scope="row">Claude Haiku 5.5, a small model, three runs, 90 answers</th><td>44</td><td>50</td></tr>
           <tr><th scope="row">Claude Sonnet 5.6, a larger model, one run, 30 answers</th><td>30</td><td>26</td></tr>

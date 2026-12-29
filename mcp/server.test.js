@@ -24,7 +24,11 @@ const ORDER = [
   "lane_record",
   "history",
   "named_join",
+  "country_summary",
+  "search",
+  "fetch",
 ];
+const DOCUMENT_TOOLS = ["search", "fetch"]; // their keys are fixed by OpenAI's guide, so their gaps are in the documents
 
 async function client() {
   const transport = new StreamableHTTPClientTransport(new URL("https://cop.test/mcp"), {
@@ -37,7 +41,7 @@ async function client() {
 
 const body = (r) => r.structuredContent ?? JSON.parse(r.content[0].text);
 
-test("a 2026-07-28 client lists the thirteen tools in a fixed order, all read-only", async () => {
+test("a 2026-07-28 client lists the sixteen tools in a fixed order, all read-only", async () => {
   const c = await client();
   const { tools } = await c.listTools();
   assert.deepEqual(tools.map((t) => t.name), ORDER);
@@ -230,10 +234,10 @@ test("named_join's list of joins matches config/joins.json", async () => {
 
 test("every tool result names its data gaps, and an empty list means none", async () => {
   const c = await client();
-  for (const name of ORDER) {
+  for (const name of ORDER.filter((x) => !DOCUMENT_TOOLS.includes(x))) {
     const args = name === "get_item"
       ? { id: body(await c.callTool({ name: "search_items", arguments: { limit: 1 } })).items[0].id }
-      : name === "history" ? { place: "IR" } : name === "named_join" ? { id: "three-signal" } : {};
+      : name === "history" ? { place: "IR" } : name === "named_join" ? { id: "three-signal" } : name === "country_summary" ? { country: "TN" } : {};
     const res = await c.callTool({ name, arguments: args });
     if (res.isError) continue; // a refusal says why in its own words (history: no history set beside the fixtures)
     const r = body(res);

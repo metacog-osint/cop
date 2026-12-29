@@ -14,6 +14,7 @@ export const PATHS = {
   threeSignal: "/data/three-signal.json", // tools/three_signal.py --publish; absent when that step failed
   direction: "/data/direction.json", // tools/direction.py --publish; absent when that step failed
   lanes: "/data/lanes.json", // tools/lane_log.py --publish; absent when that step failed
+  delays: "/data/history/delays.json", // tools/delays.py, rebuilt with the history set; absent until then
   history: "/data/history/manifest.json", // tools/history.py; absent until the history set is built
 };
 
@@ -49,6 +50,7 @@ export function makeData(fetchAsset) {
     threeSignal: () => get(PATHS.threeSignal).catch(() => null), // so does the three-signal join
     direction: () => get(PATHS.direction).catch(() => null), // and the direction of concern
     lanes: () => get(PATHS.lanes).catch(() => null), // and the lane records
+    delays: () => get(PATHS.delays).catch(() => null), // the status and the items stand without it
     shard: (n) => get(shardPath(n)),
     history: () => get(PATHS.history).catch(() => null), // the history tool says when it is absent
     historyPlace: (place, week) => get(historyPath(place, week)).catch(() => null), // a week with no rows has no file

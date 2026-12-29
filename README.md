@@ -30,13 +30,15 @@ give.
 
 The server is at https://cop.theintelligence.company/mcp. It is read-only, it calls no AI model, and it works with
 clients of MCP protocol 2026-07-28 and of the 2025 versions. Results are brief by default, and `detail: "full"` gives
-every field.
+every field. Every tool publishes the shape of its result as an `outputSchema`.
 
 | Tool | What it gives |
 |---|---|
 | `search_items`, `get_item` | Items by word, country, program or date, and one item in full with its sources |
+| `country_summary` | One country in one call: how many items each program has, what changed first, and what could not be read |
+| `search`, `fetch` | The same items as documents to cite, in the shape that OpenAI's guide asks of a server for ChatGPT |
 | `top_picks` | The day's strongest measured anomalies, at most five |
-| `suite_status` | How fresh each program's data is, and which parts are old |
+| `suite_status` | How fresh each program's data is, which parts are old and, for one program, how late each source usually is |
 | `direction` | Where each layer moved in the last 7 days against the 14 before |
 | `outage_triage` | What hazards, notices and press attention show around each internet outage |
 | `three_signal` | GPS interference, notices, outages and press reports side by side for the Gulf |
