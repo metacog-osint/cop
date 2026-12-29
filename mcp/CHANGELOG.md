@@ -18,6 +18,10 @@ own time, `as_of`, in every result.
   of the item's kind, such as travel advice, wildfire or internet outage.
 - **Satellite operators' traffic has a rule of its own** in `how_to_read`: it is not an outage, and one operator's item
   says nothing of the others.
+- **The server limits how fast requests may come**, from one caller and from all callers together. A request over the
+  limit gets HTTP 429 with a retry time and a message that nothing was looked up, so it is never an answer of "no data".
+  A batch counts every call in it, and a body over 64 KB is refused. The limits are approximate, because each running
+  copy of the server keeps its own count. Network addresses are held in memory only.
 
 ## 0.2.2, 29 December 2026
 
