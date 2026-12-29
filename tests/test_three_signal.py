@@ -416,6 +416,13 @@ class ThreeSignal(unittest.TestCase):
         for phrase in ("probability", "likely", "likelihood"):
             self.assertNotIn(phrase, (r["frequency"]["text"] + r["frequency"]["caution"]).lower())
 
+    def test_the_reference_period_holds_when_november_is_no_longer_read(self):
+        rows = [{"day": f"2026-12-{d:02d}", "area": "hormuz", "reading": "partial",
+                 "counts": {"interference": 1, "notice": 0, "connectivity": 0, "press": 0}} for d in range(1, 32)]
+        for at in ("2027-01-01T00:21:12Z", "2027-02-01T00:21:12Z"):
+            r = hormuz(ts.read(snapshot(jam(), vis(), at=at), None, None, rows if at < "2027-02" else []))
+            self.assertEqual((r["frequency"]["reference"]["days"], r["frequency"]["reference"]["once_in_days"]), (29, 29554))
+
     def test_replay_rows_keep_raw_counts(self):
         got = ts.replay([snapshot(jam(), jam(n="2"), vis())])["rows"][0]
         self.assertEqual(got["counts"], {"interference": 2, "notice": 0, "connectivity": 0, "press": 0})
