@@ -26,7 +26,7 @@ export function credits(lines) {
   });
 }
 
-const ROW = ["id", "program", "kind", "tier", "title", "data_as_of", "data_as_of_precision", "level_changed_at", "valid_until", "countries",
+const ROW = ["id", "program", "kind", "tier", "title", "data_as_of", "data_as_of_precision", "level_changed_at", "change", "changed_at", "valid_until", "countries",
   "near_countries", "subdivisions", "point", "link", "link_is", "us_person_data", "stale", "expired", "distance_km"];
 const TAGS = ["pmesii_pt", "ie_aspect", "ascope", "ncf"];
 function row(r, tags = []) {

@@ -13,7 +13,7 @@ import { makeData } from "./data.js";
 import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
 import { BRIEF } from "./brief.js";
 
-export const VERSION = "0.2.2"; // each version's changes are in mcp/CHANGELOG.md
+export const VERSION = "0.2.3"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
 export const ICONS = [ // the same two files as in server.json
   { src: `${SITE}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
@@ -87,7 +87,7 @@ const SearchInput = z.object({
       "state (so far Cordon's FAA items and Elements' US hazards); an item for the whole country does not match."),
   kind: z.enum(T.KINDS).optional().describe("observation, assessment or forecast."),
   tier: z.enum(T.TIERS).optional().describe("routine or anomaly (measured), warning (judged)."),
-  text: z.string().min(2).max(100).optional().describe("Words to find in the item's title or id. Every word must be there, in any order; case, accents and plurals don't matter. " +
+  text: z.string().min(2).max(100).optional().describe("Words to find in the item's title, its id or the name of its kind (\"travel advice\", \"earthquake\"). Every word must be there, in any order; case, accents and plurals don't matter. " +
     "When nothing has them all, the result says which words were found and lists the closest items."),
   since: z.string().optional().describe("ISO 8601 UTC time; only items whose data is this new or newer."),
   near: z

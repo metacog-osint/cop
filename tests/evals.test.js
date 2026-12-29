@@ -40,6 +40,7 @@ test("the server answers from the snapshot at the fixed time", async () => {
   assert.match(await s.call("search_items", { text: "Strait of Hormuz attack", limit: 1 }), /ukmto-275/);
   assert.match(await s.call("search_items", { text: "Great Sitkin" }), /"level_changed_at":"2021-07-23T22:25:55Z"/);
   assert.match(await s.call("direction", {}), /"interference":"blind"/);
+  assert.match(await s.call("search_items", { program: ["cordon"], tier: "anomaly" }), /"change":"raised from /);
 });
 
 test("an answer passes on facts, restraint and currency, and a critical failure fails it", () => {

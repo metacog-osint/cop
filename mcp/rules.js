@@ -28,6 +28,18 @@ export const PROGRAM_RULES = [
     full: "This is Launch's own forecast (kind forecast) about a closure near a launch site for which no schedule Launch reads lists a launch. It is not an official forecast and never an alert, and its tier is always routine. An id with no-launch gives the chance that no launch flies from there in the closure's windows. That chance is how often earlier notices of the same window length held no launch, so it says nothing about this closure's own areas. An id with vehicle names the likeliest vehicle if a launch does fly, so its probability is never the chance of a launch. Quote the probability, its ICD 203 likelihood term and its confidence exactly, and say that the forecast is Launch's. resolution holds the rule that settles it and the date it is settled by.",
   },
   {
+    key: "cordon:notice", program: "cordon",
+    prefixes: ["cordon:advisory:", "cordon:fcdo:", "cordon:canada:", "cordon:safetravel:", "cordon:japan:", "cordon:netherlands:",
+      "cordon:cdc:", "cordon:faaprn:", "cordon:czib:"],
+    short: "change says how the notice moved (new, or raised or lowered from which level) and changed_at when Cordon recorded it. No change given means none on record in the last 30 days. An FAA rule's data_as_of is only when its page was last read.",
+    full: "This is a government's or an aviation authority's own notice. In a list, change says how it moved: new, raised or lowered from the level before, a rule added or removed, or its text updated. changed_at is when Cordon recorded that. No change given means that Cordon has none on record in the last 30 days, and the notice stands as it was. data_as_of is the date of the publisher's latest text, except for an FAA rule, where it is only when Cordon last read the page. measures.from_advice, from_level, from_colour or added holds the earlier state. The item's last_change can read new for advice that has stood for years, so rest on change. A notice does not say why it was issued unless its text does.",
+  },
+  {
+    key: "blackout:satcom", program: "blackout", prefixes: ["blackout:satcom:"],
+    short: "One satellite operator's own traffic as Cloudflare Radar sees it, against its normal for that weekday. It is not an outage and no cause is assessed. Each operator has its own item, so one says nothing of the others.",
+    full: "This is the traffic Cloudflare Radar receives from one satellite operator's network, worldwide or in one country, as a share of its normal for the same weekday and hours. It measures the network's traffic and not its users. A level under 100% can be a holiday, an event or a routing change, so it is not an outage and no cause is assessed. Each operator that is well under its normal has its own item, so one item says nothing of the others.",
+  },
+  {
     key: "blackout:public", program: "blackout", prefixes: ["blackout:public:"],
     short: "A count of what the public or the press report about a company. It is not an outage Blackout measured, and the company has not confirmed it.",
     full: "This item counts what the public and the press report (Bluesky posts or GDELT headlines about watched US companies). It is not an outage Blackout measured and the company has not confirmed it, so call it reported and name the count it comes from.",
@@ -112,6 +124,58 @@ export const NOTICES_NOTE = {
     "counts new airspace bulletins and a surge in UKMTO's Attack reports. Notices that were already standing are in " +
     `notices_standing.${NOTICES_DIFFER}`,
 };
+
+// The ordinary name of a kind of item, by the start of its id, for the kinds whose titles do not say it: a title gives
+// the network, the country or the fire and leaves out what sort of thing it is. search_items looks for its words here
+// too, and shows none of this. A word that every title of the kind already holds is left out.
+export const KIND_NAMES = {
+  "blackout:satcom:": "satellite internet operator",
+  "blackout:access-net:": "internet provider outage",
+  "blackout:outage:": "internet outage",
+  "blackout:region-outage:": "internet outage",
+  "blackout:radar-anomaly:": "internet outage",
+  "blackout:ooni:": "internet censorship",
+  "blackout:bgp-leak:": "internet routing",
+  "blackout:provider-status:": "cloud provider status",
+  "cordon:advisory:": "US State Department travel advice advisory",
+  "cordon:fcdo:": "travel advice advisory",
+  "cordon:canada:": "travel advice advisory",
+  "cordon:safetravel:": "travel advice advisory",
+  "cordon:japan:": "travel advice advisory",
+  "cordon:netherlands:": "travel advice advisory",
+  "cordon:cdc:": "travel health notice",
+  "cordon:alert:": "embassy alert",
+  "cordon:japannotice:": "embassy notice",
+  "cordon:faaprn:": "airspace notice restriction",
+  "cordon:czib:": "conflict zone airspace notice",
+  "cordon:tfr:": "temporary flight restriction airspace",
+  "cordon:navwarn:": "navigational warning",
+  "elements:firms:": "wildfire",
+  "elements:nifc:": "wildfire",
+  "elements:nws:": "weather warning",
+  "elements:meteoalarm:": "weather warning",
+  "headwind:fx:": "currency exchange rate",
+  "headwind:fxofficial:": "currency",
+  "headwind:fxmarket:": "currency",
+  "headwind:food:": "food prices",
+  "headwind:pinksheet:": "commodity price",
+  "noisefloor-event-": "GNSS",
+  "noisefloor-standing-": "GNSS",
+  "noisefloor-first-seen-": "GNSS",
+  "noisefloor-below-": "GNSS",
+  "noisefloor-rise-": "GNSS interference",
+  "noisefloor-spoof-": "GPS GNSS spoofing interference",
+  "noisefloor-sea-": "GPS interference spoofing",
+  "RL-WHO-": "disease outbreak notice",
+  "UT-": "influence operation",
+  "wake:port:": "shipping",
+  "wake:chokepoint:": "shipping",
+};
+const KIND_PREFIXES = Object.keys(KIND_NAMES);
+export function kindWords(id) {
+  const p = KIND_PREFIXES.find((k) => String(id).startsWith(k));
+  return p ? KIND_NAMES[p] : "";
+}
 
 export const ruleFor = (program, id) =>
   PROGRAM_RULES.find((r) => [].concat(r.program).includes(program) &&

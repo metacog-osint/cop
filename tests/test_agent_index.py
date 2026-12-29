@@ -73,6 +73,46 @@ class AgentIndex(unittest.TestCase):
         for other in (p | {"id": "cordon:cdc:x"}, p | {"measures": None}, p | {"measures": {"changed_at": "July"}}):
             self.assertIsNone(ai.row({"properties": other}, 0)["level_changed_at"])
 
+    def test_a_notice_says_what_changed(self):
+        """Read from the state before it, since last_change is "new" for advice that has stood for years."""
+        def change(id_, measures, last_change="new", tier="routine", at="2026-12-28T12:00:00Z"):
+            r = ai.row({"properties": {"id": id_, "program": "cordon", "tier": tier, "data_as_of": at, "last_change": last_change,
+                                       "last_change_at": "2026-12-28T11:10:48Z", "measures": measures}}, 0)
+            return r["change"], r["changed_at"]
+        at, day = {"changed_at": "2026-12-18T13:10:40Z"}, "2026-12-28T12:00:00Z"
+        self.assertEqual(change("cordon:netherlands:XX", at | {"from_advice": "Orange: travel only if essential", "new": True}, "raised"),
+                         ("raised from Orange: travel only if essential", at["changed_at"]))
+        self.assertEqual(change("cordon:advisory:XX", at | {"from_level": 3}, "lowered")[0], "lowered from Level 3")
+        self.assertEqual(change("cordon:cdc:x", at | {"from_level": 1, "change": "level"}, "raised")[0], "raised from Level 1")
+        self.assertEqual(change("cordon:fcdo:x", at | {"from_advice": "advises against all travel to parts"}, "changed")[0],
+                         "changed from advises against all travel to parts")
+        self.assertEqual(change("cordon:cdc:x", at | {"from_level": None, "change": "new"}), ("new notice", at["changed_at"]))
+        self.assertEqual(change("cordon:canada:XX", {"regional_changed_at": at["changed_at"], "from_regional": True}, "changed"),
+                         ("advice for parts of the country changed", at["changed_at"]))
+        self.assertEqual(change("cordon:fcdo:x", {"new": True}, "changed"), ("text updated, no change of level on record", day))
+        self.assertEqual(change("cordon:canada:XX", {"new": True}, tier="anomaly"), ("updated", day))
+        self.assertEqual(change("cordon:faaprn:x", at | {"added": ["SFAR 1", "SFAR 2"], "removed": ["SFAR 3"]}, "changed")[0],
+                         "added SFAR 1, SFAR 2; removed SFAR 3")
+        self.assertEqual(change("cordon:czib:x", {"alert_reason": "new"}), ("new notice", "2026-12-28T11:10:48Z"))
+        self.assertEqual(change("cordon:czib:x", {"alert_reason": "strengthened"}, "raised")[0], "strengthened")
+        self.assertEqual(change("cordon:czib:x", {}, "changed")[0], "revised")
+        self.assertEqual(change("cordon:alert:XX:1", {"type": "security"}), ("new notice", day))
+        self.assertEqual(change("cordon:tfr:1", {"new": True}), ("new notice", day))
+        self.assertEqual(change("cordon:tfr:1", {"new": True, "reissue_of": "6/0091", "enlarged": True})[0], "re-issue of 6/0091, enlarged")
+        for id_, m in (("cordon:netherlands:XX", {"new": False}), ("cordon:safetravel:XX", {}), ("cordon:faaprn:x", {"new": True}),
+                       ("cordon:czib:x", {}), ("cordon:tfr:1", {"new": False}), ("cordon:navwarn:1", {"new": True})):
+            self.assertEqual(change(id_, m), (None, None), id_)
+        self.assertEqual(ai.notice_change({"id": "elements:usgs-volcano:1", "program": "elements", "measures": at}), (None, None))
+
+    def test_the_index_names_the_countries_with_no_aircraft_data(self):
+        def summary(day, **c):
+            return {"properties": {"id": f"noisefloor-summary-{day}", "coverage": {"day": day, **c}}}
+        feats = [summary("2026-12-26", not_covered_countries=["PK"]),
+                 summary("2026-12-27", not_covered_countries=["ET"], thin_countries=["UA"]), {"properties": None}]
+        self.assertEqual(ai.gps_coverage(feats), {"day": "2026-12-27", "not_covered": ["ET"], "thin": ["UA"]})
+        self.assertIsNone(ai.gps_coverage([{"properties": {"id": "noisefloor-event-1"}}]))
+        self.assertIn("gps_coverage", self.index)
+
     def test_an_item_at_sea_names_the_countries_near_it(self):
         def row(id_, lon, lat, countries=()):
             return ai.row({"geometry": {"type": "Point", "coordinates": [lon, lat]},
