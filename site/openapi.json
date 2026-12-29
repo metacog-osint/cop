@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "COP static data",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "summary": "The JSON files behind COP's map and MCP server: read-only, keyless, rebuilt about every two hours.",
     "description": "COP (The Intelligence Company's common operational picture) publishes its picture as static JSON files. There is no query API: each path is a file, rebuilt and redeployed by COP's build about every two hours. No key, account or sign-in is needed. Every file carries its own build time (generated_at or an equivalent); check it before using the data. Items keep their own program's licence and attribution (see each item's sources and the cop_programs block of today.geojson). Public information only; non-commercial. Files marked x-cop-optional may be absent when the step that builds them failed: the map and the MCP server then say so. For AI agents the same data is served through the MCP server at https://cop.theintelligence.company/mcp (Streamable HTTP, also keyless).",
     "license": { "name": "Each item keeps its program's licence; COP's code is AGPL-3.0", "url": "https://github.com/metacog-osint/cop/blob/main/LICENSE" },

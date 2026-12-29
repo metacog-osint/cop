@@ -12,6 +12,7 @@ import * as T from "./tools.js";
 import { makeData } from "./data.js";
 import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
 import { BRIEF } from "./brief.js";
+import { OUTPUT } from "./schemas.js";
 import { countrySummary } from "./summary.js";
 import { STATUS_ID, countryDocument, countryOf, itemDoc, searchDocs, statusDocument } from "./docs.js";
 
@@ -272,7 +273,7 @@ export function buildServer(data, clock = Date.now) {
   const tool = (name, title, description, inputSchema, run) =>
     server.registerTool(
       name,
-      { title, description, inputSchema, annotations: { title, ...READ_ONLY } },
+      { title, description, inputSchema, outputSchema: OUTPUT[name], annotations: { title, ...READ_ONLY } },
       async (args) => {
         try {
           const a = args || {};
