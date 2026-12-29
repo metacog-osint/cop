@@ -35,7 +35,7 @@ Which tool:
 - What is changing in a place: direction, then history for the days before.
 - An internet or US power outage: outage_triage. The Strait of Hormuz: three_signal, and search_items for UKMTO's reports.
 - Forecasts and their record: list_forecasts, forecast_record. Dated events ahead: upcoming_events.
-- What each program covers and how fresh it is: suite_status.
+- What each program covers and how fresh it is: suite_status, which with program also gives how late each source usually is.
 - search and fetch give the same items in the plain shape some assistants need. Prefer the tools above when you have them.
 Results are brief. detail "full" adds what was left out.
 
@@ -67,7 +67,7 @@ const Detail = z.enum(["brief", "full"]).optional()
 const NoInput = z.object({ detail: Detail });
 const StatusInput = z.object({
   program: z.string().regex(/^[a-z][a-z-]{1,30}$/).optional()
-    .describe("One program's id (wake): its sources, schedule, licence and credits in full. Default: every program in brief."),
+    .describe("One program's id (wake): its sources and their usual delay, schedule, licence and credits in full. Default: every program in brief."),
   detail: Detail,
 });
 
@@ -228,7 +228,7 @@ const JOIN_NEEDS = {
   "outage-triage": () => ({ programs: T.TRIAGE_PROGRAMS, files: ["triage"] }),
 };
 export const NEEDS = {
-  suite_status: () => ({ programs: null, spaceWeather: true, parts: true }),
+  suite_status: (a) => ({ programs: null, spaceWeather: true, parts: true, files: a.program ? ["delays"] : [] }),
   search_items: (a) => ({ programs: a.program ? [].concat(a.program) : null }),
   get_item: () => ({ programs: null }),
   country_summary: () => ({ programs: null, files: ["direction", "triage"] }),
@@ -250,6 +250,8 @@ export const NEEDS = {
 // OpenAI's guide fixes the keys of these two results, so nothing is added to them.
 const EXACT = new Set(["search", "fetch"]);
 
+// Test doubles of `data` made before 0.3.0 have no delays().
+const delaysOf = (data) => (typeof data.delays === "function" ? data.delays() : Promise.resolve(null));
 const lanesOf = (data) => (typeof data.lanes === "function" ? data.lanes() : Promise.resolve(null));
 
 export function buildServer(data, clock = Date.now) {
@@ -296,11 +298,12 @@ export function buildServer(data, clock = Date.now) {
     "Every program in The Intelligence Company's suite (live and planned): what it watches, its site and feed, its " +
       "licence, for live programs how fresh its data is in COP's snapshot, and whether its page passed the hub's " +
       "last site check. A program whose newest items are current while one part is weeks old reads partly stale, and " +
-      "not_current names the part. Also space_weather, the space weather status Noisefloor collects for the suite: NOAA's G, " +
+      "not_current names the part. With program, also usual_delay: how many hours each of its sources usually takes to " +
+      "reach COP, and in slow cases, measured over the last 30 days. Also space_weather, the space weather status Noisefloor collects for the suite: NOAA's G, " +
       "R and S scale levels now, NOAA's 3-day forecast (a forecast), the ICAO space weather advisories in force, " +
       "the effect lines and the source credits, or \"no current reading\" with the reason (never quiet).",
     StatusInput,
-    async (a, now) => T.oneProgram(T.suiteStatus(await data.programs(), now, await data.index()), a.program),
+    async (a, now) => T.oneProgram(T.suiteStatus(await data.programs(), now, await data.index()), a.program, a.program ? await delaysOf(data) : null),
   );
   tool(
     "search_items",
@@ -327,7 +330,7 @@ export function buildServer(data, clock = Date.now) {
     async (a, now) => {
       const index = await data.index();
       const row = T.findRow(index, a.id);
-      return T.getItem(index, row ? await data.shard(row.shard) : null, a.id, now, await lanesOf(data));
+      return T.getItem(index, row ? await data.shard(row.shard) : null, a.id, now, await lanesOf(data), await delaysOf(data));
     },
   );
   tool(
@@ -476,7 +479,7 @@ export function buildServer(data, clock = Date.now) {
       const country = countryOf(a.id);
       if (country) return countryDocument(index, { direction: await data.direction(), triage: await data.triage() }, country, gaps, now);
       const row = T.findRow(index, a.id);
-      return itemDoc(index, row ? await data.shard(row.shard) : null, a.id, gaps, now);
+      return itemDoc(index, row ? await data.shard(row.shard) : null, a.id, gaps, now, await delaysOf(data));
     },
   );
 

@@ -417,6 +417,9 @@ jobs:
           done
           python tools/history.py --archive "$IN/snapshots" --ledger "$IN/ledger" --logs "$IN/logs" \
             --publish out/history-new --before "$TODAY" || { warn "the tool failed; serving the copy built $BUILT"; exit 0; }
+          # How late each source usually is (tools/delays.py), from the same closed ledger days; kept in the same archive.
+          python tools/delays.py --ledger "$IN/ledger" --publish out/history-new --before "$TODAY" \
+            || warn "the delay figures failed; the server says they were not built"
           tar -czf out/history.tar.gz -C out/history-new .
           echo "history: rebuilt in $(( $(date +%s) - T0 )) s, $(du -sh out/history-new | cut -f1) on disk, archive $(du -h out/history.tar.gz | cut -f1)"
           rm -rf site/data/history && cp -r out/history-new site/data/history

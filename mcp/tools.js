@@ -332,13 +332,51 @@ export function suiteStatus(programs, now, index = null) {
   };
 }
 
+// --- how late a source usually is ------------------------------------------------------------------------------------
+
+// tools/delays.py measures it from COP's ledger, by the kind of item and its first source. kindOf mirrors kind_of there.
+export function kindOf(id) {
+  const s = String(id || "");
+  if (!s.includes(":")) return s.split("-").slice(0, 2).join("-");
+  const [head, ...rest] = s.split(":");
+  const word = rest.slice(0, -1).find((x) => /^[A-Za-z][A-Za-z0-9-]*$/.test(x));
+  return word ? `${head}:${word}` : head;
+}
+const hasFigure = (s) => ["event", "dated"].some((b) => s[b] && s[b].median_hours !== undefined);
+const delayRow = ({ program, source, ...rest }) => rest; // eslint-disable-line no-unused-vars
+
+// One program's sources: those with a figure, and the rest by name with the reason they have none.
+export function usualDelay(delays, id) {
+  if (!delays) return null;
+  const mine = (delays.sources || []).filter((s) => s.program === id);
+  const why = (s) => {
+    const sum = (k) => Math.max((s.event || {})[k] || 0, (s.dated || {})[k] || 0);
+    if (sum("found_late") >= s.rows / 2) return `${sum("found_late")} of ${s.rows} items were there before COP began to read the source on ${s.from_day}`;
+    if (sum("ahead") >= s.rows / 2) return `${sum("ahead")} of ${s.rows} items are dated ahead of the day they were seen`;
+    if (s.build_time_only) return "the item's date is only the time the program read it";
+    return `${s.rows} items, under the ${delays.min_rows} it takes`;
+  };
+  return { window: delays.window, note: delays.note, sources: mine.filter(hasFigure).map(delayRow),
+    no_figure: mine.filter((s) => !hasFigure(s)).map((s) => `${s.kind} (${s.publisher || s.source || "no source named"}): ${why(s)}`) };
+}
+
+function itemDelay(delays, program, id, sources) {
+  const src = ((sources || [])[0] || {}).id ?? null;
+  const s = delays && (delays.sources || []).find((x) => x.program === program && x.kind === kindOf(id) && x.source === src);
+  if (!s || !hasFigure(s)) return null;
+  const at = (b, from) => (s[b] && s[b].median_hours !== undefined
+    ? `${s[b].median_hours} hours after ${from} (nine in ten within ${s[b].slow_hours}${s[b].day_precision ? "; the dates give only the day, so this can be up to 24 hours too long" : ""})` : null);
+  return `Items of this kind from ${s.publisher || s.source} usually reach COP ${[at("event", "what they describe began"), at("dated", "the date on them")].filter(Boolean).join(", and ")}, ` +
+    `measured from ${delays.window.from} to ${delays.window.to}. It describes the past, not this item.`;
+}
+
 // suite_status for one program: its whole entry, with nothing left out.
-export function oneProgram(status, id) {
+export function oneProgram(status, id, delays = null) {
   if (!id) return status;
   const programs = status.programs.filter((p) => p.id === id);
   if (!programs.length) throw new ToolError(`No program "${id}". Programs: ${status.programs.map((p) => p.id).join(", ")}.`);
   const { as_of, age_hours, source, rebuilt_every_hours, note } = status;
-  return { as_of, age_hours, source, rebuilt_every_hours, note, one_program: id, programs };
+  return { as_of, age_hours, source, rebuilt_every_hours, note, one_program: id, programs, usual_delay: usualDelay(delays, id) };
 }
 
 // --- search_items ---------------------------------------------------------------------------------------------------
@@ -745,7 +783,7 @@ export function laneRecord(lanes, args, now) {
   };
 }
 
-export function getItem(index, shardDoc, id, now, lanes = null) {
+export function getItem(index, shardDoc, id, now, lanes = null, delays = null) {
   const row = findRow(index, id);
   const feature = row && shardDoc && shardDoc.items ? shardDoc.items[id] : null;
   if (!feature) {
@@ -777,6 +815,7 @@ export function getItem(index, shardDoc, id, now, lanes = null) {
     item: feature,
     space_weather_in_its_hours: swx && typeof swx === "object" ? swx : null,
     lane_record: laneLine(lanes, row.program, id),
+    usual_delay: itemDelay(delays, row.program, id, p.sources),
     same_topic_in_other_layers: sameTopic(index, row, now),
     attribution: attributionFor(index, [row.program]),
     data_gaps: partOf(id) ? partGaps(index, now, null, [partOf(id)]) : [],

@@ -52,7 +52,7 @@ export const BRIEF = {
       ...pick(out, ["as_of", "age_hours", "source", "rebuilt_every_hours"]),
       note: "state judges each program's newest data against its own windows: fresh, late or stale. Partly stale means " +
         "the parts in not_current have no current reading though the rest has. page_failed means the program's page " +
-        "failed its last check. program with an id gives that program's sources, schedule and licence in full.",
+        "failed its last check. program with an id gives that program's sources, their usual delay, schedule and licence in full.",
       programs: live.map((p) => lean({
         id: p.id, name: p.name, watches: p.watches, site: p.site, ...pick(p.in_cop, ["state", "not_current", "data_as_of", "items", "anomalies"]),
         from_previous: p.in_cop.from_previous, page_failed: p.page_check ? p.page_check.ok === false : undefined,

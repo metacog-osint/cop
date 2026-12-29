@@ -168,6 +168,16 @@
         "responses": { "200": { "description": "The manifest.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Open" } } } }, "404": { "description": "Not built on this deployment." } }
       }
     },
+    "/data/history/delays.json": {
+      "x-cop-optional": true,
+      "get": {
+        "tags": ["history"],
+        "operationId": "getSourceDelays",
+        "summary": "How late each source usually is",
+        "description": "Hours from an item's own date to the first COP build that carried it, for each kind of item and publisher, over the last 30 closed UTC days of COP's ledger: median_hours is the usual delay and slow_hours the one that nine items in ten were within. event counts from when what the item describes began, dated from the date its publisher gave it. Items that were there before COP began to read the source are counted as found_late and left out. A source with fewer than min_rows items has no figure, and build_time_only marks one whose date is only the time its program read it. Rebuilt once a UTC day.",
+        "responses": { "200": { "description": "The delays by source.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SourceDelays" } } } }, "404": { "description": "Not built on this deployment." } }
+      }
+    },
     "/data/history/place/{place}/{week}.json": {
       "x-cop-optional": true,
       "get": {
@@ -185,6 +195,27 @@
   },
   "components": {
     "schemas": {
+      "SourceDelays": {
+        "type": "object",
+        "required": ["format", "built_at", "window", "min_rows", "note", "sources"],
+        "properties": {
+          "format": { "const": "cop-delays/1" },
+          "built_at": { "type": "string", "format": "date-time" },
+          "window": { "type": "object", "properties": { "from": { "type": "string", "format": "date" }, "to": { "type": "string", "format": "date" }, "days": { "type": "integer" } } },
+          "min_rows": { "type": "integer" },
+          "note": { "type": "string" },
+          "sources": { "type": "array", "items": { "type": "object", "required": ["program", "kind", "from_day", "rows"], "properties": {
+            "program": { "type": "string" }, "kind": { "type": "string" }, "source": { "type": ["string", "null"] }, "publisher": { "type": ["string", "null"] },
+            "from_day": { "type": "string", "format": "date" }, "rows": { "type": "integer" }, "build_time_only": { "type": "boolean" },
+            "event": { "$ref": "#/components/schemas/Delay" }, "dated": { "$ref": "#/components/schemas/Delay" } } } }
+        }
+      },
+      "Delay": {
+        "type": "object",
+        "required": ["n"],
+        "properties": { "n": { "type": "integer" }, "median_hours": { "type": "number" }, "slow_hours": { "type": "number" }, "day_precision": { "type": "boolean" }, "too_few": { "type": "boolean" },
+          "found_late": { "type": "integer" }, "ahead": { "type": "integer" }, "no_time": { "type": "integer" } }
+      },
       "Open": { "type": "object", "additionalProperties": true },
       "Time": { "type": ["string", "null"], "format": "date-time", "description": "ISO 8601, UTC." },
       "FeatureCollection": {

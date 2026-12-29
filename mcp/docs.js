@@ -93,8 +93,8 @@ const sourceLine = (s) => `- ${[s.publisher, s.title, s.url, s.licence && `licen
 const strings = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
 
 // One item as a document: how to read it and its date come before what it says.
-export function itemDoc(index, shard, id, gaps, now) {
-  const got = BRIEF.get_item(getItem(index, shard, id, now), {});
+export function itemDoc(index, shard, id, gaps, now, delays = null) {
+  const got = BRIEF.get_item(getItem(index, shard, id, now, null, delays), {});
   const { title, summary, sources, ...props } = got.item.properties;
   const o = { ...props, id, title, stale: got.stale, expired: isExpired(props.valid_until, now), link: got.cite.link };
   const own = props.link || (props.visual || {}).url || (got.program.id === "cordon" ? ((sources || [])[0] || {}).url : null);
@@ -110,6 +110,7 @@ export function itemDoc(index, shard, id, gaps, now) {
       ? "It is a measurement or a report, not a warning or a prediction. Tier anomaly means unusual against that program's own baseline." : null,
     line("Summary", summary),
     line("Space weather in its hours, a fact beside the item and never its cause", got.space_weather_in_its_hours),
+    line("Usual delay", got.usual_delay),
     "Sources:", ...(sources || []).map(sourceLine),
     line("The item's other fields, as published", props),
     line("Credit", got.attribution.join(" ")),
