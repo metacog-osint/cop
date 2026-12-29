@@ -1,4 +1,0 @@
-/* Use COP with an AI assistant (assistant.html). Builds on cop.css and scoring.css. */
-.as-code { margin: 8px 0 14px; padding: 10px 14px; overflow-x: auto; background: var(--panel);
-  border: 1px solid var(--rule); border-radius: 6px; color: var(--ink); }
-.as-code code { white-space: pre; }

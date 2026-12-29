@@ -27,15 +27,6 @@ export function snapshot() {
   return JSON.parse(gunzipSync(readFileSync(path.join(HERE, SET.snapshot))).toString("utf8"));
 }
 
-// Server 0.2.1 reads an index column, and coverage in direction.json, that the build began to write after the snapshot
-// was saved. The overlay holds both, worked out from the snapshot (make_overlay.py).
-export function withOverlay(docs) {
-  const over = readJson(path.join(HERE, SET.overlay)), index = docs["agent/index.json"], id = index.fields.indexOf("id");
-  index.fields.push("level_changed_at");
-  for (const r of index.rows) r.push(over.level_changed_at[r[id]] ?? null);
-  return { ...docs, "direction.json": over["direction.json"] };
-}
-
 // An earlier server read an index without the two newest parts, so it is given one.
 export function forEarlier(docs) {
   const index = docs["agent/index.json"];
@@ -52,7 +43,7 @@ export async function connect(dir) {
   const root = path.resolve(dir || path.join(HERE, "..", ".."));
   const from = (f) => import(pathToFileURL(path.join(root, "mcp", f)).href);
   const [{ makeHandler, INSTRUCTIONS, VERSION }, { makeData }] = await Promise.all([from("server.js"), from("data.js")]);
-  const docs = dir ? forEarlier(snapshot()) : withOverlay(snapshot());
+  const docs = dir ? forEarlier(snapshot()) : snapshot();
   const handler = makeHandler(makeData((p) => {
     const doc = docs[p.replace(/^\/data\//, "")];
     return doc ? Response.json(doc) : new Response("", { status: 404 });

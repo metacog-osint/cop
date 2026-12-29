@@ -104,7 +104,7 @@ def place(geometry):
 
 
 FIELDS = ("id", "program", "kind", "tier", "status_class", "title", "data_as_of", "data_as_of_precision",
-          "level_changed_at", "published_at", "valid_until", "countries", "near_countries", "subdivisions", "point", "bbox", "link", "us_person_data",
+          "published_at", "valid_until", "countries", "near_countries", "subdivisions", "point", "bbox", "link", "us_person_data",
           "stale", "pmesii_pt", "ie_aspect", "ascope", "ncf", "prominence", "shard")
 
 # The kit's framework tags (vocab/frameworks.json: PMESII-PT, the information environment's aspects, ASCOPE) and its
@@ -116,7 +116,7 @@ TAGS = ("pmesii_pt", "ie_aspect", "ascope", "ncf")
 # column (15 Nov 2026, when the index passed 600 KB): about 90 KB less, and the server decodes only the rows it
 # returns. Tool output is unchanged. data_as_of_precision ("day", "month" or null; kit 0.5.6) was added coded on
 # 16 Nov 2026: about 4 KB, one small number a row.
-CODED = ("program", "kind", "tier", "status_class", "data_as_of_precision", "level_changed_at", "us_person_data", "stale", "prominence") + TAGS
+CODED = ("program", "kind", "tier", "status_class", "data_as_of_precision", "us_person_data", "stale", "prominence") + TAGS
 
 
 def tag_vocab():
@@ -218,16 +218,6 @@ def item_link(p):
     return srcs[0].get("url") if srcs and isinstance(srcs[0], dict) else None
 
 
-def level_changed_at(p):
-    """When the alert level of a USGS volcano item last changed. Its title says "raised from Advisory" for as long as the
-    level holds, and its data_as_of is the date of the latest notice, which can be years later (Great Sitkin: raised in
-    July 2021, noticed again in December 2026). None for every other kind of item."""
-    m = p.get("measures")
-    if not str(p.get("id")).startswith("elements:usgs-volcano:") or not isinstance(m, dict):
-        return None
-    return m.get("changed_at") if snap.utc(m.get("changed_at")) else None
-
-
 def row(feature, shard):
     p = feature.get("properties") or {}
     point, bbox = place(feature.get("geometry"))
@@ -242,7 +232,6 @@ def row(feature, shard):
         "title": p.get("title"),
         "data_as_of": p.get("data_as_of"),
         "data_as_of_precision": p.get("data_as_of_precision"),
-        "level_changed_at": level_changed_at(p),
         "published_at": p.get("published_at"),
         "valid_until": p.get("valid_until"),
         "countries": p.get("countries") or [],

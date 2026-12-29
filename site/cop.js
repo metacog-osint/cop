@@ -884,8 +884,7 @@ function triageItem(row) {
 // Where concern is moving: never colour alone, so each word carries its own mark.
 const DIR_MARK = { rising: "▲", edging_up: "△", mixed: "◆", easing: "▼", edging_down: "▽", steady: "–", building: "…" };
 const DIR_ORDER = ["rising", "edging_up", "mixed", "easing", "edging_down", "steady", "building"];
-const DIR_LAYER = { up: "▲ Up", down: "▼ Down", steady: "– Steady", quiet: "– None", thin: "… Building",
-  blind: "Not visible", partly_blind: "– None seen" };
+const DIR_LAYER = { up: "▲ Up", down: "▼ Down", steady: "– Steady", quiet: "– None", thin: "… Building" };
 const dirDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 // Each watched area's name opens its place page (place.html): every layer there now, and over 30 and 90 days.
 const placeLink = (x, cls) => h("a", { class: cls, href: `place.html?area=${encodeURIComponent(x.area)}`, text: x.name });
@@ -905,9 +904,9 @@ function dirMoved(x) {
 function directionLayer(l) {
   const items = l.items || [];
   const said = l.condition ? (l.label || "Condition") : DIR_LAYER[l.state];
-  return h("div", { class: "tri-layer" + (["thin", "blind"].includes(l.state) ? " dead" : "") },
+  return h("div", { class: "tri-layer" + (l.state === "thin" ? " dead" : "") },
     h("dt", {}, dotFor(l.program, {}), h("span", { class: "dir-name", text: l.name }), h("span", { class: `dir-state dir-s-${l.condition ? "cond" : l.state}`, text: said })),
-    h("dd", {}, sparkline(l.daily, l.test && l.test.kind === "level" ? "articles a day" : "count a day"), [l.text, l.coverage].filter(Boolean).join(" "), items.length ? h("details", { class: "dir-items" }, h("summary", {}, `Latest ${items.length === 1 ? "item" : `${items.length} items`}`),
+    h("dd", {}, sparkline(l.daily, l.test && l.test.kind === "level" ? "articles a day" : "count a day"), l.text, items.length ? h("details", { class: "dir-items" }, h("summary", {}, `Latest ${items.length === 1 ? "item" : `${items.length} items`}`),
       ...items.map((x) => h("div", { class: "dir-item" }, triageItem(x), h("span", { class: "row-meta", text: `${dirDay(x.day)}. ${x.memory}` })))) : null));
 }
 function renderDirection() {

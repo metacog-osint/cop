@@ -150,7 +150,6 @@ test("a 2025-era client is served statelessly from the same tools", async () => 
   assert.equal(init.status, 200);
   assert.equal(init.message.result.protocolVersion, "2025-11-25");
   assert.equal(init.message.result.serverInfo.name, "cop");
-  assert.deepEqual(init.message.result.serverInfo.icons.map((i) => i.sizes), [["any"], ["512x512"]]);
   assert.equal(init.message.result.instructions, INSTRUCTIONS);
   assert.equal(init.headers.get("mcp-session-id"), null, "stateless: no session");
 

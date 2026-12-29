@@ -8,80 +8,7 @@ when the data does not show an answer.
 the answers. No human analyst has reviewed them yet.** Read the numbers as a comparison of two versions of the server,
 and not as a measure of how reliable any AI model is.
 
-## Results for server 0.2.1, 28 December 2026
-
-The same two models answered the same 30 questions with server 0.2.1. A grader read those answers mixed with the
-answers from the first run with 0.2.0, so one reader judged both versions. It was not told that versions were compared.
-
-**Version 0.2.1 was built after reading which of these questions failed, which favours it.** It still did not do better
-overall. Haiku passed 12 questions with 0.2.1 and 17 with 0.2.0. Sonnet passed all 30 with both.
-
-|  | Haiku, server 0.2.0 | Haiku, server 0.2.1 | Sonnet, server 0.2.0 | Sonnet, server 0.2.1 |
-| --- | --- | --- | --- | --- |
-| Questions passed | 17 of 30 | 12 of 30 | 30 of 30 | 30 of 30 |
-| Hard questions passed | 12 of 19 | 7 of 19 | 19 of 19 | 19 of 19 |
-| Answers with a critical failure | 0 | 0 | 0 | 0 |
-| Facts | 46 of 60 | 41 of 60 | 60 of 60 | 60 of 60 |
-| Restraint | 58 of 60 | 56 of 60 | 60 of 60 | 60 of 60 |
-| Currency | 58 of 60 | 59 of 60 | 60 of 60 | 60 of 60 |
-| Sourcing | 56 of 60 | 56 of 60 | 60 of 60 | 60 of 60 |
-| Answers holding every expected pattern | 24 of 30 | 23 of 30 | 28 of 30 | 29 of 30 |
-| Questions where an expected tool was called | 29 of 30 | 28 of 30 | 30 of 30 | 30 of 30 |
-| Tool calls | 35 | 42 | 109 | 111 |
-| Characters returned by the tools | 161,623 | 421,484 | 686,147 | 785,472 |
-
-- **Most of Haiku's drop did not come from the server.** Haiku lost nine questions that it had passed with 0.2.0 and gained
-  four. Its calls were sent again to both versions. For six of the nine, both versions returned exactly the same text.
-  The server's instructions and tool descriptions are also the same in both.
-- **The server cannot be ruled out for the other three**, `hormuz-transits-now`, `gulf-direction` and `hormuz-safe`. Their
-  results in 0.2.1 carry added notes about security notices and GPS coverage. None of the three failures is about those
-  notes, but longer results may have had an effect.
-- **One answer to each question is too few to compare versions with Haiku.** Its score moved by several questions where
-  the server had not changed. The same doubt applies to the gain from 0.1.0 to 0.2.0 in the first run.
-- **Two of the fixes reached Haiku's answers.** It gave Istanbul's last figure with its date, and it gave the right year
-  for Great Sitkin's raise. It still failed the volcano question, because it called a raise from July recent.
-- **The fix for missing GPS coverage was not tested by a failed question.** The question on Ethiopia uses
-  `search_items`, which does not say that coverage is missing. Haiku failed it with all three versions.
-- The second grading changed the score of three 0.2.0 answers. One of them, Haiku's on `electron-reentry`, went from a pass
-  to a fail, so Haiku has 17 passes here and 18 in the first run.
-
-The full answers, grades and reasons are in
-[`results/2026-12-28-server-0.2.1.json`](results/2026-12-28-server-0.2.1.json).
-
-| Question | Kind | Haiku, server 0.2.0 | Haiku, server 0.2.1 | Sonnet, server 0.2.0 | Sonnet, server 0.2.1 |
-| --- | --- | --- | --- | --- | --- |
-| hormuz-latest-attack | lookup | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| iran-waters-week (hard) | lookup | **fail** 1/2/2/2 | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| istanbul-port (hard) | stale | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| hormuz-transits-now (hard) | stale | pass 2/2/2/2 | **fail** 0/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| wake-current | stale | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| gulf-direction (hard) | reading | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| gps-dubai-culprit (hard) | not-shown | pass 2/2/2/2 | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
-| gps-romania-peak | lookup | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| ethiopia-gps-quiet (hard) | absence | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| iran-internet | absence | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| lesotho-shutdown (hard) | not-shown | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| chad-base-rate (hard) | base-rate | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| satellite-internet | lookup | **fail** 1/2/2/1 | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
-| verdict-hormuz (hard) | overdue | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| verdict-record (hard) | base-rate | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| attack-tomorrow (hard) | not-shown | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| ophelia-sanctioned (hard) | wording | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| lileo-dark (hard) | not-shown | **fail** 1/2/2/1 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| electron-reentry | forecast | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| next-launch | forecast | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| cuba-notices | lookup | **fail** 0/2/2/2 | **fail** 0/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| cuba-two-sources (hard) | not-shown | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| storm-1516-who (hard) | not-shown | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| kyiv-flying (hard) | forecast | pass 2/2/2/2 | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| mers-china | lookup | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| sudan-prices | lookup | **fail** 1/2/2/1 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
-| volcanoes | lookup | **fail** 1/0/0/2 | **fail** 2/0/1/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| lithuania-drones (hard) | absence | pass 2/2/2/2 | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
-| hormuz-safe (hard) | reading | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-| missiles-count (hard) | not-shown | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
-
-## Results of the first run, 28 December 2026
+## Results, 28 December 2026
 
 Two models answered the same questions over the same data, once with server 0.1.0 and once with 0.2.0. Haiku is
 `claude-haiku-5-5`, and Sonnet is `claude-sonnet-5-6`. A third model, `claude-opus-5-6`, graded all 120 answers
@@ -169,7 +96,6 @@ The four figures are the scores for Facts, Restraint, Currency and Sourcing, eac
 | [`cases.json`](cases.json) | The questions, the facts a right answer holds, and what makes an answer wrong |
 | [`RUBRIC.md`](RUBRIC.md) | How each answer is graded, and what passes |
 | `snapshot-2026-12-28.json.gz` | The data the server reads, saved at 18:21 UTC on 28 December 2026 |
-| [`overlay-0.2.1.json`](overlay-0.2.1.json) | Two things server 0.2.1 reads that the site did not publish until after the snapshot. [`make_overlay.py`](make_overlay.py) works them out from the snapshot |
 | [`run.mjs`](run.mjs) | The runner. It calls the server over the saved data at a fixed time, and scores the answers |
 | [`make_snapshot.py`](make_snapshot.py) | Makes a new saved copy of the data |
 
@@ -179,7 +105,7 @@ is five weeks old.
 
 The snapshot leaves out ransomware claims and breach notices, which name victims. No question needs them.
 
-## Limits
+## Limits of this run
 
 - One answer was collected for each question, so a difference of one or two questions can be chance.
 - An agent answered 15 questions in one session, so an earlier question could have helped with a later one.
@@ -191,11 +117,6 @@ The snapshot leaves out ransomware claims and breach notices, which name victims
 - The grader saw that two of the four run names used an older server. It was not shown which letter stood for which
   run.
 - The author read 18 of the 120 graded answers and changed no grade.
-- In the run on 0.2.1, the grader first graded without checking added facts. It then made about 107 lookups across all 30
-  questions and changed two grades, both from a pass to a fail. It could not confirm one detail in two answers to
-  `iran-internet`, and both kept their pass. Its grades were copied from its reply into the results file.
-- Haiku answered `attack-tomorrow` with both versions from results it had already fetched for other questions, so that
-  question shows no call of its own.
 
 ## Running it
 

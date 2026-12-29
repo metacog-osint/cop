@@ -26,7 +26,7 @@ export function credits(lines) {
   });
 }
 
-const ROW = ["id", "program", "kind", "tier", "title", "data_as_of", "data_as_of_precision", "level_changed_at", "valid_until", "countries",
+const ROW = ["id", "program", "kind", "tier", "title", "data_as_of", "data_as_of_precision", "valid_until", "countries",
   "near_countries", "subdivisions", "point", "link", "link_is", "us_person_data", "stale", "expired", "distance_km"];
 const TAGS = ["pmesii_pt", "ie_aspect", "ascope", "ncf"];
 function row(r, tags = []) {
@@ -67,9 +67,8 @@ export const BRIEF = {
 
   search_items(out, a) {
     const tags = TAGS.filter((t) => a[t] || a.group_by === t);
-    const { note, items, closest, newest_expired: last, attribution, ...rest } = out;
-    return { ...rest, ...(last ? { newest_expired: row(last, tags) } : {}), note: `${note} ${ROW_NOTE}`,
-      how_to_read: howToRead([...items, ...(closest || []), ...(last ? [last] : [])]),
+    const { note, items, closest, attribution, ...rest } = out;
+    return { ...rest, note: `${note} ${ROW_NOTE}`, how_to_read: howToRead([...items, ...(closest || [])]),
       items: items.map((r) => row(r, tags)), ...(closest ? { closest: closest.map((r) => row(r, tags)) } : {}),
       attribution: credits(attribution) };
   },
@@ -138,14 +137,14 @@ export const BRIEF = {
 
   three_signal(out) {
     return {
-      ...pick(out, ["named_join", "as_of", "age_hours", "source", "join", "what", "note", "notices_note"]),
+      ...pick(out, ["named_join", "as_of", "age_hours", "source", "join", "what", "note"]),
       readings: Object.fromEntries(Object.entries(out.readings || {}).filter(([k]) => out.records.some((r) => r.reading === k))),
       windows: pick(out.windows, ["window_hours", "lookback_hours", "rate_days", "provisional"]),
       count: out.count,
       records: out.records.map((r) => ({
         ...pick(r, ["area", "area_name", "layer_states", "no_current_data", "reading"]),
         signals: Object.fromEntries(Object.entries(r.signals).map(([k, s]) => [k, {
-          name: s.name, present: s.present, counts: s.counts, items: some(s.items, SHOWN, item), percentile_today: s.percentile_today,
+          present: s.present, counts: s.counts, items: some(s.items, SHOWN, item), percentile_today: s.percentile_today,
           usual: s.rate ? `present on ${s.rate.days_present} of the last ${(r.base_rates || {}).days ?? "?"} archived days` : undefined }])),
         ...pick(r, ["signals_present", "signals_at_usual_rate", "tightest_span"]),
         frequency: r.frequency ? pick(r.frequency, ["text", "caution"]) : undefined,
@@ -161,12 +160,12 @@ export const BRIEF = {
   },
 
   direction(out, a) {
-    const layer = (L) => lean({ ...pick(L, ["layer", "name", "state", "condition", "text", "coverage"]), text: L.text || (L.state === "steady" || L.state === "up" || L.state === "down"
+    const layer = (L) => lean({ ...pick(L, ["layer", "name", "state", "condition", "text"]), text: L.text || (L.state === "steady" || L.state === "up" || L.state === "down"
       ? `${L.recent} against a usual ${L.usual ?? L.usual_per_week}` : null),
       ids: [L.id, ...(L.items || []).map((x) => x && x.id)].filter(Boolean).slice(0, SHOWN) });
     const place = (x) => ({ ...pick(x, ["area", "name", "word", "reading", "word_note", "up", "down", "since", "was"]),
       layers: a.area ? (x.layers || []).map(layer) : Object.fromEntries((x.layers || []).map((L) => [L.layer, L.state])) });
-    return { ...pick(out, ["as_of", "age_hours", "source", "join", "what", "note", "notices_note", "windows", "summary", "rising", "easing"]),
+    return { ...pick(out, ["as_of", "age_hours", "source", "join", "what", "note", "windows", "summary", "rising", "easing"]),
       ...(a.area ? {} : { layers_note: "layers gives each layer's state only; pass area for its counts, words and item ids." }),
       problems: out.problems.map(place), areas: out.areas.map(place), record: out.record, attribution: credits(out.attribution) };
   },

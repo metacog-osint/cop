@@ -64,15 +64,6 @@ class AgentIndex(unittest.TestCase):
         p["program"] = "noisefloor"
         self.assertIsNone(ai.row({"geometry": None, "properties": p}, 0)["link"])
 
-    def test_a_volcano_alert_carries_the_date_its_level_changed(self):
-        """The date of the latest notice is not the date of the raise: Great Sitkin was raised in July 2021."""
-        p = {"id": "elements:usgs-volcano:311120", "program": "elements", "data_as_of": "2026-12-25T19:49:56Z",
-             "measures": {"change": "raised", "changed_at": "2021-07-23T22:25:55Z"}}
-        r = ai.row({"properties": p}, 0)
-        self.assertEqual((r["data_as_of"], r["level_changed_at"]), ("2026-12-25T19:49:56Z", "2021-07-23T22:25:55Z"))
-        for other in (p | {"id": "cordon:cdc:x"}, p | {"measures": None}, p | {"measures": {"changed_at": "July"}}):
-            self.assertIsNone(ai.row({"properties": other}, 0)["level_changed_at"])
-
     def test_an_item_at_sea_names_the_countries_near_it(self):
         def row(id_, lon, lat, countries=()):
             return ai.row({"geometry": {"type": "Point", "coordinates": [lon, lat]},

@@ -110,15 +110,6 @@ class DirectionLog(unittest.TestCase):
         log.update(self.path, reading("2026-11-27T00:21:00Z"), memory(), CONFIG, at("2026-11-27T00:30:00"), fix)
         self.assertEqual([r["type"] for r in self.rows()], ["call"])
 
-    def test_a_layer_that_could_not_see_is_logged_as_quiet_under_rule_1(self):
-        doc = reading("2026-11-23T00:30:00Z")
-        for state in ("blind", "partly_blind", "quiet"):
-            doc["areas"][0]["layers"][1] = {"layer": "interference", "program": "noisefloor", "state": state}
-            [call] = log.call_records(doc, "2026-11-23")
-            self.assertEqual(call["layers"][1], {"layer": "interference", "program": "noisefloor", "state": "quiet"})
-            self.assertEqual((log.RULE, call["rule"]), ("1", "1"))
-            self.assertEqual(doc["areas"][0]["layers"][1]["state"], state, "the published reading keeps its state")
-
     def test_the_log_holds_no_memory(self):
         log.update(self.path, reading("2026-11-23T00:21:00Z"), memory(), CONFIG, at("2026-11-23T00:30:00"))
         row = json.loads(self.path.read_text(encoding="utf-8").splitlines()[0])

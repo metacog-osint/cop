@@ -98,17 +98,12 @@ def thresholds():
             "level_ratio": d.LEVEL_RATIO}
 
 
-# direction.mark_coverage says where a GPS layer with no event could not see. Rule 1 has always recorded such a layer as
-# quiet, and Verdict counts it by that name, so the log keeps it until a new rule says otherwise.
-LOGGED_AS = {"blind": "quiet", "partly_blind": "quiet"}
-
-
 def call_records(doc, week):
     out = []
     for x in doc["problems"] + doc["areas"]:
         layers = []
         for l in x["layers"]:
-            row = {"layer": l["layer"], "program": l["program"], "state": LOGGED_AS.get(l["state"], l["state"])}
+            row = {"layer": l["layer"], "program": l["program"], "state": l["state"]}
             if l["layer"] in d.CONDITIONS:
                 row["condition"] = True
             elif l.get("test"):
