@@ -104,7 +104,7 @@ def place(geometry):
 
 
 FIELDS = ("id", "program", "kind", "tier", "status_class", "title", "data_as_of", "data_as_of_precision",
-          "level_changed_at", "published_at", "valid_until", "countries", "near_countries", "subdivisions", "point", "bbox", "link", "us_person_data",
+          "level_changed_at", "change", "changed_at", "published_at", "valid_until", "countries", "near_countries", "subdivisions", "point", "bbox", "link", "us_person_data",
           "stale", "pmesii_pt", "ie_aspect", "ascope", "ncf", "prominence", "shard")
 
 # The kit's framework tags (vocab/frameworks.json: PMESII-PT, the information environment's aspects, ASCOPE) and its
@@ -116,7 +116,7 @@ TAGS = ("pmesii_pt", "ie_aspect", "ascope", "ncf")
 # column (15 Nov 2026, when the index passed 600 KB): about 90 KB less, and the server decodes only the rows it
 # returns. Tool output is unchanged. data_as_of_precision ("day", "month" or null; kit 0.5.6) was added coded on
 # 16 Nov 2026: about 4 KB, one small number a row.
-CODED = ("program", "kind", "tier", "status_class", "data_as_of_precision", "level_changed_at", "us_person_data", "stale", "prominence") + TAGS
+CODED = ("program", "kind", "tier", "status_class", "data_as_of_precision", "level_changed_at", "change", "changed_at", "us_person_data", "stale", "prominence") + TAGS
 
 
 def tag_vocab():
@@ -228,9 +228,58 @@ def level_changed_at(p):
     return m.get("changed_at") if snap.utc(m.get("changed_at")) else None
 
 
+# Cordon's advice for a whole country, which stands for years and moves on its own ladder.
+ADVICE = {"advisory", "fcdo", "canada", "safetravel", "japan", "netherlands"}
+
+
+def notice_change(p):
+    """(what changed, when) for a travel or airspace notice of Cordon's, or (None, None).
+
+    It is read from the fields that hold the notice's state before (from_advice, from_level, added, alert_reason). The
+    item's own last_change is not enough: it reads "new" for most advice that has stood for years, because "new" is
+    also its value for a notice whose earlier state Cordon never saw. Cordon keeps a change for 30 days."""
+    m, part = p.get("measures"), (str(p.get("id")).split(":") + [""])[1]
+    if p.get("program") != "cordon" or not isinstance(m, dict):
+        return None, None
+    what, at = None, m.get("changed_at")
+    moved = p.get("last_change") if p.get("last_change") in ("raised", "lowered") else "changed"
+    before = m.get("from_advice") or (f"Level {m['from_level']}" if m.get("from_level") is not None else None)
+    if part in ADVICE | {"cdc"} and before:
+        what = f"{moved} from {before}"
+    elif part == "cdc" and m.get("change") == "new":
+        what = "new notice"
+    elif part in ADVICE and m.get("regional_changed_at"):
+        what, at = "advice for parts of the country changed", m["regional_changed_at"]
+    elif part in ADVICE and m.get("new"):  # new: the publisher edited the page in the last 72 hours
+        what, at = "text updated, no change of level on record", p.get("data_as_of")
+        if p.get("tier") == "anomaly":  # the publisher itself says that a level moved (Canada's and Japan's labels)
+            what = "updated"
+    elif part == "faaprn" and (m.get("added") or m.get("removed")):
+        what = "; ".join(f"{verb} {', '.join(m[k])}" for verb, k in (("added", "added"), ("removed", "removed")) if m.get(k))
+    elif part == "czib" and (m.get("alert_reason") or p.get("last_change") == "changed"):
+        what, at = {"new": "new notice"}.get(m.get("alert_reason"), m.get("alert_reason")) or "revised", p.get("last_change_at")
+    elif part in ("alert", "japannotice") or (part == "tfr" and m.get("new") and not m.get("reissue_of")):
+        what, at = "new notice", p.get("data_as_of")
+    elif part == "tfr" and m.get("reissue_of"):
+        what, at = f"re-issue of {m['reissue_of']}{', enlarged' if m.get('enlarged') else ''}", p.get("data_as_of")
+    return (what, at) if what and snap.utc(at) else (None, None)
+
+
+def gps_coverage(feats):
+    """Where Noisefloor could not see interference on its newest day: {day, not_covered, thin}, two lists of country
+    codes from its daily summary. A search that finds no interference over one of them says so. None without a summary."""
+    found = [p["coverage"] for p in ((f.get("properties") or {}) for f in feats)
+             if str(p.get("id")).startswith("noisefloor-summary-") and (p.get("coverage") or {}).get("day")]
+    if not found:
+        return None
+    c = max(found, key=lambda x: x["day"])
+    return {"day": c["day"], "not_covered": c.get("not_covered_countries") or [], "thin": c.get("thin_countries") or []}
+
+
 def row(feature, shard):
     p = feature.get("properties") or {}
     point, bbox = place(feature.get("geometry"))
+    change, changed_at = notice_change(p)
     if bbox and bbox[0] == bbox[2] and bbox[1] == bbox[3]:
         bbox = None  # a single point: the point says it all
     return {
@@ -243,6 +292,8 @@ def row(feature, shard):
         "data_as_of": p.get("data_as_of"),
         "data_as_of_precision": p.get("data_as_of_precision"),
         "level_changed_at": level_changed_at(p),
+        "change": change,
+        "changed_at": changed_at,
         "published_at": p.get("published_at"),
         "valid_until": p.get("valid_until"),
         "countries": p.get("countries") or [],
@@ -285,6 +336,7 @@ def build_index(today, now):
         "shards": SHARDS,
         "programs": programs,
         "tag_vocab": tag_vocab(),
+        "gps_coverage": gps_coverage(feats),
         "fields": list(FIELDS),
         "codes": {},
         "rows": [],

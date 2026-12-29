@@ -5,7 +5,7 @@
 // Every result carries `as_of` (when the data it rests on was built), `stale` where a part is a last good copy, and
 // the attribution lines of the programs it draws on, so an agent can cite and date every answer.
 
-import { NOTICES_NAME, NOTICES_NOTE, WATCHES, ruleFor } from "./rules.js";
+import { NOTICES_NAME, NOTICES_NOTE, WATCHES, kindWords, ruleFor } from "./rules.js";
 
 export const LIMIT_DEFAULT = 20;
 export const LIMIT_MAX = 50;
@@ -116,6 +116,7 @@ function publicRow(r, now, site = null) {
   if (!rest.link && site) Object.assign(rest, { link: site, link_is: "the program's site; this item has no page of its own" });
   if (rest.data_as_of_precision == null) delete rest.data_as_of_precision; // said only for a date-only item
   if (rest.level_changed_at == null) delete rest.level_changed_at; // said only for a volcano alert (rules.js)
+  if (rest.change == null) { delete rest.change; delete rest.changed_at; } // said only for a notice that changed
   if (now !== undefined) rest.expired = isExpired(rest.valid_until, now);
   return rest;
 }
@@ -366,12 +367,34 @@ function foldedRows(index) {
   let f = foldedCache.get(index);
   if (!f) {
     const C = cols(index);
-    f = new Map(index.rows.map((r) => [r, fold(`${r[C.title] || ""} ${r[C.id] || ""}`)]));
+    f = new Map(index.rows.map((r) => [r, fold(`${r[C.title] || ""} ${r[C.id] || ""} ${kindWords(r[C.id])}`)]));
     foldedCache.set(index, f);
   }
   return f;
 }
 const CLOSEST_MAX = 5;
+
+// A search for GPS interference in a place that finds none (29 Dec 2026): the result said nothing of why that proves
+// little, and direction.json, which does, covers only COP's own areas. The rows Noisefloor files there can be of another
+// kind (a count of military aircraft), so the note rests on the interference items alone.
+const GPS_WORD = /^(gps|gnss|jam\w*|spoof\w*)$/;
+const NOT_INTERFERENCE = /^noisefloor-(milair|roti|limb|swx|summary)/;
+const isInterference = (id) => /^noisefloor-/.test(id) && !NOT_INTERFERENCE.test(id);
+function countryName(code) {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code; } catch { return code; }
+}
+function gpsNote(index, { programs, words, country, placed, hits }) {
+  if (programs && !programs.includes("noisefloor")) return {};
+  const gps = words.some((w) => GPS_WORD.test(w) || (programs && w === "interference"));
+  if (!gps && (words.length || !programs)) return {}; // the search is not about GPS
+  if (!placed && hits.length) return {};
+  if (hits.some((h) => isInterference(h[3]))) return {};
+  const c = index.gps_coverage;
+  const on = c && country && (c.not_covered.includes(country) ? "had no aircraft data" : c.thin.includes(country) ? "heard few aircraft" : null);
+  return { gps_note: "No GPS interference item matches. That is no finding that GPS worked normally: Noisefloor sees " +
+    "interference only through the aircraft it hears, so where few aircraft are heard, interference can go unseen." +
+    (on ? ` It ${on} over ${countryName(country)} on ${c.day}.` : "") };
+}
 
 function toRad(d) {
   return (d * Math.PI) / 180;
@@ -517,6 +540,7 @@ export function searchItems(index, args, now) {
       ? { no_country_left_out: noPlace, no_country_note: `${noPlace} more items fit the other filters but name no country and have no place ` +
           "near one, so this search cannot say whether they concern it; search without country to see them." }
       : {}),
+    ...gpsNote(index, { programs, words, country, placed: Boolean(country || state || near), hits }),
     ...(words.length && !hits.length ? noMatch(words, found, partial, expiredOut) : {}),
     ...(offset ? { offset } : {}),
     ...(hits.length > offset + page.length
@@ -550,9 +574,9 @@ export function searchItems(index, args, now) {
     return {
       words_found: counts,
       no_match_note:
-        "No current item carries every word of text in its title or id" +
+        "No current item carries every word of text in its title, its id or the name of its kind" +
         (expired ? `, though ${expired} expired ones do (include_expired true lists them)` : "") +
-        ". words_found counts the items that carry each word. This is a search of titles, so it is no finding that " +
+        ". words_found counts the items that carry each word. This is a search of titles and kinds, so it is no finding that " +
         "nothing happened: try fewer or other words, or country, near or program.",
       // One word in common is chance ("day"); two or more make a near miss worth listing.
       ...(top.length && best > 1 && best < ws.length

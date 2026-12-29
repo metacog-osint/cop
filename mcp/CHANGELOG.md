@@ -4,6 +4,25 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.2.3, 29 December 2026
+
+- **A travel or airspace notice says what changed.** `search_items` gave the notice's text and date, so a level that was
+  raised that day looked the same as one that has stood for years. The row now carries `change` (new, raised or lowered
+  from which level, a rule added or removed, or only the text updated) and `changed_at`. A notice with no change on
+  record in the last 30 days carries neither, and `how_to_read` says so.
+- **A search that finds no GPS interference says why that proves little.** Noisefloor sees interference only through the
+  aircraft it hears. `gps_note` says so, and names the country when Noisefloor had no aircraft data, or little, over it.
+  Until now only `direction` did.
+- **A search finds a kind of item by its ordinary name.** The title of a satellite operator's item gives the operator
+  and its traffic and never says "satellite", so "satellite internet" found nothing. `text` now also looks in the name
+  of the item's kind, such as travel advice, wildfire or internet outage.
+- **Satellite operators' traffic has a rule of its own** in `how_to_read`: it is not an outage, and one operator's item
+  says nothing of the others.
+- **The server limits how fast requests may come**, from one caller and from all callers together. A request over the
+  limit gets HTTP 429 with a retry time and a message that nothing was looked up, so it is never an answer of "no data".
+  A batch counts every call in it, and a body over 64 KB is refused. The limits are approximate, because each running
+  copy of the server keeps its own count. Network addresses are held in memory only.
+
 ## 0.2.2, 29 December 2026
 
 - **Launch's calls have a rule.** Launch now publishes its own forecasts about closures that no launch schedule explains:

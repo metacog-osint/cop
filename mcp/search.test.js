@@ -134,6 +134,50 @@ test("a volcano alert gives the date its level changed beside the date of its no
   assert.match(b.how_to_read["elements:volcano"], /date of USGS's latest notice/);
 });
 
+test("a notice says what changed, and one that did not says nothing", () => {
+  const notice = (id, title) => ({ id: `cordon:${id}`, program: "cordon", title, countries: ["XX"] });
+  const ix = { ...make(notice("netherlands:XX", "The Netherlands' advice for X: Red: do not travel"), notice("canada:XX", "Canada's advice for X")),
+    fields: [...FIELDS, "change", "changed_at"] };
+  ix.programs = { ...PROGRAMS, cordon: { name: "Cordon", state: "fresh", attribution: "Cordon" } };
+  ix.rows = ix.rows.map((r, i) => [...r, ...(i ? [null, null] : ["raised from Orange: travel only if essential", "2026-12-28T13:10:57Z"])]);
+  const b = BRIEF.search_items(T.searchItems(ix, { country: "XX" }, NOW), {});
+  const [nl, ca] = ["netherlands", "canada"].map((p) => b.items.find((x) => x.id === `cordon:${p}:XX`));
+  assert.deepEqual([nl.change, nl.changed_at], ["raised from Orange: travel only if essential", "2026-12-28T13:10:57Z"]);
+  assert.ok(!("change" in ca) && !("changed_at" in ca));
+  assert.match(b.how_to_read["cordon:notice"], /No change given means none on record in the last 30 days/);
+});
+
+test("a GPS search that finds no interference says why that proves little", () => {
+  const milair = { id: "noisefloor-milair-red-sea-2026-12-27", program: "noisefloor", title: "Military aircraft seen: 13", countries: ["ET", "YE"] };
+  const event = { id: "noisefloor-event-2026-12-27-1", program: "noisefloor", title: "Major GPS interference event", countries: ["RO"], point: [25, 46] };
+  const ix = { ...make(milair, event, ukmto(1, "GPS jamming, Gulf")), gps_coverage: { day: "2026-12-27", not_covered: ["ET"], thin: ["UA"] } };
+  const note = (args) => T.searchItems(ix, args, NOW).gps_note;
+  assert.match(note({ country: "ET", program: ["noisefloor"] }), /no finding that GPS worked normally.*few aircraft are heard.*no aircraft data over Ethiopia on 2026-12-27/,
+    "a count of military aircraft is no reading of interference");
+  assert.match(note({ country: "UA", text: "GPS interference" }), /heard few aircraft over Ukraine/);
+  assert.match(note({ country: "FR", program: ["noisefloor"] }), /can go unseen\.$/, "no claim about a place the summary does not list");
+  assert.match(note({ text: "France GPS spoofing" }), /can go unseen/);
+  assert.match(note({ near: { lat: 9, lon: 38, km: 500 }, program: ["noisefloor"], text: "interference" }), /can go unseen/);
+  for (const args of [{ country: "RO", program: ["noisefloor"] }, { text: "GPS interference" }, { country: "ET" }, { country: "ET", program: ["wake"] },
+    { country: "ET", program: ["noisefloor"], text: "military aircraft" }, { program: ["noisefloor"] }]) assert.equal(note(args), undefined, JSON.stringify(args));
+  delete ix.gps_coverage;
+  assert.match(note({ country: "ET", program: ["noisefloor"] }), /can go unseen\.$/, "an index without coverage still gives the reason");
+  assert.match(BRIEF.search_items(T.searchItems(ix, { country: "ET", program: ["noisefloor"] }, NOW), {}).gps_note, /unseen/);
+});
+
+test("a search finds a kind of item by its ordinary name, which its titles leave out", () => {
+  const blackout = { name: "Blackout", state: "fresh", attribution: "Blackout" };
+  const sat = (n, name) => ({ id: `blackout:satcom:${n}`, program: "blackout", title: `${name} (AS${n}) worldwide: traffic at 50% of its weekday normal` });
+  const ix = make(sat(1, "Alphasat"), sat(2, "Betasat"), { id: "blackout:ooni:RU", program: "blackout", title: "Russia: 33.6% OONI anomaly rate" });
+  ix.programs = { ...PROGRAMS, blackout };
+  assert.deepEqual(ids(T.searchItems(ix, { text: "satellite internet" }, NOW)), ["blackout:satcom:1", "blackout:satcom:2"]);
+  assert.deepEqual(ids(T.searchItems(ix, { text: "satellite Betasat" }, NOW)), ["blackout:satcom:2"]);
+  assert.deepEqual(ids(T.searchItems(ix, { text: "internet censorship Russia" }, NOW)), ["blackout:ooni:RU"]);
+  const b = BRIEF.search_items(T.searchItems(ix, { text: "Alphasat" }, NOW), {});
+  assert.match(b.how_to_read["blackout:satcom"], /not an outage.*says nothing of the others/);
+  assert.ok(!JSON.stringify(b).includes("satellite internet operator"), "the name is searched and not shown");
+});
+
 test("direction gives a blind GPS layer as blind, and names notices as three_signal does", () => {
   const blind = { layer: "interference", name: "GPS interference events", state: "blind", recent: 0, text: "Not visible. No aircraft data." };
   const seen = { layer: "interference", name: "GPS interference events", state: "steady", text: "25.", coverage: "Few aircraft over Iran." };
