@@ -37,6 +37,9 @@ what chance gives (p = 0.80 in a sign-flip test over the 30 questions). It does 
 - **The versions return different text for only six questions.** Every call Haiku made was sent again to both versions. On
   the six questions, passes went from 7 to 14 of 18. On the other 24, where the text is exactly the same, they went from
   39 to 35 of 72, and the change of version cannot explain that. This split was made after the grades were known.
+- **Some large swings have nothing to do with the version.** With 0.2.1, `verdict-hormuz` went from three passes to none,
+  `attack-tomorrow` went from three to one, and `chad-base-rate` went from none to three. Both versions return the same text
+  for all three questions. The three failed answers to `verdict-hormuz` each failed for a different reason.
 - **Two of the fixes worked every time.** `istanbul-port` and `volcanoes` went from no passes in three to three in three.
   Version 0.2.1 was built after reading that these questions had failed, so this shows that the fixes work and says
   nothing about other questions.
