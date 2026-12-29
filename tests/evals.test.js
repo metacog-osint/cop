@@ -74,6 +74,10 @@ test("the page on connecting an assistant is linked, safe and gives the publishe
     const of = (server) => Object.values(runs).find((r) => r.model === model && r.server === server).summary.passed;
     assert.match(html, new RegExp(`Claude ${name}[^<]*</th><td>${of("0.2.0")}</td><td>${of(VERSION)}</td>`));
   }
+  const repeat = Object.values(JSON.parse(readFileSync(here("../evals/mcp/results/2026-12-29-haiku-repeat.json"), "utf8")).runs);
+  const total = (server) => repeat.filter((r) => r.server === server).reduce((n, r) => n + r.summary.passed, 0);
+  assert.equal(repeat.length, 6);
+  assert.ok(html.includes(`three more runs, 90 answers</th><td>${total("0.2.0")}</td><td>${total("0.2.1")}</td>`));
 });
 
 test("the registry listing gives the server's own version and address", () => {
