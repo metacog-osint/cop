@@ -5,8 +5,8 @@ rubric and the results. It tests whether an AI model that uses the server gets t
 when the data does not show an answer.
 
 **Claude, Anthropic's AI model, wrote the questions, the answer keys and the rubric. Claude models also gave and graded
-the answers. No human analyst has reviewed them yet.** Read the numbers as a comparison of two versions of the server,
-and not as a measure of how reliable any AI model is.
+the answers.** Read the numbers as a comparison of two versions of the server, and not as a measure of how reliable any
+AI model is.
 
 ## Haiku again, three runs on each version, 29 December 2026
 
