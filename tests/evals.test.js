@@ -84,7 +84,8 @@ test("the page on connecting an assistant is linked, safe and gives the publishe
   assert.ok(html.includes(`three runs, 90 answers</th><td>${before}</td><td>${after}</td>`));
   assert.ok(html.includes(`one run, 30 answers</th><td>${total("2026-12-28-server-0.2.1", sonnet, "0.2.1")[1]}</td>` +
     `<td>${total(now, sonnet, EVALUATED)[1]}</td>`));
-  assert.ok(html.includes(`Server ${EVALUATED} (current)`));
+  assert.ok(html.includes(`Server ${EVALUATED}${VERSION === EVALUATED ? " (current)" : ""}</th>`));
+  if (VERSION !== EVALUATED) assert.ok(text.includes(`The server now runs version ${VERSION}, which has not been tested on these questions.`));
 });
 
 test("the registry listing gives the server's own version and address", () => {

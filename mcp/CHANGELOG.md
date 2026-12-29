@@ -4,6 +4,27 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.3.0, 29 December 2026
+
+- **One call sums up a country.** `country_summary` gives how many current items each program has for the country and
+  lists the notable ones, starting with those whose own record says they changed in the last 7 days. It adds how each
+  layer moved where the direction board covers the country, COP's reading of any outage there, the programs that have
+  nothing, and what could not be read or seen. It gives no score and no cause. The prompt `place_brief` now starts with
+  it for a country.
+- **`search` and `fetch` give the same items as documents.** They have the names, inputs and results that OpenAI's guide
+  asks of a server for ChatGPT's deep research and company knowledge. That shape has no room for notes, so each title
+  carries the program, the date of the data and any stale or expired mark. The text of a document starts with its date and
+  the rule for reading it. A search in which no item has every word ends with a result that says so. A country or a US state named in the
+  query limits the search to it, a sea or region such as the Gulf of Guinea is looked for by its whole name, and a bare
+  "Georgia" is searched as the country and as the state, with each title saying which.
+- **`suite_status` with a program says how late each source usually is.** `usual_delay` gives the median delay and the one
+  that nine items in ten were within, measured from COP's ledger over the last 30 closed days. Items that were there before
+  COP began to read a source are counted apart. A source with fewer than 20 items has no figure, and the result says so when
+  an item's date is only the time that its program read it. `get_item` gives the line for the item's own source. The figures
+  are in `/data/history/delays.json`, which is rebuilt once a day.
+- **Every tool publishes an `outputSchema`**, which its brief and full results both satisfy. A schema names only the keys
+  that are always there. Together the schemas add about 9,000 characters to the list of tools.
+
 ## 0.2.3, 29 December 2026
 
 - **A travel or airspace notice says what changed.** `search_items` gave the notice's text and date, so a level that was

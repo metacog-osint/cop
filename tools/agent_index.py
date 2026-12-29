@@ -474,8 +474,31 @@ def build_programs(registry, health, today, now, sitecheck=None, swx=None, board
     }
 
 
+# Who set or resolved a number is Verdict's own record; COP carries the forecast without it. The fields are left out,
+# and a bracketed note that credits a person ("(chosen by A. Name, 20 Nov 2026)") keeps only its date.
+PERSON_FIELDS = ("approved_by", "resolved_by", "approved", "approval_note")
+_DATE = r"\d{1,2} [A-Z][a-z]{2} \d{4}"
+_PERSON = r"[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,2}"
+CREDIT = re.compile(rf"\((?:chosen|set|approved|accepted|confirmed|decided|agreed) by {_PERSON}(?:, ({_DATE}))?\)")
+RULE_CREDIT = re.compile(rf"\({_PERSON}, ({_DATE})\)")   # in a rule's own text only: elsewhere it may cite a source
+RULE_TEXT = ("rule", "void_if")
+
+
+def without_people(value, key=None):
+    """A copy of a forecast (or any part of one) with PERSON_FIELDS left out and credits cut to their dates."""
+    if isinstance(value, dict):
+        return {k: without_people(v, k) for k, v in value.items() if k not in PERSON_FIELDS}
+    if isinstance(value, list):
+        return [without_people(v, key) for v in value]
+    if isinstance(value, str):
+        value = CREDIT.sub(lambda m: f"({m[1]})" if m[1] else "", value)
+        if key in RULE_TEXT:
+            value = RULE_CREDIT.sub(r"(\1)", value)
+    return value
+
+
 def _forecasts(doc):
-    return {"as_of": doc.get("as_of"), "items": doc.get("forecasts") or []}
+    return {"as_of": doc.get("as_of"), "items": without_people(doc.get("forecasts") or [])}
 
 
 def _calendar(doc):
@@ -521,7 +544,7 @@ def build_verdict(docs, reports, previous, now):
         if doc is not None:
             out[part] = {"stale": False, "fetched_at": snap.iso(now), "data": shaper(doc)}
         elif previous and isinstance(previous.get(part), dict):
-            out[part] = {**previous[part], "stale": True,
+            out[part] = {**without_people(previous[part]), "stale": True,
                          "error": (reports.get(part) or {}).get("error")}
         else:
             out[part] = None

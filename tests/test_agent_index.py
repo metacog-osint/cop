@@ -3,6 +3,7 @@ python tests/test_agent_index.py"""
 
 import importlib.util
 import io
+import copy
 import json
 import sys
 import tempfile
@@ -385,6 +386,27 @@ class Verdict(unittest.TestCase):
         events = v["calendar"]["data"]["events"]
         self.assertEqual([e["date"] for e in events], sorted(e["date"] for e in events))
         self.assertTrue(all(e["origin"] in ("verdict", "cordon") for e in events))
+
+    def test_forecasts_carry_no_approver_and_no_credit_to_a_person(self):
+        docs = verdict_docs()
+        f = docs["forecasts"]["forecasts"][0]
+        before = copy.deepcopy(f)
+        f.update({"approved_by": "A. Name", "approval_note": "A. Name agreed", "void_if": "Never (Name, 20 Nov 2026)."})
+        f["reference"] = {"probability": 0.5, "basis": "9 of 9 (chosen by A. Name, 20 Nov 2026), (Reuters, 19 Nov 2026)"}
+        fresh = ai.build_verdict(docs, {}, None, NOW)
+        # A last published copy that still holds them is cleaned too when Verdict cannot be read.
+        old = {"forecasts": {"stale": False, "data": {"as_of": None, "items": [f]}}}
+        kept = ai.build_verdict({}, {}, old, NOW)
+        self.assertTrue(kept["forecasts"]["stale"])
+        for v in (fresh, kept):
+            got = v["forecasts"]["data"]["items"][0]
+            text = json.dumps(got)
+            self.assertNotIn("Name", text)
+            self.assertFalse(set(ai.PERSON_FIELDS) & set(got))
+            self.assertEqual(got["void_if"], "Never (20 Nov 2026).")
+            self.assertEqual(got["reference"]["basis"], "9 of 9 (20 Nov 2026), (Reuters, 19 Nov 2026)")
+            for k in set(before) - {"approved_by", "void_if", "reference"}:
+                self.assertEqual(got[k], before[k], k)
 
     def test_a_failed_part_keeps_its_last_copy_marked_stale(self):
         good = ai.build_verdict(verdict_docs(), {}, None, NOW)
