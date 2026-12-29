@@ -5,6 +5,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { SET, checkAnswer, connect, passed, report, snapshot } from "../evals/mcp/run.mjs";
 import { ICONS, VERSION } from "../mcp/server.js";
 
+// The newest server version the published results were run on, which can be older than the one now running.
+const EVALUATED = "0.2.1";
+
 const docs = snapshot();
 const here = (p) => new URL(p, import.meta.url);
 
@@ -69,10 +72,10 @@ test("the page on connecting an assistant is linked, safe and gives the publishe
   assert.doesNotMatch(html, /style="|<style|<script/, "no inline styles, and no scripts at all (CSP)");
   assert.ok(html.includes("claude mcp add --transport http cop https://cop.theintelligence.company/mcp"));
   assert.ok(text.includes("No human analyst has reviewed them."));
-  const { runs } = JSON.parse(readFileSync(here(`../evals/mcp/results/2026-12-28-server-${VERSION}.json`), "utf8"));
+  const { runs } = JSON.parse(readFileSync(here(`../evals/mcp/results/2026-12-28-server-${EVALUATED}.json`), "utf8"));
   for (const [name, model] of [["Haiku", "claude-haiku-5-5"], ["Sonnet", "claude-sonnet-5-6"]]) {
     const of = (server) => Object.values(runs).find((r) => r.model === model && r.server === server).summary.passed;
-    assert.match(html, new RegExp(`Claude ${name}[^<]*</th><td>${of("0.2.0")}</td><td>${of(VERSION)}</td>`));
+    assert.match(html, new RegExp(`Claude ${name}[^<]*</th><td>${of("0.2.0")}</td><td>${of(EVALUATED)}</td>`));
   }
   const repeat = Object.values(JSON.parse(readFileSync(here("../evals/mcp/results/2026-12-29-haiku-repeat.json"), "utf8")).runs);
   const total = (server) => repeat.filter((r) => r.server === server).reduce((n, r) => n + r.summary.passed, 0);

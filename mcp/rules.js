@@ -23,6 +23,11 @@ export const PROGRAM_RULES = [
     full: "Vis's items are forecasts (kind forecast): a probability with its ICD 203 likelihood term and a separate confidence, at indicative thresholds. Tier warning marks Vis's Amber or Red. Quote them exactly, call them forecasts, and never present them as official forecasts or as fit for flight planning.",
   },
   {
+    key: "launch:call", program: "launch", prefixes: ["launch:call:"],
+    short: "Launch's own forecast about a closure that no launch schedule explains, never an alert: quote the probability, its likelihood term and its confidence exactly, and say it is Launch's.",
+    full: "This is Launch's own forecast (kind forecast) about a closure near a launch site for which no schedule Launch reads lists a launch. It is not an official forecast and never an alert, and its tier is always routine. An id with no-launch gives the chance that no launch flies from there in the closure's windows. That chance is how often earlier notices of the same window length held no launch, so it says nothing about this closure's own areas. An id with vehicle names the likeliest vehicle if a launch does fly, so its probability is never the chance of a launch. Quote the probability, its ICD 203 likelihood term and its confidence exactly, and say that the forecast is Launch's. resolution holds the rule that settles it and the date it is settled by.",
+  },
+  {
     key: "blackout:public", program: "blackout", prefixes: ["blackout:public:"],
     short: "A count of what the public or the press report about a company. It is not an outage Blackout measured, and the company has not confirmed it.",
     full: "This item counts what the public and the press report (Bluesky posts or GDELT headlines about watched US companies). It is not an outage Blackout measured and the company has not confirmed it, so call it reported and name the count it comes from.",

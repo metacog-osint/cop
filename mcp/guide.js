@@ -44,7 +44,8 @@ export const GLOSSARY = `# COP glossary
 - **Item**: one record from one program's feed (contract tic-feed/2), with an id, a title, times, places, sources and,
   for measurements, the values and baseline.
 - **kind**: observation (a measurement or a report), assessment (a program's judgment with a probability; so far only
-  Blackout's cable-corridor outages) or forecast (Vis's weather and night-light forecasts).
+  Blackout's cable-corridor outages) or forecast (Vis's weather and night-light forecasts, and Launch's calls on closures that
+  no launch schedule explains).
 - **tier**: routine (within the program's own normal), anomaly (unusual against that program's own baseline for that
   place; not a warning) or warning (a judged item: Vis's Amber or Red, Blackout's cable-corridor assessment).
 - **Fresh, late, stale**: a program's newest data against its own fresh and stale windows. Late is past the fresh

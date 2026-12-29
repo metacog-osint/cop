@@ -13,7 +13,7 @@ import { makeData } from "./data.js";
 import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
 import { BRIEF } from "./brief.js";
 
-export const VERSION = "0.2.1"; // each version's changes are in mcp/CHANGELOG.md
+export const VERSION = "0.2.2"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
 export const ICONS = [ // the same two files as in server.json
   { src: `${SITE}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
@@ -38,7 +38,7 @@ Results are brief. detail "full" adds what was left out.
 How to report what you find:
 1. Report measurements, not conclusions. Give each layer's own figure beside its base rate where there is one. COP never says who did something, why, or what will happen next, and neither its items nor its joins support that. If the question asks for it, say that this data does not show it, then say what it does show.
 2. "Anomaly" means unusual against that program's own baseline. It is not a warning or a prediction. A reading or a direction word is not a finding of cause and carries no probability.
-3. A probability comes only from Verdict, Vis or Blackout's cable-corridor assessment. Quote it exactly, with its likelihood term and its confidence as separate things, and say whose it is. A forecast marked overdue has passed its date with no outcome recorded: it is not a view of the future.
+3. A probability comes only from Verdict, Vis, Launch's calls on unexplained closures or Blackout's cable-corridor assessment. Quote it exactly, with its likelihood term and its confidence as separate things, and say whose it is. A forecast marked overdue has passed its date with no outcome recorded: it is not a view of the future.
 4. Never turn missing data into quiet. data_gaps names what a result could not read, and "no current data", "not covered" and "nothing found" are different answers. A search that matched nothing found no title with those words, which is not evidence that nothing happened.
 5. Date everything. Give as_of, and the item's own data_as_of when it is older. Anything marked stale, expired or partly stale is not current. An item with data_as_of_precision day or month has no time of day, so never convert it to another time zone.
 6. Cite each claim with the item's id and link, and name the source publisher (get_item's cite block has them).
