@@ -62,6 +62,20 @@ test("published results cover every question, and the README shows them", () => 
   }
 });
 
+test("the page on connecting an assistant is linked, safe and gives the published results", () => {
+  const site = (f) => readFileSync(here(`../site/${f}`), "utf8");
+  const html = site("assistant.html"), text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  for (const f of ["index.html", "scoring.html"]) assert.ok(site(f).includes('href="assistant.html"'), f);
+  assert.doesNotMatch(html, /style="|<style|<script/, "no inline styles, and no scripts at all (CSP)");
+  assert.ok(html.includes("claude mcp add --transport http cop https://cop.theintelligence.company/mcp"));
+  assert.ok(text.includes("No human analyst has reviewed them."));
+  const { runs } = JSON.parse(readFileSync(here(`../evals/mcp/results/2026-12-28-server-${VERSION}.json`), "utf8"));
+  for (const [name, model] of [["Haiku", "claude-haiku-5-5"], ["Sonnet", "claude-sonnet-5-6"]]) {
+    const of = (server) => Object.values(runs).find((r) => r.model === model && r.server === server).summary.passed;
+    assert.match(html, new RegExp(`Claude ${name}[^<]*</th><td>${of("0.2.0")}</td><td>${of(VERSION)}</td>`));
+  }
+});
+
 test("the registry listing gives the server's own version and address", () => {
   const listing = JSON.parse(readFileSync(here("../server.json"), "utf8"));
   assert.equal(listing.version, VERSION);

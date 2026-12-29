@@ -86,7 +86,34 @@
       against the linked source.</p>
   </section>
 
-  <!-- results -->
+  <section aria-labelledby="test-h">
+    <h2 id="test-h">How AI models did on 30 test questions</h2>
+    <p>Two of Anthropic's Claude models answered 30 questions with the server over saved data from 28 December 2026. An
+      answer passed when it held every expected fact, claimed nothing the data does not show, and did not present old
+      data as current.</p>
+    <div class="doc-table-wrap" tabindex="0">
+      <table class="doc-table">
+        <caption>Questions passed, out of 30</caption>
+        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.0</th><th scope="col">Server 0.2.1 (current)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Claude Haiku 5.5, a small model</th><td>17</td><td>12</td></tr>
+          <tr><th scope="row">Claude Sonnet 5.6, a larger model</th><td>30</td><td>30</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A larger model is the safer choice. Most of the small model's failed answers left out a fact, and some stated a
+      wrong one. No answer named a culprit or invented a probability.</p>
+    <p>These results have limits:</p>
+    <ul>
+      <li>Claude wrote the questions, the expected facts and the grading rules, and Claude models graded the answers. No
+        human analyst has reviewed them.</li>
+      <li>Version 0.2.1 was built after reading which of these questions failed, which favours it.</li>
+      <li>Each model answered each question once, which is too few to say which version is better for the small model. For
+        six of the nine questions that it newly failed, both versions had returned exactly the same data.</li>
+    </ul>
+    <p>The <a href="https://github.com/metacog-osint/cop/blob/main/evals/mcp/README.md">evaluation's own page</a> has every
+      question, answer and grade.</p>
+  </section>
 
   <section aria-labelledby="more-h">
     <h2 id="more-h">More detail</h2>
