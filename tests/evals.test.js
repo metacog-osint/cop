@@ -71,7 +71,7 @@ test("the page on connecting an assistant is linked, safe and gives the publishe
   for (const f of ["index.html", "scoring.html"]) assert.ok(site(f).includes('href="assistant.html"'), f);
   assert.doesNotMatch(html, /style="|<style|<script/, "no inline styles, and no scripts at all (CSP)");
   assert.ok(html.includes("claude mcp add --transport http cop https://cop.theintelligence.company/mcp"));
-  assert.ok(text.includes("No human analyst has reviewed them."));
+  assert.ok(text.includes("Claude wrote the questions, the expected facts and the grading rules, and Claude models graded the answers."));
   const { runs } = JSON.parse(readFileSync(here(`../evals/mcp/results/2026-12-28-server-${EVALUATED}.json`), "utf8"));
   for (const [name, model] of [["Haiku", "claude-haiku-5-5"], ["Sonnet", "claude-sonnet-5-6"]]) {
     const of = (server) => Object.values(runs).find((r) => r.model === model && r.server === server).summary.passed;
