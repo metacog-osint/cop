@@ -25,8 +25,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "doctrine" / "kit" / "python"))
 import gate  # noqa: E402
 import joins  # noqa: E402
+from tic_doctrine import contract  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY = joins.entry("coincidence")
@@ -137,11 +139,20 @@ def place_name(p):
     return re.sub(r"\s+", " ", name).strip().lower() if name else None
 
 
-def group_of(p):
+def groups_of(p):
+    """Every independence group the item's sources name, read with the kit's source_groups() so a source that
+    carries the list form (`independence_groups`, kit 0.6.40) counts each group and a name with "+" stays whole.
+    The program when no source names one."""
+    out = []
     for s in p.get("sources") or []:
-        if s.get("independence_group"):
-            return s["independence_group"]
-    return p.get("cop_program")
+        if isinstance(s, dict) and (s.get("independence_groups") or s.get("independence_group")):
+            out.extend(g for g in contract.source_groups(s) if g not in out)
+    return out or [p.get("cop_program")]
+
+
+def group_of(p):
+    """The item's first independence group (its line's name)."""
+    return groups_of(p)[0]
 
 
 def cause_of(p):
@@ -192,7 +203,7 @@ def lines_of(members):
     """The independent lines among an event's footprints. Two groups that may share an upstream count as one (the
     register's shared_upstream): a Defense Department release beside an FAA restriction it may have asked for, and a
     UKMTO report beside an NGA warning that may repeat it."""
-    groups = sorted({group_of(f["properties"]) for f in members})
+    groups = sorted({g for f in members for g in groups_of(f["properties"])})
     for first, second in ENTRY["shared_upstream"]:
         if first in groups and second in groups:
             groups.remove(second)
@@ -241,7 +252,7 @@ def run(snapshot, now):
                 continue
             link = joined(a, b, cfg)
             if link == "state only":
-                if group_of(a["properties"]) != group_of(b["properties"]):
+                if set(groups_of(a["properties"])) != set(groups_of(b["properties"])):
                     state_only.setdefault(aid, set()).add(bid)
             elif link:
                 by_id.setdefault(bid, b)

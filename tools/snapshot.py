@@ -168,7 +168,8 @@ _WP = re.compile(r"^([A-Z]+-WP-)([ZT])(\d+)$")
 
 def shared_group(props):
     """The shared independence group an item's sources name ("gdelt"), or None."""
-    groups = {s.get("independence_group") for s in (props.get("sources") or []) if isinstance(s, dict)}
+    groups = {g for s in (props.get("sources") or []) if isinstance(s, dict)
+              and (s.get("independence_groups") or s.get("independence_group")) for g in contract.source_groups(s)}
     return next((g for g in SHARED_GROUPS if g in groups), None)
 
 
