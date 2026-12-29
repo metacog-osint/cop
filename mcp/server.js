@@ -461,8 +461,8 @@ export function buildServer(data, clock = Date.now) {
     "search",
     "Search (document form)",
     "Search COP's current items in plain words and get back documents to cite: id, title and url, at most ten. Each title " +
-      "ends with the program, the date of its data, and whether it is stale or expired. A country named in the query limits the " +
-      "search to it and lists its summary first. When nothing matches every word, the last result says so: that is no finding that " +
+      "ends with the program, the date of its data, and whether it is stale or expired. A country or US state named in the query " +
+      "limits the search to it, and a country's summary comes first. When nothing matches every word, the last result says so: that is no finding that " +
       "nothing happened. Use fetch to read a result. search_items does the same with filters.",
     SearchDocsInput,
     async (a, now) => searchDocs(await data.index(), a.query, await dataGaps(data, NEEDS.search(), now), now),

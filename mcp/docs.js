@@ -24,61 +24,118 @@ const ASKING = new Set(("what whats which who whose when where why how is are wa
 const ALIASES = { usa: "US", "u s": "US", "u s a": "US", america: "US", uk: "GB", "u k": "GB", britain: "GB", "great britain": "GB", uae: "AE", burma: "MM",
   myanmar: "MM", drc: "CD", "dr congo": "CD", "democratic republic of the congo": "CD", "ivory coast": "CI", palestine: "PS", gaza: "PS", turkey: "TR",
   turkiye: "TR", "czech republic": "CZ", "hong kong": "HK", swaziland: "SZ", macedonia: "MK", "cape verde": "CV", "east timor": "TL" };
+// US states (ISO 3166-2). A bare "Washington" is as often the city or the government, so only its longer names are read.
+const STATES = Object.fromEntries(("AL alabama,AK alaska,AZ arizona,AR arkansas,CA california,CO colorado,CT connecticut,DE delaware,FL florida," +
+  "HI hawaii,ID idaho,IL illinois,IN indiana,IA iowa,KS kansas,KY kentucky,LA louisiana,ME maine,MD maryland,MA massachusetts,MI michigan,MN minnesota," +
+  "MS mississippi,MO missouri,MT montana,NE nebraska,NV nevada,NH new hampshire,NJ new jersey,NM new mexico,NY new york,NC north carolina,ND north dakota," +
+  "OH ohio,OK oklahoma,OR oregon,PA pennsylvania,RI rhode island,SC south carolina,SD south dakota,TN tennessee,TX texas,UT utah,VT vermont,VA virginia," +
+  "WA washington state,WV west virginia,WI wisconsin,WY wyoming,DC washington dc,DC washington d c,DC district of columbia")
+  .split(",").map((x) => [x.slice(3), `US-${x.slice(0, 2)}`]));
+// Places whose name holds a country's or a state's and which are neither: their words are looked for as they stand.
+const OTHER_PLACES = ["south china sea", "east china sea", "china sea", "philippine sea", "northern ireland", "jersey city", "kansas city", "new england", "washington"];
+// The same by pattern: "Gulf of Guinea", "Sea of Japan", "Lake Michigan"; "Taiwan Strait", "Niger Delta", "Ohio River".
+const WATER_OF = new Set(["gulf", "sea", "bay", "strait", "straits"]);
+const WATER_AFTER = new Set(["strait", "straits", "channel", "river", "delta"]);
+const GEORGIA = "GE or US-GA"; // the one name that is both a country's and a state's
+
 let names = null;
-function countryNames() {
+function placeNames() {
   if (names) return names;
   names = new Map(Object.entries(ALIASES));
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   for (const a of A) for (const b of A) if (knownCountry(a + b)) names.set(fold(countryName(a + b)), a + b);
+  for (const [name, code] of Object.entries(STATES)) names.set(name, code);
+  for (const name of OTHER_PLACES) names.set(name, null);
+  names.set("georgia", GEORGIA).set("state of georgia", "US-GA").set("republic of georgia", "GE").set("country of georgia", "GE").set("south georgia", "GS");
   return names;
 }
 
-// {country, rest}: the first country a query names (its longest name), and the query without it.
+// {country, state, either, rest, place}: the first country or US state that a query names, the words of its topic, and those
+// of them that name a place which is neither, to be found together or not at all. The longest
+// name wins, so "New Mexico" is not Mexico. either is true for a bare "Georgia", which is a country and a state.
 export function readQuery(query) {
   const words = fold(query).split(" ").filter(Boolean);
+  const taken = new Array(words.length).fill(false); // words of a place that is no country: kept, and read as nothing else
+  const found = []; // [start, end, code]
+  const other = [];
   for (let n = Math.min(6, words.length); n > 0; n--) {
     for (let i = 0; i + n <= words.length; i++) {
-      const code = countryNames().get(words.slice(i, i + n).join(" "));
-      if (code) return { country: code, rest: topic([...words.slice(0, i), ...words.slice(i + n)]) };
+      if (taken.slice(i, i + n).some(Boolean)) continue;
+      const code = placeNames().get(words.slice(i, i + n).join(" "));
+      if (code === undefined) continue;
+      let [from, to] = [i, i + n];
+      if (code) {
+        if (words[i - 1] === "of" && WATER_OF.has(words[i - 2])) from = i - 2;
+        else if (words[i - 1] === "lake") from = i - 1;
+        else if (WATER_AFTER.has(words[to]) && words[to + 1] !== "of") to += 1; // "Iran Strait of Hormuz" is Iran and the strait
+      }
+      taken.fill(true, from, to);
+      if (code && from === i && to === i + n) found.push([i, to, code]);
+      else other.push(...words.slice(from, to));
     }
   }
-  return { country: null, rest: topic(words) };
+  const place = topic(other);
+  if (!found.length) return { country: null, state: null, either: false, rest: topic(words), place };
+  found.sort((x, y) => x[0] - y[0]);
+  const us = found.find((x) => x[2] === "US");
+  const state = found.find((x) => x[2].startsWith("US-") || x[2] === GEORGIA);
+  // "Georgia, USA" and "Texas, United States" are the state. The two names are both left out of the topic.
+  const use = us && state ? [us, state] : [found[0]];
+  const code = us && state ? state[2].replace(GEORGIA, "US-GA") : found[0][2];
+  const rest = topic(words.filter((_, i) => !use.some(([from, to]) => i >= from && i < to)));
+  if (code === GEORGIA) return { country: "GE", state: "US-GA", either: true, rest, place };
+  return code.length === 2 ? { country: code, state: null, either: false, rest, place } : { country: "US", state: code, either: false, rest, place };
 }
-const topic = (words) => (words.length ? searchWords(words.join(" ")) : []).filter((w) => !ASKING.has(w) && w.length > 1);
+// "attacked" also finds "attack": the ending is cut, and a word is found anywhere inside a longer one.
+const stem = (w) => w.replace(/^(.{5,})(?:ed|ing)$/, "$1");
+const topic = (words) => (words.length ? searchWords(words.join(" ")) : []).filter((w) => !ASKING.has(w) && w.length > 1).map(stem);
 
 const day = (o) => String(o.data_as_of || "").slice(0, o.data_as_of_precision === "month" ? 7 : o.data_as_of_precision === "day" ? 10 : 16).replace("T", " ") +
   (o.data_as_of_precision ? "" : " UTC");
 const marks = (o) => [o.kind && o.kind !== "observation" ? o.kind : null, o.stale ? "stale: a last good copy" : null, o.expired ? "expired: no longer current" : null].filter(Boolean);
-const itemTitle = (o, name) => `${o.title} [${[name, `data as of ${day(o)}`, ...marks(o)].join("; ")}]`;
+const itemTitle = (o, name, where = null) => `${o.title} [${[where, name, `data as of ${day(o)}`, ...marks(o)].filter(Boolean).join("; ")}]`;
 // The item's own page, or its place on COP's map: never only the program's front page, which does not show it.
 const itemUrl = (o) => (o.link && !o.link_is ? o.link : `${SITE_URL}/#i=${encodeURIComponent(o.id)}`);
 
-const countryDoc = (code, index) => ({ id: `cop:country:${code}`, url: `${SITE_URL}/`,
-  title: `${countryName(code)}: COP's current items by program, what changed and what could not be read [as of ${String(index.bus_generated_at).slice(0, 16).replace("T", " ")} UTC]` });
+const countryDoc = (code, index, either = false) => ({ id: `cop:country:${code}`, url: `${SITE_URL}/`,
+  title: `${countryName(code)}${either ? ", the country (items for the US state are marked)" : ""}: COP's current items by program, what changed and what could not be read [as of ${String(index.bus_generated_at).slice(0, 16).replace("T", " ")} UTC]` });
 
 // gaps: the programs with no current data (guide.js dataGaps).
 export function searchDocs(index, query, gaps, now) {
-  const { country, rest } = readQuery(query);
+  const { country, state, either, rest, place } = readQuery(query);
+  // A state is searched by the place its programs gave the item, then by its name in the titles of US items.
+  const stateName = state && Object.keys(STATES).concat("georgia").find((k) => (k === "georgia" ? "US-GA" : STATES[k]) === state);
+  const readings = [
+    ...(country && (!state || either) ? [{ filter: { country }, rest, where: either ? "Georgia, the country" : null }] : []),
+    ...(state ? [{ filter: { state }, rest, where: either ? "Georgia, the US state" : null },
+      { filter: { country: "US" }, rest: [...stateName.split(" "), ...rest], where: either ? "Georgia, the US state" : null, named: true }] : []),
+    ...(!country && rest.length ? [{ filter: {}, rest, where: null }] : []),
+  ];
   const found = new Map();
-  const add = (o) => {
-    if (o && !found.has(o.id) && found.size < RESULTS_MAX) found.set(o.id, { id: o.id, title: itemTitle(o, (index.programs[o.program] || {}).name || o.program), url: itemUrl(o) });
+  const add = (o, where) => {
+    if (o && !found.has(o.id)) found.set(o.id, { id: o.id, title: itemTitle(o, (index.programs[o.program] || {}).name || o.program, where), url: itemUrl(o) });
   };
-  const run = (text, limit = RESULTS_MAX) => searchItems(index, { ...(country ? { country } : {}), ...(text ? { text } : {}), limit }, now);
-  let whole = false;
-  if (rest.length || country) {
-    const all = run(rest.join(" "));
-    whole = all.matched > 0;
-    all.items.forEach(add);
-    if (!whole) {
-      add(all.newest_expired);
-      (all.closest || []).forEach(add);
+  const run = (r, words, limit) => searchItems(index, { ...r.filter, ...(words.length ? { text: words.join(" ") } : {}), limit }, now);
+  const each = either ? Math.floor(RESULTS_MAX / 2) - 1 : RESULTS_MAX; // so that both Georgias show
+  const all = readings.map((r) => ({ r, got: run(r, r.rest, each) }));
+  const whole = all.some((x) => x.got.matched > 0);
+  for (const { r, got } of all) for (const o of got.items) add(o, r.where);
+  if (!whole) {
+    for (const { r, got } of all) {
+      if (r.named) continue; // a US item with "new" and "fire" in its title says nothing of New Mexico
+      add(got.newest_expired, r.where);
+      if (place.length) { // items of the place itself, and never of a country whose name is part of it
+        run(r, place, RESULTS_MAX).items.forEach((o) => add(o, r.where));
+        continue;
+      }
+      (got.closest || []).forEach((o) => add(o, r.where));
       // Nothing has two of the words together: the items that carry the rarest of them, a few for each word.
-      if (!all.closest) {
-        Object.entries(all.words_found || {}).filter(([, n]) => n).sort((a, b) => a[1] - b[1]).forEach(([w]) => run(w, 3).items.forEach(add));
+      if (!got.closest) {
+        Object.entries(got.words_found || {}).filter(([, n]) => n).sort((x, y) => x[1] - y[1]).forEach(([w]) => run(r, [w], 3).items.forEach((o) => add(o, r.where)));
       }
     }
   }
-  const results = [...(country ? [countryDoc(country, index)] : []), ...found.values()].slice(0, RESULTS_MAX);
+  const results = [...(country && (!state || either) ? [countryDoc(country, index, either)] : []), ...found.values()].slice(0, RESULTS_MAX);
   if (!whole || gaps.length) {
     const said = [whole ? null : "No current COP item matches every word of this search, which is no finding that nothing happened",
       gaps.length ? `no current data from ${gaps.map((g) => (index.programs[g.domain] || {}).name || g.domain).join(", ")}` : null].filter(Boolean).join("; ");
