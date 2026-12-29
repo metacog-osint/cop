@@ -9,8 +9,7 @@ own time, `as_of`, in every result.
 - **Launch's calls have a rule.** Launch now publishes its own forecasts about closures that no launch schedule explains:
   the chance that no launch flies, and the likeliest vehicle if one does. `how_to_read` says how to quote them, and the
   instructions name Launch among the sources of a probability.
-- **The voice rule and the glossary name every source of a probability.** They named Verdict alone, although items from
-  Vis and Blackout already carried one.
+- **The glossary's entry for `kind` lists Launch's calls** beside Vis's forecasts.
 
 ## 0.2.1, 28 December 2026
 

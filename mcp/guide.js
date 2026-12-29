@@ -26,9 +26,8 @@ COP reports measurements, not conclusions.
    inference in its own voice: no "strike window", no "attack likely", no intent or timing of any force.
 2. "Anomaly" means unusual against that program's own baseline for that place. It is not a warning and not a
    prediction.
-3. COP gives no probability of its own. One appears only on a question registered in Verdict (the public forecast
-   ledger), on a forecast by Vis or Launch, or on Blackout's cable-corridor assessment. Quote it exactly with its ICD
-   203 likelihood term, keep its confidence separate, and say whose it is.
+3. A probability appears only on a question registered in Verdict, COP's public forecast ledger, quoted exactly with
+   its ICD 203 likelihood term and its confidence kept separate.
 4. Direction words (Rising, Easing, Mixed, Edging up, Edging down, Steady) count layers that moved against their own
    recent normal. They never add measurements together, and they are not a warning, a forecast or a finding of cause.
 5. Joins (outage triage, the four-signal join) put layers side by side for one place and time. A reading is not a
@@ -151,8 +150,7 @@ const REPORT =
   "Report under the voice rule (resource cop://guide/voice-rule): each layer's measurement side by side with its " +
   "base rate, a descriptive reading, never an inference in COP's voice. Cite every item by id and link and name its " +
   "source publisher. Give as_of for every result, and name every entry in data_gaps as a gap, never as 'nothing " +
-  "found'. COP gives no probability of its own: quote one exactly, only where Verdict or an item gives it, and say " +
-  "whose it is.";
+  "found'. A probability appears only where Verdict registered one; quote it exactly.";
 
 const say = (text) => ({ messages: [{ role: "user", content: { type: "text", text } }] });
 
