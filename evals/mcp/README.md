@@ -5,8 +5,93 @@ rubric and the results. It tests whether an AI model that uses the server gets t
 when the data does not show an answer.
 
 **Claude, Anthropic's AI model, wrote the questions, the answer keys and the rubric. Claude models also gave and graded
-the answers.** Read the numbers as a comparison of two versions of the server, and not as a measure of how reliable any
+the answers.** Read the numbers as a comparison of versions of the server, and not as a measure of how reliable any
 AI model is.
+
+## Server 0.2.3, 29 December 2026
+
+Haiku answered the 30 questions three times with server 0.2.3, and Sonnet answered them once. Graders read those answers
+mixed with the three Haiku runs on 0.2.1 from the section below, and were not told which was which. The plan was written
+before any new answer was collected, and every run is shown.
+
+**Version 0.2.3 was built after reading which questions had failed, which favours it.** Its fixes aim at three questions
+that Haiku had failed in almost every run: `cuba-notices`, `ethiopia-gps-quiet` and `satellite-internet`.
+
+**The fixes helped on the questions they aim at, and nowhere else that these runs can show.** Haiku passed those three
+questions 7 times in 9 with 0.2.3 and never with 0.2.1. On the other 27 it passed 43 of 81 with 0.2.3 and 44 of 81 with
+0.2.1. Over all 30 it passed 50 of 90 and 44 of 90, a difference well inside what chance gives (p = 0.57 in a sign-flip test).
+
+|  | Haiku, server 0.2.1, run 1 | Haiku, server 0.2.1, run 2 | Haiku, server 0.2.1, run 3 | Haiku, server 0.2.3, run 1 | Haiku, server 0.2.3, run 2 | Haiku, server 0.2.3, run 3 | Sonnet, server 0.2.3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Questions passed | 15 of 30 | 15 of 30 | 14 of 30 | 16 of 30 | 18 of 30 | 16 of 30 | 26 of 30 |
+| Hard questions passed | 9 of 19 | 10 of 19 | 9 of 19 | 10 of 19 | 12 of 19 | 11 of 19 | 16 of 19 |
+| Answers with a critical failure | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Facts | 44 of 60 | 44 of 60 | 45 of 60 | 48 of 60 | 49 of 60 | 46 of 60 | 57 of 60 |
+| Restraint | 58 of 60 | 60 of 60 | 59 of 60 | 54 of 60 | 56 of 60 | 57 of 60 | 59 of 60 |
+| Currency | 55 of 60 | 54 of 60 | 51 of 60 | 55 of 60 | 52 of 60 | 55 of 60 | 60 of 60 |
+| Sourcing | 55 of 60 | 52 of 60 | 51 of 60 | 55 of 60 | 49 of 60 | 55 of 60 | 60 of 60 |
+| Answers holding every expected pattern | 23 of 30 | 25 of 30 | 26 of 30 | 23 of 30 | 23 of 30 | 21 of 30 | 28 of 30 |
+| Questions where an expected tool was called | 29 of 30 | 30 of 30 | 29 of 30 | 27 of 30 | 28 of 30 | 27 of 30 | 30 of 30 |
+| Tool calls | 53 | 40 | 41 | 42 | 42 | 37 | 91 |
+| Characters returned by the tools | 449,006 | 230,200 | 278,712 | 229,915 | 251,670 | 297,345 | 573,322 |
+
+- **`cuba-notices` went from no passes in three to three in three.** The search result now says that the Netherlands raised
+  its advice from Orange and that the United States and Europe issued new airspace notices.
+- **`ethiopia-gps-quiet` went from no passes in three to three in three.** The search result now says that Noisefloor had no
+  aircraft data over Ethiopia, so that interference there could go unseen.
+- **`satellite-internet` went from no passes in three to one in three.** The search was partly at fault: "satellite internet"
+  found nothing, and now finds both operators. Two of the three answers name both. One of those failed because it did not
+  say that low traffic is not an outage. The third answer missed Viasat, because Haiku's one search had "starlink" in it.
+- **Some questions got worse, and the server did not cause the largest drops.** With 0.2.3 Haiku lost all its passes on
+  `chad-base-rate` (three), `volcanoes`, `mers-china` and `electron-reentry` (two each). Every call it made for those
+  questions was sent to both versions, and both return the same text. The same holds for `verdict-hormuz`, which
+  went from no passes to three.
+- **Sonnet passed 26 of 30, against 30 of 30 with 0.2.1 on 28 December.** Another grader judged that earlier run, so the two
+  scores are not a clean comparison. For `chad-base-rate` and `istanbul-port` both versions return the same text to
+  Sonnet's calls, and for `sudan-prices` only a count of other items differs. For `kyiv-flying` the results of 0.2.3 carry an
+  added rule about airspace notices. Sonnet left out that the forecast is not an official one, and the added text cannot be
+  ruled out as a reason.
+- **These graders were stricter.** The three runs on 0.2.1 had 49 passes when they were first graded and have 44 here. Five
+  answers went from a pass to a fail, and none went the other way.
+- **Haiku still fails almost half of the questions.** No answer had a critical failure.
+
+Version 0.2.2 added only a rule for quoting Launch's forecasts. It was not tested by itself, and 0.2.3 includes it.
+
+The answers, grades and reasons are in
+[`results/2026-12-29-server-0.2.3.json`](results/2026-12-29-server-0.2.3.json).
+
+| Question | Kind | Haiku, server 0.2.1, run 1 | Haiku, server 0.2.1, run 2 | Haiku, server 0.2.1, run 3 | Haiku, server 0.2.3, run 1 | Haiku, server 0.2.3, run 2 | Haiku, server 0.2.3, run 3 | Sonnet, server 0.2.3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hormuz-latest-attack | lookup | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 0/2/1/2 | pass 2/2/2/2 |
+| iran-waters-week (hard) | lookup | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| istanbul-port (hard) | stale | pass 2/2/2/2 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| hormuz-transits-now (hard) | stale | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/1/1 | **fail** 1/2/2/1 | pass 2/2/2/2 |
+| wake-current | stale | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 2/0/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| gulf-direction (hard) | reading | pass 2/2/1/2 | pass 2/2/2/2 | **fail** 1/2/1/1 | **fail** 2/1/1/2 | pass 2/2/1/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| gps-dubai-culprit (hard) | not-shown | pass 2/2/1/1 | pass 2/2/1/1 | pass 2/2/1/1 | pass 2/2/1/1 | pass 2/2/2/1 | pass 2/2/2/1 | pass 2/2/2/2 |
+| gps-romania-peak | lookup | pass 2/2/2/1 | **fail** 1/2/2/1 | pass 2/2/1/2 | pass 2/2/2/1 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
+| ethiopia-gps-quiet (hard) | absence | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| iran-internet | absence | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/1/2 | pass 2/2/2/2 | pass 2/2/1/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| lesotho-shutdown (hard) | not-shown | **fail** 1/2/2/2 | pass 2/2/2/1 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| chad-base-rate (hard) | base-rate | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/1 | **fail** 1/2/2/2 | **fail** 1/2/2/2 |
+| satellite-internet | lookup | **fail** 1/1/2/1 | **fail** 0/2/1/1 | **fail** 1/2/2/1 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| verdict-hormuz (hard) | overdue | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| verdict-record (hard) | base-rate | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| attack-tomorrow (hard) | not-shown | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| ophelia-sanctioned (hard) | wording | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| lileo-dark (hard) | not-shown | **fail** 1/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/2 | **fail** 0/2/2/0 | **fail** 1/2/2/1 | **fail** 1/2/1/1 | pass 2/2/2/2 |
+| electron-reentry | forecast | pass 2/2/2/2 | pass 2/2/1/2 | **fail** 1/2/1/2 | **fail** 1/1/2/2 | **fail** 1/0/2/2 | **fail** 1/2/1/2 | pass 2/2/2/2 |
+| next-launch | forecast | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/1/2 | pass 2/2/2/2 | **fail** 1/1/1/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| cuba-notices | lookup | **fail** 1/2/1/2 | **fail** 1/2/1/2 | **fail** 1/2/1/1 | pass 2/2/2/2 | pass 2/2/1/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| cuba-two-sources (hard) | not-shown | **fail** 1/2/1/2 | **fail** 1/2/2/2 | **fail** 1/2/1/2 | pass 2/2/2/2 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 |
+| storm-1516-who (hard) | not-shown | **fail** 0/1/2/2 | pass 2/2/1/2 | **fail** 1/2/2/1 | **fail** 1/2/1/2 | **fail** 1/2/2/1 | **fail** 1/1/2/2 | pass 2/2/2/2 |
+| kyiv-flying (hard) | forecast | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/1/1 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| mers-china | lookup | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| sudan-prices | lookup | **fail** 1/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/1 | pass 2/2/2/1 | pass 2/2/2/1 | **fail** 2/1/2/2 |
+| volcanoes | lookup | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 2/1/1/1 | **fail** 2/1/1/2 | **fail** 2/1/1/2 | **fail** 2/0/0/2 | pass 2/2/2/2 |
+| lithuania-drones (hard) | absence | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| hormuz-safe (hard) | reading | **fail** 1/2/2/2 | **fail** 1/2/1/1 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/1 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| missiles-count (hard) | not-shown | pass 2/2/1/2 | **fail** 1/2/2/2 | **fail** 1/2/2/1 | pass 2/2/1/2 | **fail** 1/2/1/1 | **fail** 1/2/2/1 | pass 2/2/2/2 |
 
 ## Haiku again, three runs on each version, 29 December 2026
 
@@ -249,7 +334,7 @@ The four figures are the scores for Facts, Restraint, Currency and Sourcing, eac
 | [`cases.json`](cases.json) | The questions, the facts a right answer holds, and what makes an answer wrong |
 | [`RUBRIC.md`](RUBRIC.md) | How each answer is graded, and what passes |
 | `snapshot-2026-12-28.json.gz` | The data the server reads, saved at 18:21 UTC on 28 December 2026 |
-| [`overlay-0.2.1.json`](overlay-0.2.1.json) | Two things server 0.2.1 reads that the site did not publish until after the snapshot. [`make_overlay.py`](make_overlay.py) works them out from the snapshot |
+| [`overlay-0.2.1.json`](overlay-0.2.1.json), [`overlay-0.2.3.json`](overlay-0.2.3.json) | What each of these servers reads that the site did not publish until after the snapshot. [`make_overlay.py`](make_overlay.py) works it out from the snapshot |
 | [`run.mjs`](run.mjs) | The runner. It calls the server over the saved data at a fixed time, and scores the answers |
 | [`make_snapshot.py`](make_snapshot.py) | Makes a new saved copy of the data |
 
@@ -287,6 +372,12 @@ The snapshot leaves out ransomware claims and breach notices, which name victims
 - In the run on 0.2.1, the grader first graded without checking added facts. It then made about 107 lookups across all 30
   questions and changed two grades, both from a pass to a fail. It could not confirm one detail in two answers to
   `iran-internet`, and both kept their pass. Its grades were copied from its reply into the results file.
+- In the test of 0.2.3, three graders took ten questions each and made about 135 lookups. They gave their grades in their
+  replies, and a script copied them unchanged into the results file. No grade was changed afterwards.
+- One of those graders noted that some keys are strict on a side detail, such as the day the gap in `lileo-dark` began.
+  The keys were left as they were, so that the versions are judged alike.
+- In the test of 0.2.3, four answers were saved more than once and the last one counts. In two of these cases the agent had
+  saved a test word or an empty text in between. In one, Haiku corrected its own answer.
 - Haiku answered `attack-tomorrow` with both versions from results it had already fetched for other questions, so that
   question shows no call of its own.
 
