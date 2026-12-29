@@ -184,7 +184,9 @@ class Watch(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
-            (tmp / "acc.json").write_text(json.dumps({"accepted": [self.ENTRY]}), encoding="utf-8")
+            # main() reads the real clock, so this entry must not lapse; the lapse itself is tested above against NOW.
+            entry = dict(self.ENTRY, until="2099-12-31")
+            (tmp / "acc.json").write_text(json.dumps({"accepted": [entry]}), encoding="utf-8")
             code, text = run(tmp, snap(), self._vigil(), ["--accepted", str(tmp / "acc.json"), "--sitecheck", "", "--verdict", ""])
             self.assertEqual((code, text.splitlines()[0][:22]), (0, "all programs current a"), text)
             self.assertIn("accepted: Vigil: source threatcluster", text)
