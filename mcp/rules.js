@@ -8,6 +8,11 @@
 
 export const PROGRAM_RULES = [
   {
+    key: "elements:volcano", program: "elements", prefixes: ["elements:usgs-volcano:"],
+    short: "data_as_of is the date of USGS's latest notice. level_changed_at is when USGS raised or lowered the alert, often long before: give that date for the change.",
+    full: "This is USGS's current alert level for one volcano. The title says which level it was raised or lowered from for as long as the level holds. data_as_of is the date of USGS's latest notice, and measures.changed_at (level_changed_at in a list) is when the level changed, which can be years earlier. Give the date of the change for the change, and the date of the notice for the notice. A volcano is not newly raised because its notice is new.",
+  },
+  {
     key: "noisefloor", program: "noisefloor",
     short: "Measured interference with satellite navigation, or military aircraft seen by role (a lower bound, never an alert). No item says who caused it, and COP does not name anyone.",
     full: "Noisefloor measures where aircraft or ships show interference with satellite navigation, and which military aircraft are seen on ADS-B by role against their own usual level (always a lower bound, never an alert). No item says who or what caused the interference. If asked who is behind it, say that this data does not show it. A place with few aircraft can hide interference, so no event there is not proof of none.",
@@ -89,6 +94,19 @@ export const PROGRAM_RULES = [
     full: "This measures press coverage (how much, or in what tone), not events. A rise can come from one story widely repeated. Watchfloor and Context both read GDELT, so their agreement is one source read twice, never two independent confirmations.",
   },
 ];
+
+// direction and three_signal both count Cordon's notices, over different windows and by slightly different tests, so
+// both use one name for them and each says what it counts.
+export const NOTICES_NAME = "Security notices";
+const NOTICES_BOTH = "Security notices are Cordon's navigation warnings that name military activity, and embassy security alerts. ";
+const NOTICES_DIFFER = " direction and three_signal can therefore give different counts: give each with its own window.";
+export const NOTICES_NOTE = {
+  direction: `${NOTICES_BOTH}direction counts each one dated in the last 7 days, and also counts warnings of a security ` +
+    `incident and embassy demonstration alerts.${NOTICES_DIFFER}`,
+  three_signal: `${NOTICES_BOTH}three_signal counts only those new in the last 96 hours, from US embassies only, and also ` +
+    "counts new airspace bulletins and a surge in UKMTO's Attack reports. Notices that were already standing are in " +
+    `notices_standing.${NOTICES_DIFFER}`,
+};
 
 export const ruleFor = (program, id) =>
   PROGRAM_RULES.find((r) => [].concat(r.program).includes(program) &&

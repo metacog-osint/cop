@@ -129,6 +129,55 @@ class Direction(unittest.TestCase):
         self.assertTrue(gate.review(d.JOIN, doc)["may_publish"], "pick ids are not citations of the join")
 
 
+class BlindGps(unittest.TestCase):
+    """No GPS event over a country with no aircraft data is not a reading of none."""
+    CFG = {"problems": [{"area": "gulf", "countries": ["IR", "AE"]}, {"area": "shutdowns", "worldwide": True}],
+           "areas": [{"area": "sudan", "countries": ["SD"]}, {"area": "india-pakistan", "countries": ["IN", "PK"]},
+                     {"area": "ukraine", "countries": ["UA"]}, {"area": "cuba", "countries": ["CU"]},
+                     {"area": "yemen", "countries": ["YE"]}]}
+    COVERAGE = {"day": "2026-12-27", "not_covered_countries": ["SD", "PK", "YE"], "thin_countries": ["UA", "IR"]}
+
+    def board(self, coverage):
+        gps = lambda state, text: {"layer": "interference", "state": state, "text": text}
+        none = lambda: gps("quiet", "None in the last 21 days.")
+        place = lambda a, x: {"area": a, "direction": "steady", "word": "Steady", "layers": [x, l("quiet")]}
+        doc = {"problems": [place("gulf", gps("steady", "25 in the last 7 days.")), place("shutdowns", l("steady"))],
+               "areas": [place("sudan", none()), place("india-pakistan", none()), place("ukraine", none()), place("cuba", none()),
+                         place("yemen", gps("thin", "No current data."))]}
+        d.mark_coverage(doc, coverage, self.CFG)
+        return {x["area"]: x for x in doc["problems"] + doc["areas"]}
+
+    def test_a_place_with_no_aircraft_data_reads_blind_never_none(self):
+        got = self.board(self.COVERAGE)
+        sudan = got["sudan"]["layers"][0]
+        self.assertEqual(sudan["state"], "blind")
+        self.assertIn("no aircraft data over Sudan on 27 Dec", sudan["text"])
+        self.assertIn("no finding that there was none", sudan["text"])
+        self.assertFalse(sudan["text"].startswith("None"))
+        for area, name in (("india-pakistan", "no aircraft data over Pakistan"), ("ukraine", "few aircraft over Ukraine")):
+            self.assertEqual(got[area]["layers"][0]["state"], "partly_blind")
+            self.assertIn(name, got[area]["layers"][0]["text"])
+            self.assertFalse(got[area]["layers"][0]["text"].startswith("None"))
+
+    def test_only_the_gps_layer_changes_and_never_the_word(self):
+        got = self.board(self.COVERAGE)
+        self.assertEqual({x["word"] for x in got.values()}, {"Steady"})
+        self.assertEqual({x["layers"][1]["state"] for x in got.values()}, {"quiet"})
+        self.assertEqual(got["cuba"]["layers"][0]["text"], "None in the last 21 days.", "a covered place keeps its reading")
+        self.assertEqual(got["yemen"]["layers"][0]["text"], "No current data.", "a layer with no data already says so")
+
+    def test_a_place_with_events_keeps_its_reading_and_names_the_gap(self):
+        gulf = self.board(self.COVERAGE)["gulf"]["layers"][0]
+        self.assertEqual((gulf["state"], gulf["text"]), ("steady", "25 in the last 7 days."))
+        self.assertIn("few aircraft over Iran on 27 Dec", gulf["coverage"])
+
+    def test_the_newest_summary_is_read_and_a_missing_one_changes_nothing(self):
+        f = lambda day: {"properties": {"id": f"noisefloor-summary-{day}", "coverage": {"day": day}}}
+        self.assertEqual(d.coverage_of({"features": [f("2026-12-27"), f("2026-12-26"), {"properties": {"id": "x"}}]})["day"], "2026-12-27")
+        self.assertIsNone(d.coverage_of({"features": []}))
+        self.assertEqual(self.board(None)["sudan"]["layers"][0]["state"], "quiet")
+
+
 class RedatedAlerts(unittest.TestCase):
     def test_each_layer_carries_its_21_days_for_the_sparkline(self):
         days = [f"2026-11-{n:02d}" for n in range(2, 23)]

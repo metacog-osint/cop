@@ -3,8 +3,20 @@
   "name": "io.github.metacog-osint/cop",
   "title": "COP, The Intelligence Company",
   "description": "Public findings on GPS interference, outages, conflict news, hazards, shipping and forecasts.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "websiteUrl": "https://cop.theintelligence.company/",
+  "icons": [
+    {
+      "src": "https://cop.theintelligence.company/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    },
+    {
+      "src": "https://cop.theintelligence.company/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/metacog-osint/cop",
     "source": "github"

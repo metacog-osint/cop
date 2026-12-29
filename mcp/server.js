@@ -13,8 +13,12 @@ import { makeData } from "./data.js";
 import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
 import { BRIEF } from "./brief.js";
 
-export const VERSION = "0.2.0"; // each version's changes are in mcp/CHANGELOG.md
+export const VERSION = "0.2.1"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
+export const ICONS = [ // the same two files as in server.json
+  { src: `${SITE}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+  { src: `${SITE}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+];
 
 // What an agent reads once, before any tool. Claude Code keeps the first 4,096 characters of a server's instructions and
 // drops the rest without a word (code.claude.com/docs/en/mcp, "For MCP server authors"), so these stay under that and
@@ -232,7 +236,7 @@ const lanesOf = (data) => (typeof data.lanes === "function" ? data.lanes() : Pro
 
 export function buildServer(data, clock = Date.now) {
   const server = new McpServer(
-    { name: "cop", title: "COP, The Intelligence Company", version: VERSION, websiteUrl: SITE },
+    { name: "cop", title: "COP, The Intelligence Company", version: VERSION, websiteUrl: SITE, icons: ICONS },
     {
       instructions: INSTRUCTIONS,
       capabilities: { tools: {}, prompts: {}, resources: {} },
@@ -468,6 +472,7 @@ Claude Code: claude mcp add --transport http cop ${SITE}/mcp
 Thirteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
 Access is keyless: no API key, account, OAuth or sign-in, for the MCP server and for the JSON files behind it.
 The JSON files are described for other clients in OpenAPI: ${SITE}/openapi.json
+How to connect, example questions and the evaluation: ${SITE}/assistant.html
 The map itself is at ${SITE}/
 `;
 

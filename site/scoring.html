@@ -118,6 +118,9 @@
         tests would be expected to move by chance alone.</li>
       <li><strong>Ship transits</strong> are a condition, listed and not counted, since PortWatch lags by up to 16 days.</li>
       <li>A layer needs 5 of the last 7 days and 7 of the 14 before it. With less it says it is building a baseline.</li>
+      <li><strong>GPS interference</strong> is measured from the aircraft Noisefloor hears. A place where it had no
+        aircraft data over any country reads <em>Not visible</em>, and the card names each country where it had none or
+        heard few. The word for the place does not change, because it counts only layers that moved.</li>
       <li><strong>The word</strong> counts layers, and never adds their measurements. Rising: two or more up and more up
         than down. Easing: two or more down and more down than up. Mixed: moving both ways. Edging up or down: one
         layer. Steady: none.</li>
@@ -539,7 +542,7 @@
       <a href="data/triage.json">triage.json</a>, <a href="data/three-signal.json">three-signal.json</a>,
       <a href="data/swx.json">swx.json</a> and
       <a href="data/health.json">health.json</a>; AI agents get the same through COP's MCP server at
-      <code>/mcp</code>. Every data file is described in <a href="openapi.json">openapi.json</a> (OpenAPI 3.1).
+      <code>/mcp</code> (<a href="assistant.html">how to connect</a>). Every data file is described in <a href="openapi.json">openapi.json</a> (OpenAPI 3.1).
       Access is keyless: no key, account or sign-in.</p>
   </section>
 

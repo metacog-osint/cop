@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Use COP with an AI assistant · COP · The Intelligence Company</title>
+<link rel="canonical" href="https://cop.theintelligence.company/assistant.html">
+<meta name="description" content="How to connect an AI assistant to COP's public, read-only data server, what to ask it, what it will not say, and how AI models did on 30 test questions.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="The Intelligence Company">
+<meta property="og:title" content="Use COP with an AI assistant">
+<meta property="og:description" content="How to connect an AI assistant to COP's public, read-only data server, what to ask it, and what it will not say.">
+<meta property="og:url" content="https://cop.theintelligence.company/assistant.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="cop.css">
+<link rel="stylesheet" href="scoring.css">
+<link rel="stylesheet" href="assistant.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">Skip to the instructions</a>
+<header class="bar">
+  <a class="brand" href="./" aria-label="COP The Intelligence Company: the map">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10.5" class="mark-ring"/><circle cx="16" cy="16" r="3.5" class="mark-dot"/></svg>
+    <span class="brand-name">COP</span>
+    <span class="brand-sub">The Intelligence Company</span>
+  </a>
+  <p class="bar-times"></p>
+  <nav class="bar-nav" aria-label="Site">
+    <a href="./">Map</a>
+    <a href="place.html">Places</a>
+    <a href="scoring.html">How it scores</a>
+  </nav>
+</header>
+
+<main class="doc-main" id="main">
+  <h1>Use COP with an AI assistant</h1>
+  <p class="doc-lede">An AI assistant can read COP's findings directly and answer questions about them with sources and
+    dates. COP runs a public server for this, built on the Model Context Protocol (MCP), which many assistants support.
+    The server only reads data. It is free, and it needs no account or key.</p>
+
+  <section aria-labelledby="connect-h">
+    <h2 id="connect-h">Connect</h2>
+    <p>The server's address is:</p>
+    <pre class="as-code" tabindex="0"><code>https://cop.theintelligence.company/mcp</code></pre>
+    <h3>Claude Code</h3>
+    <p>Run this command in a terminal:</p>
+    <pre class="as-code" tabindex="0"><code>claude mcp add --transport http cop https://cop.theintelligence.company/mcp</code></pre>
+    <h3>Other assistants</h3>
+    <p>Look in the assistant's settings for a way to add a remote or custom MCP server, which some call a connector.
+      Paste the address above, choose HTTP or Streamable HTTP if you are asked for a type, and leave any sign-in fields
+      empty. Some programs read a settings file instead. Many of them accept this form, but the names can differ, so
+      check the program's own instructions:</p>
+    <pre class="as-code" tabindex="0"><code>{
+  "mcpServers": {
+    "cop": { "type": "http", "url": "https://cop.theintelligence.company/mcp" }
+  }
+}</code></pre>
+  </section>
+
+  <section aria-labelledby="ask-h">
+    <h2 id="ask-h">Example questions</h2>
+    <ul>
+      <li>What changed around the Strait of Hormuz in the last week, and how old is each figure?</li>
+      <li>Is there GPS interference near Romania, and how unusual is it there?</li>
+      <li>Which internet outages are on the map now, and what else was reported in each place around that time?</li>
+      <li>Which governments have changed their travel advice this month?</li>
+      <li>How many of Verdict's forecasts have been settled, and how did they score?</li>
+    </ul>
+    <p>The data is rebuilt about every two hours, and each answer from the server gives the time of its data. Ask the
+      assistant for the item's link when you want to check a claim against its source.</p>
+  </section>
+
+  <section aria-labelledby="limits-h">
+    <h2 id="limits-h">What the server will not say</h2>
+    <ul>
+      <li>It does not name a culprit. COP reports what was measured or announced, and the server tells the assistant
+        that this data does not show who was responsible or why.</li>
+      <li>It does not make up a probability. A probability appears only when a published forecast gives one, and the
+        server says whose forecast it is.</li>
+      <li>It does not pass off old data as current. An old or expired figure is marked with its date, and missing data
+        is described as missing. An empty search does not mean that nothing happened.</li>
+    </ul>
+    <p>The assistant writes the answer, and it can still leave something out or get it wrong. Check anything important
+      against the linked source.</p>
+  </section>
+
+  <section aria-labelledby="test-h">
+    <h2 id="test-h">How AI models did on 30 test questions</h2>
+    <p>Two of Anthropic's Claude models answered 30 questions with the server over saved data from 28 December 2026. An
+      answer passed when it held every expected fact, claimed nothing the data does not show, and did not present old
+      data as current.</p>
+    <div class="doc-table-wrap" tabindex="0">
+      <table class="doc-table">
+        <caption>Questions passed, out of 30</caption>
+        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.0</th><th scope="col">Server 0.2.1 (current)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Claude Haiku 5.5, a small model</th><td>17</td><td>12</td></tr>
+          <tr><th scope="row">Claude Sonnet 5.6, a larger model</th><td>30</td><td>30</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A larger model is the safer choice. Most of the small model's failed answers left out a fact, and some stated a
+      wrong one. No answer named a culprit or invented a probability.</p>
+    <p>These results have limits:</p>
+    <ul>
+      <li>Claude wrote the questions, the expected facts and the grading rules, and Claude models graded the answers. No
+        human analyst has reviewed them.</li>
+      <li>Version 0.2.1 was built after reading which of these questions failed, which favours it.</li>
+      <li>Each model answered each question once, which is too few to say which version is better for the small model. For
+        six of the nine questions that it newly failed, both versions had returned exactly the same data.</li>
+    </ul>
+    <p>The <a href="https://github.com/metacog-osint/cop/blob/main/evals/mcp/README.md">evaluation's own page</a> has every
+      question, answer and grade.</p>
+  </section>
+
+  <section aria-labelledby="more-h">
+    <h2 id="more-h">More detail</h2>
+    <p>COP's rules and thresholds are on the page <a href="scoring.html">How COP scores</a>. The server's code and its
+      <a href="https://github.com/metacog-osint/cop/blob/main/mcp/CHANGELOG.md">list of changes</a> are public. The data
+      files are also open to any program, and <a href="openapi.json">openapi.json</a> describes them.</p>
+  </section>
+
+  <footer class="credits">
+    <p>COP, The Intelligence Company. Publicly available information only.
+      <a href="https://theintelligence.company/tradecraft/">Tradecraft</a>.</p>
+  </footer>
+</main>
+</body>
+</html>

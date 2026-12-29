@@ -5,7 +5,7 @@
 // Every result carries `as_of` (when the data it rests on was built), `stale` where a part is a last good copy, and
 // the attribution lines of the programs it draws on, so an agent can cite and date every answer.
 
-import { WATCHES, ruleFor } from "./rules.js";
+import { NOTICES_NAME, NOTICES_NOTE, WATCHES, ruleFor } from "./rules.js";
 
 export const LIMIT_DEFAULT = 20;
 export const LIMIT_MAX = 50;
@@ -115,6 +115,7 @@ function publicRow(r, now, site = null) {
   if (near && near.length) rest.near_countries = near;
   if (!rest.link && site) Object.assign(rest, { link: site, link_is: "the program's site; this item has no page of its own" });
   if (rest.data_as_of_precision == null) delete rest.data_as_of_precision; // said only for a date-only item
+  if (rest.level_changed_at == null) delete rest.level_changed_at; // said only for a volcano alert (rules.js)
   if (now !== undefined) rest.expired = isExpired(rest.valid_until, now);
   return rest;
 }
@@ -430,6 +431,8 @@ export function searchItems(index, args, now) {
     C.prominence === undefined ? null : proms ? proms[r[C.prominence]] : r[C.prominence]);
   const hits = []; // [rank, distance or 0, data_as_of, id, raw row]
   let expiredOut = 0;
+  let lastExpired = null; // the newest expired match, and how many share its date
+  let lastExpiredTies = 0;
   const expiredParts = new Set();
   const found = Object.fromEntries(words.map((w) => [w, 0])); // items each word is in, after the other filters
   const partial = []; // [words found, rank, data_as_of, id, raw row]: some of the words, not all
@@ -474,12 +477,18 @@ export function searchItems(index, args, now) {
     if (gone) {
       expiredOut++;
       expiredParts.add(partOf(r[C.id]));
+      const at = String(r[C.data_as_of] || "");
+      const best = lastExpired ? String(lastExpired[C.data_as_of] || "") : null;
+      lastExpiredTies = at === best ? lastExpiredTies + 1 : at > best || best === null ? 1 : lastExpiredTies;
+      if (best === null || at > best || (at === best && String(r[C.id]) < String(lastExpired[C.id]))) lastExpired = r;
       continue;
     }
     if (byNearness) nearCountry++;
     hits.push([rank(r), km ?? 0, String(r[C.data_as_of] || ""), String(r[C.id]), r, km]);
   }
   hits.sort((x, y) => x[0] - y[0] || x[1] - y[1] || (y[2] < x[2] ? -1 : y[2] > x[2] ? 1 : 0) || (x[3] < y[3] ? -1 : 1));
+  // Only expired items match: their newest is the last reading there is, so it is given and not only counted.
+  const last = !hits.length && lastExpired ? toObject(index, lastExpired) : null;
   const groups = groupBy === null ? null : groupCounts(index, groupBy, hits.map((h) => h[4]));
   // Paging (17 Nov 2026): offset skips that many matches in this order, so offset 50 then 100 walks every match.
   const page = hits.slice(offset, offset + limit).map((h) => {
@@ -492,6 +501,12 @@ export function searchItems(index, args, now) {
     returned: page.length,
     ...(expiredOut
       ? { expired_left_out: expiredOut, expired_note: `${expiredOut} matching ${expiredOut === 1 ? "item is" : "items are"} past valid_until and left out; pass include_expired true to list ${expiredOut === 1 ? "it" : "them"} (each row says expired).` }
+      : {}),
+    ...(last
+      ? { newest_expired: publicRow(last, now, siteOf(index, last.program)),
+          newest_expired_note: "No current item matches. newest_expired is the newest item that did, and it is past its valid_until: " +
+            "give what it says with its date as the last reading, and say that there is no current one." +
+            (lastExpiredTies > 1 ? ` ${lastExpiredTies - 1} more expired ${lastExpiredTies === 2 ? "match has" : "matches have"} the same date.` : "") }
       : {}),
     ...(nearCountry
       ? { near_country: nearCountry, near_country_note: `${nearCountry} of the matches name no country (most are reports at sea) and are ` +
@@ -523,7 +538,7 @@ export function searchItems(index, args, now) {
       : {}),
     note: MEASURED_NOTE,
     items: page.map((r) => publicRow(r, now, siteOf(index, r.program))),
-    attribution: attributionFor(index, page.map((r) => r.program)),
+    attribution: attributionFor(index, [...page, ...(last ? [last] : [])].map((r) => r.program)),
     data_gaps: expiredParts.size ? partGaps(index, now, null, [...expiredParts].filter(Boolean)) : [],
   };
 
@@ -948,7 +963,10 @@ export function threeSignal(index, doc, args, now) {
     windows: doc.windows,
     archive_given: doc.archive_given,
     count: records.length,
-    records,
+    notices_note: NOTICES_NOTE.three_signal,
+    records: records.map((r) => (r.signals && r.signals.notice
+      ? { ...r, signals: { ...r.signals, notice: { name: NOTICES_NAME, ...r.signals.notice } } }
+      : r)),
     attribution: attributionFor(index, THREE_SIGNAL_PROGRAMS),
   };
 }
@@ -988,7 +1006,10 @@ export function direction(index, doc, args, now) {
       "down, and each layer's own text. A layer marked condition (ship transits) is shown beside the reading and never " +
       "counted, since PortWatch lags by up to 16 days. since is the day the current word began and was the word " +
       "before it. record is Verdict's count of how the registered questions have resolved; it scores forecasts, not " +
-      "these words. Cite the item ids a layer gives. Thresholds: https://cop.theintelligence.company/scoring.html",
+      "these words. A layer's state quiet means it was read and showed none in 21 days, and thin means it had no current " +
+      "data or too little history. On the GPS layer, blind means Noisefloor had no aircraft data there and partly_blind " +
+      "that it had none, or little, over some of the place: neither is a finding of no interference. Cite the item ids a layer gives. Thresholds: https://cop.theintelligence.company/scoring.html",
+    notices_note: NOTICES_NOTE.direction,
     windows: doc.windows,
     summary: doc.summary,
     rising: doc.rising,
