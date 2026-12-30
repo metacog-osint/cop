@@ -62,17 +62,21 @@ class Replay(unittest.TestCase):
 
     def test_the_caution_reads_its_directions_from_the_figures(self):
         c = self.rep["caution"]
-        self.assertIn("natural and tension context showed more often on shutdown days than on ordinary days", c)
-        self.assertIn("open less often", c)
-        self.assertIn("39 countries", c)
+        self.assertIn("In the run with all three layers (157 shutdowns)", c)
+        self.assertIn("natural showed more often on shutdown days than on ordinary days (15.9% against 5.8%)", c)
+        self.assertIn("tension context showed more often on shutdown days than on ordinary days (13.4% against 8.8%)", c)
+        self.assertIn("25 of the 157 read natural, and India has 23 of those 25", c)
+        self.assertIn("Without India, natural is 2.1% against 1.7%, and tension context is 17.0% against 9.8%", c)
         self.assertIn("does not show that a reading identifies a shutdown or its cause", c)
         self.assertTrue(c.endswith("most documented shutdowns still read open."))
         flipped = copy.deepcopy(self.rep)
-        flipped["two_layer"]["shutdown_shares"] = {"natural": 0.05, "tension context": 0.0561, "open": 0.4,
-                                                   "incomplete": 0.2}
+        flipped["three_layer"]["shutdown_shares"] = {"natural": 0.05, "tension context": 0.0885, "open": 0.4,
+                                                     "incomplete": 0.2}
+        flipped["three_layer"]["without_top"] = None
         c2 = rp.caution(flipped)
-        self.assertIn("natural showed less often and tension context about as often", c2)
-        self.assertIn("open less often", c2)
+        self.assertIn("natural showed less often", c2)
+        self.assertIn("tension context showed no more often", c2)
+        self.assertNotIn("Without", c2)
         self.assertFalse(c2.endswith("still read open."), "open is not most when it is not")
 
     def test_a_missing_or_foreign_run_is_no_replay_not_an_error(self):

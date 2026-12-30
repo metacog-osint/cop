@@ -224,7 +224,7 @@ def build_html(picks_doc, today, health, world, generic=False):
                 '<p class="sub">The latest findings from every Intelligence Company program, each source credited and '
                 'every measurement kept apart from judgment.</p>')
     else:
-        stamp = f'Assessed {when(picks_doc["generated_at"])}'
+        stamp = f'As of {when(picks_doc["generated_at"])}'
         if items:
             body = (f'<h1>Today’s picks</h1><p class="when">{stamp}</p><ol>{"".join(items)}</ol>')
         else:
