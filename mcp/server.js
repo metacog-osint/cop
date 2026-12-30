@@ -1,4 +1,4 @@
-// COP's MCP server: sixteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
+// COP's MCP server: eighteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
 // prompts and four resources (mcp/guide.js), served by
 // functions/mcp.js at https://cop.theintelligence.company/mcp.
 //
@@ -14,9 +14,11 @@ import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
 import { BRIEF } from "./brief.js";
 import { OUTPUT } from "./schemas.js";
 import { countrySummary } from "./summary.js";
+import { claimEvidence, withPublishers } from "./claim.js";
+import { recordKit } from "./record.js";
 import { STATUS_ID, countryDocument, countryOf, itemDoc, searchDocs, statusDocument } from "./docs.js";
 
-export const VERSION = "0.3.0"; // each version's changes are in mcp/CHANGELOG.md
+export const VERSION = "0.4.0"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
 export const ICONS = [ // the same two files as in server.json
   { src: `${SITE}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
@@ -33,9 +35,10 @@ export const INSTRUCTIONS = `COP is The Intelligence Company's common operationa
 Which tool:
 - One country, every layer at once: country_summary.
 - Anything about a topic or a place: search_items (country, near, program or text), then get_item for the sources.
+- A claim to check: claim_evidence, which gives what bears on it and never a verdict.
 - What is changing in a place: direction, then history for the days before.
 - An internet or US power outage: outage_triage. The Strait of Hormuz: three_signal, and search_items for UKMTO's reports.
-- Forecasts and their record: list_forecasts, forecast_record. Dated events ahead: upcoming_events.
+- Forecasts and their record: list_forecasts, forecast_record, check_forecasts. Dated events ahead: upcoming_events.
 - What each program covers and how fresh it is: suite_status, which with program also gives how late each source usually is.
 - search and fetch give the same items in the plain shape some assistants need. Prefer the tools above when you have them.
 Results are brief. detail "full" adds what was left out.
@@ -211,6 +214,21 @@ const ForecastInput = z.object({
   detail: Detail,
 });
 
+const CheckInput = z.object({
+  outcomes: z.record(z.string().max(200), z.union([z.literal(0), z.literal(1), z.literal("void")])).optional()
+    .describe("Your own reading of settled questions, by forecast id: 1 yes, 0 no, \"void\" to leave it out. Gives your score beside Verdict's."),
+  detail: Detail,
+});
+
+const day = z.string().max(40).optional();
+const ClaimInput = z.object({
+  claim: z.string().min(4).max(500).describe("The claim as a sentence (\"GPS was jammed near Finland\")."),
+  country: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("ISO 3166-1 alpha-2 country code, used in place of any country the claim names."),
+  since: day.describe("First day or ISO 8601 UTC time the claim is about. Dates in the claim's words are not read."),
+  until: day.describe("Last day or time."),
+  detail: Detail,
+});
+
 const EventsInput = z.object({
   days: z.number().int().min(1).max(366).optional().describe("How many days ahead to look, default 30."),
   origin: z.enum(T.EVENT_ORIGINS).optional().describe("Only events found by this program."),
@@ -239,6 +257,8 @@ export const NEEDS = {
   outage_triage: JOIN_NEEDS["outage-triage"],
   list_forecasts: () => ({ verdict: ["forecasts"] }),
   forecast_record: () => ({ verdict: ["forecasts", "scores"] }),
+  check_forecasts: () => ({ verdict: ["forecasts", "scores"] }),
+  claim_evidence: () => ({ programs: null }),
   upcoming_events: (a) => ({ programs: a.origin ? [a.origin] : ["orbit", "launch"], files: ["events"],
     verdict: ["calendar"] }),
   three_signal: JOIN_NEEDS["three-signal"],
@@ -483,6 +503,29 @@ export function buildServer(data, clock = Date.now) {
       return itemDoc(index, row ? await data.shard(row.shard) : null, a.id, gaps, now, await delaysOf(data));
     },
   );
+  tool(
+    "claim_evidence",
+    "Evidence for a claim",
+    "What COP holds that bears on a claim: the current items that share its words, place or subject, each with what it " +
+      "measures, its date, publishers and link and why it is listed, then each layer that watches the subject, with how " +
+      "many items it has there and whether it found nothing, is stale or could not see the place. No verdict, score or " +
+      "probability: sharing words with a claim is not support for it, and an item can count against it.",
+    ClaimInput,
+    async (a, now) => {
+      const index = await data.index();
+      return withPublishers(index, claimEvidence(index, a, now), (n) => data.shard(n));
+    },
+  );
+  tool(
+    "check_forecasts",
+    "Check the forecast record",
+    "Check Verdict's record yourself: every resolved forecast with its probability, outcome, evidence and weight, the " +
+      "Brier score worked out again from those rows beside the one Verdict publishes, the steps to do it by hand, and " +
+      "the score under your own outcomes if you disagree with any. detail \"full\" adds each settling rule. Also a " +
+      "test of whether the record could be luck, withheld until 30 independent forecasts have resolved.",
+    CheckInput,
+    async (a, now) => recordKit(await data.verdict(), a, now),
+  );
 
   // Prompts: named research recipes (mcp/guide.js), listed in a fixed order.
   for (const p of PROMPTS) {
@@ -528,7 +571,7 @@ const HELP = `This is COP's MCP server, for AI agents (Model Context Protocol, S
 Add it to an MCP client with this address: ${SITE}/mcp
 Claude Code: claude mcp add --transport http cop ${SITE}/mcp
 
-Sixteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
+Eighteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
 Access is keyless: no API key, account, OAuth or sign-in, for the MCP server and for the JSON files behind it.
 The JSON files are described for other clients in OpenAPI: ${SITE}/openapi.json
 How to connect, example questions and the evaluation: ${SITE}/assistant.html

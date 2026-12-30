@@ -7,6 +7,7 @@
 // mcp/size.test.js holds each one under BRIEF_MAX.
 
 import { howToRead } from "./rules.js";
+import { briefKit } from "./record.js";
 
 export const BRIEF_MAX = 16000; // characters of JSON, for any call with default arguments
 export const CREDITS_URL = "https://cop.theintelligence.company/data/agent/programs.json";
@@ -203,6 +204,8 @@ export const BRIEF = {
       sources: (f.sources || []).map((s) => pick(s, ["publisher", "url"])) });
     return { ...out, forecasts: out.forecasts.map((f) => (f.status === "open" ? open(f) : pick(f, [...keep, "evidence"]))) };
   },
+
+  check_forecasts: briefKit,
 
   upcoming_events(out, a) {
     const limit = a.limit ?? 20;

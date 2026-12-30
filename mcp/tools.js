@@ -397,12 +397,12 @@ export function searchWords(text) {
 }
 // A plural finds its singular ("attacks", "Attack"). A word of up to three letters must start a word ("war" is not in
 // "Delaware"); a longer one may sit inside one, as before.
-function hasWord(folded, w) {
+export function hasWord(folded, w) {
   const find = (x) => (x.length > 3 ? folded.includes(x) : ` ${folded}`.includes(` ${x}`));
   return find(w) || (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") && find(w.slice(0, -1)));
 }
 const foldedCache = new WeakMap();
-function foldedRows(index) {
+export function foldedRows(index) {
   let f = foldedCache.get(index);
   if (!f) {
     const C = cols(index);
@@ -418,9 +418,10 @@ const CLOSEST_MAX = 5;
 // kind (a count of military aircraft), so the note rests on the interference items alone.
 const GPS_WORD = /^(gps|gnss|jam\w*|spoof\w*)$/;
 const NOT_INTERFERENCE = /^noisefloor-(milair|roti|limb|swx|summary)/;
-const isInterference = (id) => /^noisefloor-/.test(id) && !NOT_INTERFERENCE.test(id);
+export const isInterference = (id) => /^noisefloor-/.test(id) && !NOT_INTERFERENCE.test(id);
+let regionNames = null; // made once: making one for each name took most of the first call's time
 export function countryName(code) {
-  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code; } catch { return code; }
+  try { return (regionNames ||= new Intl.DisplayNames(["en"], { type: "region" })).of(code) || code; } catch { return code; }
 }
 function gpsNote(index, { programs, words, country, placed, hits }) {
   if (programs && !programs.includes("noisefloor")) return {};

@@ -4,6 +4,23 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.4.0, 29 December 2026
+
+- **`claim_evidence` gives what bears on a claim.** It takes a claim as a sentence, with an optional country and dates. It
+  lists the current items that share the claim's words, place or subject, each with its date, publishers, link and the
+  reason it is listed. Then it names each layer that watches the subject, and says whether the layer found nothing, is
+  stale or could not see the place. It gives no verdict, score or probability, and it says that sharing words with a claim
+  is not support for it.
+- **`check_forecasts` lets a reader check Verdict's record.** It gives every resolved forecast with its probability,
+  outcome, evidence and weight, works out the Brier score again beside the published one, and scores the reader's own
+  outcomes. It also holds a test of whether the record could be luck: the probabilities are shuffled over the questions
+  2,000 times. The method was fixed on this date with 8 independent forecasts resolved, and it was run on made-up records
+  only. The result is withheld until 30 have resolved.
+- **`search` reads Russia, France and the United Kingdom again.** It took their names for retired or reserved country
+  codes (SU, FX, UK) and found nothing for them. Timor-Leste had the same fault. `country_summary`
+  now refuses such a code.
+- **The first `search` of a new copy of the server is faster.** It built the list of country names one at a time.
+
 ## 0.3.0, 29 December 2026
 
 - **One call sums up a country.** `country_summary` gives how many current items each program has for the country and

@@ -44,7 +44,9 @@ every field. Every tool publishes the shape of its result as an `outputSchema`.
 | `three_signal` | GPS interference, notices, outages and press reports side by side for the Gulf |
 | `named_join` | Any of COP's published joins, by its id in `config/joins.json` |
 | `history` | What every layer showed for one place over a range of days |
+| `claim_evidence` | The items that bear on a claim, and what each layer could see, with no verdict |
 | `list_forecasts`, `forecast_record` | Verdict's public forecasts and their scores |
+| `check_forecasts` | Every settled forecast, the score worked out again, and your score if you disagree |
 | `upcoming_events` | Dated events ahead, such as launches, predicted reentries and rule dates |
 | `lane_record` | How each kind of item has behaved since its logging began |
 
