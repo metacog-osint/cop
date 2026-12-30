@@ -938,7 +938,11 @@ function recordLine(r) {
   const parts = [`Forecast record: ${r.registered} registered, ${r.resolved} resolved, ${r.on_called_side} of ${r.called} on the side called`
     + (r.independent ? ` (${r.independent} independent questions; no skill score until there are 30).` : ".")];
   if (r.last) parts.push(`Last scored: ${r.last.title}. Said ${Math.round(r.last.probability * 100)}%, and it ${r.last.outcome === 1 ? "happened" : "did not happen"}.`);
-  if (r.next) parts.push(`Next to score: ${r.next.title}, from ${dirDay(r.next.check_after.slice(0, 10))}.`);
+  if (r.next) {
+    const day = r.next.check_after.slice(0, 10), overdue = day < new Date().toISOString().slice(0, 10);
+    parts.push(overdue ? `Overdue: ${r.next.title}. Its check date was ${dirDay(day)}, and no outcome is recorded yet.`
+      : `Next to score: ${r.next.title}, from ${dirDay(day)}.`);
+  }
   return parts.join(" ");
 }
 function triageRecord(r) {

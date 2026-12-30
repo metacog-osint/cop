@@ -71,7 +71,8 @@ function triageRates(t) {
       + "beside the same countries' ordinary days. Triage does not detect shutdowns; this says how much its readings differ on them."),
     h("div", { class: "doc-table-wrap" }, h("table", { class: "doc-table" },
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Layers replayed" }), h("th", { scope: "col", text: "On shutdowns" }), h("th", { scope: "col", text: "On ordinary days" }))),
-      h("tbody", {}, row("Hazards and attention", r.two_layer), r.three_layer ? row("Plus Cordon's notices (its 25 countries)", r.three_layer) : null))));
+      h("tbody", {}, row("Hazards and attention", r.two_layer), r.three_layer ? row(`Plus Cordon's notices (its ${r.three_layer.places.length} countries)`, r.three_layer) : null,
+        r.three_layer && r.three_layer.without_top ? row(`The same run without ${r.three_layer.without_top.name}`, r.three_layer.without_top) : null))));
     if (r.caution && !(b && (b.cautions || []).includes(r.caution))) out.push(h("p", { class: "note", text: r.caution }));
   }
   out.push(h("p", { class: "note" }, "Windows as built: ",
@@ -87,6 +88,7 @@ function threeRates(s) {
   if (!rec) return box.replaceChildren(h("p", { text: "The four-signal check (three-signal join) was not built in this picture, so its base rate is not shown." }));
   const b = rec.base_rate;
   box.replaceChildren(
+    s.join && s.join.version ? h("p", { text: `This picture was read with version ${s.join.version} of the join.` }) : null,
     h("p", { text: b ? b.text : "No archive was given, so there is no base rate yet." }),
     b && b.caution ? h("p", { class: "note", text: b.caution }) : null,
     rec.frequency ? h("p", { text: rec.frequency.text }) : null,

@@ -53,6 +53,25 @@ def _pool(shutdowns, matched, places=None, layers=None):
             "ordinary_days": shutdowns["control_days"], "places": places}
 
 
+def without_top(results):
+    """The matched comparison again without the country that has the most "natural" shutdowns, so a pooled figure that
+    rests on one country says so. Counts from by_country; each shutdown is set against its own country's ordinary days,
+    as in the pooled run. None when no shutdown read natural or one country is all there is."""
+    rows = [c for c in results["by_country"] if c.get("control_days") and c.get("shutdowns")]
+    natural = {c["country"]: int(c["shutdowns_read"].get("natural", 0)) for c in rows}
+    top = max(rows, key=lambda c: natural[c["country"]], default=None)
+    rest = [c for c in rows if c is not top]
+    if not rest or not natural[top["country"]]:
+        return None
+    n = sum(c["shutdowns"] for c in rest)
+    return {"country": top["country"], "name": top["name"], "natural": natural[top["country"]],
+            "natural_all": sum(natural.values()), "matched_shutdowns": n,
+            "ordinary_days": sum(c["control_days"] for c in rest),
+            "shutdown_shares": {k: round(sum(int(c["shutdowns_read"].get(k, 0)) for c in rest) / n, 4) for k in READINGS},
+            "ordinary_day_shares": {k: round(sum(c["shutdowns"] * (c["control_shares"].get(k) or 0) for c in rest) / n, 4)
+                                    for k in READINGS}}
+
+
 def _country_rows(results):
     return {c["country"]: c for c in results["by_country"]}
 
@@ -74,6 +93,7 @@ def load(folder=REPLAYS):
         two_layer = _pool(r2, r2["matched"], layers=list(two["layers_replayed"]))
         three_layer = _pool(r3["three_layer"], r3["three_layer"]["matched"], places=places,
                             layers=list(three["layers_replayed"]))
+        three_layer["without_top"] = without_top(r3["three_layer"])
         same_shutdowns_two = _pool(r3["two_layer"], r3["two_layer"]["matched"], places=places,
                                    layers=list(two["layers_replayed"]))
         three_rows, two_rows = _country_rows(r3["three_layer"]), _country_rows(r2)
@@ -116,22 +136,29 @@ def _pct(x):
 
 
 def _more_less(a, b):
-    return "more often" if a > b + 0.005 else "less often" if a < b - 0.005 else "about as often"
+    return "more often" if a > b + 0.005 else "less often" if a < b - 0.005 else "no more often"
 
 
 def caution(rep):
-    """The sentence that replaces HIT_RATE_CAUTION on the internet-outage base rates once the replay is on file. Its
-    directions are read from the figures, never written in."""
-    p = rep["two_layer"]
-    s, o = p["shutdown_shares"], p["ordinary_day_shares"]
-    nat, ten = _more_less(s["natural"], o["natural"]), _more_less(s["tension context"], o["tension context"])
-    first = (f"natural and tension context showed {nat}" if nat == ten
-             else f"natural showed {nat} and tension context {ten}")
-    return (f"Access Now's documented 2025 shutdowns have been replayed (figures beside this): {first} on shutdown "
-            f"days than on ordinary days, open {_more_less(s['open'], o['open'])}. That is a difference "
-            f"in how often, over one year in {rep['countries_with_shutdowns']} countries. It does not show that a "
-            f"reading identifies a shutdown or its cause"
-            + (f", and most documented shutdowns still read open." if s["open"] > 0.5 else "."))
+    """The sentence that replaces HIT_RATE_CAUTION on the internet-outage base rates once the replay is on file. It
+    names its run, and says so when one country holds most of the "natural" shutdowns. Its directions are read from
+    the figures, never written in."""
+    p = rep["three_layer"]
+    s, o, x = p["shutdown_shares"], p["ordinary_day_shares"], p.get("without_top")
+
+    def side(k, a, b):
+        return f"{k} showed {_more_less(a[k], b[k])} on shutdown days than on ordinary days ({_pct(a[k])} against {_pct(b[k])})"
+    text = (f"Access Now's documented 2025 shutdowns have been replayed. In the run with all three layers "
+            f"({p['matched_shutdowns']} shutdowns), {side('natural', s, o)}, and {side('tension context', s, o)}. ")
+    if x:
+        text += (f"{x['natural_all']} of the {p['matched_shutdowns']} read natural, and {x['name']} has {x['natural']} of "
+                 f"those {x['natural_all']}. Without {x['name']}, natural is {_pct(x['shutdown_shares']['natural'])} against "
+                 f"{_pct(x['ordinary_day_shares']['natural'])}, and tension context is "
+                 f"{_pct(x['shutdown_shares']['tension context'])} against "
+                 f"{_pct(x['ordinary_day_shares']['tension context'])}. ")
+    return (text + "This is a difference in how often, over one year. It does not show that a reading identifies a "
+            "shutdown or its cause"
+            + (", and most documented shutdowns still read open." if s["open"] > 0.5 else "."))
 
 
 def record_rate(rep, country, reading, name=None):

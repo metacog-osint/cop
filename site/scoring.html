@@ -96,8 +96,9 @@
         map, labelled <b>Party claim</b> or <b>State media</b> (see <a href="#ladder">event reports</a> below).</li>
       <li>Strength compares like with like: each scale has its own rule, so a CDC health notice is never ranked as if it
         were a travel advisory. Cordon's FCDO, Canada and NZ SafeTravel advice is a candidate only when its level moved,
-        as outage triage counts it, and a CDC notice only for <b>72 hours</b> from its date. The table below lists each
-        program's own limits.</li>
+        as outage triage counts it, and a CDC notice only for <b>72 hours</b> from its date. A
+        State Department travel advisory stays a candidate for <b>7 days</b> from the day it changed. The table below
+        lists each program's own limits.</li>
       <li>Picks are chosen when the picture is built. A pick that passes its valid-until time afterwards is named under
         the picks and no longer listed.</li>
     </ol>
@@ -229,8 +230,8 @@
 
   <section id="three" aria-labelledby="three-h">
     <h2 id="three-h" title="Three-signal join, now four signals">Strait of Hormuz and the Gulf: do four signals line up?</h2>
-    <p>Whether four signals, each routine alone, fall in one area within <b>48 hours</b> of each other (join 0.3,
-      18 Nov 2026; the file keeps the name three-signal.json). The area is a circle of <b>900 km</b> around Bandar
+    <p>Whether four signals, each routine alone, fall in one area within <b>48 hours</b> of each other (the
+      file keeps the name three-signal.json, and the join's current version is shown below). The area is a circle of <b>900 km</b> around Bandar
       Abbas, with Iran, the UAE, Oman, Qatar, Bahrain and Kuwait for country-level items. A signal counts when it is
       dated in the <b>96 hours</b> before the reading.</p>
     <dl class="doc-rules">
@@ -264,7 +265,7 @@
       <dt>UKMTO reports (via Wake), context, and a notice only on a surge</dt>
       <dd>Every report <a href="https://theintelligence.company/glossary/#ukmto">UKMTO</a> (UK Maritime Trade Operations, Royal Navy) published inside the circle in the 96 hours is
         listed beside the reading, in UKMTO's own type and dated by when UKMTO published it, not the incident time
-        (join 0.4, 18 Nov 2026). UKMTO's reports are not verified and name no one responsible. Its <em>Attack</em>
+        (since 18 Nov 2026). UKMTO's reports are not verified and name no one responsible. Its <em>Attack</em>
         reports count toward the notice only when their number in the 96 hours is above its own <b>90th percentile of
         UKMTO's daily counts over the last 30 days</b>, the same test as below, measured on UKMTO's reports alone and
         never pooled with Cordon's notices. A steady rate never counts. Advisories, suspicious activity and the other
@@ -276,7 +277,7 @@
       days, so a signal that was present on more than half of the area's last <b>30 archived days</b> with every layer
       current counts only on a day its number of items is above its own <b>90th percentile</b> over those days. Until
       the archive holds <b>14 such days</b>, every signal counts as it fires, and the reading says so.</p>
-    <p><strong>Today against its own days</strong> (join 0.5). Each signal shows the share of those 30 days that had
+    <p><strong>Today against its own days.</strong> Each signal shows the share of those 30 days that had
       fewer of its items than today. The four shares are shown side by side and never added.</p>
     <p><strong>How often all four would count.</strong> For each signal, the share of those days on which it would have
       counted (above its own 90th percentile when it fires on more than half of them, present otherwise). The product of
