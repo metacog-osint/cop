@@ -72,12 +72,25 @@
       <li>What does COP show for Cuba now, and what changed there this week?</li>
       <li>What changed around the Strait of Hormuz in the last week, and how old is each figure?</li>
       <li>Is there GPS interference near Romania, and how unusual is it there?</li>
+      <li>Show me on a map where GPS interference was measured.</li>
       <li>Which internet outages are on the map now, and what else was reported in each place around that time?</li>
       <li>Which governments have changed their travel advice this month?</li>
       <li>How many of Verdict's forecasts have been settled, and how did they score?</li>
     </ul>
     <p>The data is rebuilt about every two hours, and each answer from the server gives the time of its data. Ask the
       assistant for the item's link when you want to check a claim against its source.</p>
+  </section>
+
+  <section aria-labelledby="map-h">
+    <h2 id="map-h">A map inside the chat</h2>
+    <p>Ask for a map, and an assistant that supports MCP Apps can draw the items it finds on a small world map in the
+      conversation. Each program has its own shape and colour. Select a mark to see each item's title, date and link,
+      and whether it is stale or expired. Items at one point share a mark with a number, and items with no place are
+      listed under the map. So are items over a very wide area, because a mark in the middle of it would mislead. An
+      item about a whole country has one mark in the middle of it, so the mark does not show where something happened.</p>
+    <p>A map holds 25 items unless you ask for more, and 100 at most, with warnings and anomalies first. It says how many
+      items matched in all. The map loads nothing from other sites. An assistant that cannot draw it gets the same items as
+      text.</p>
   </section>
 
   <section aria-labelledby="limits-h">
@@ -98,7 +111,7 @@
     <h2 id="test-h">How AI models did on 30 test questions</h2>
     <p>Two of Anthropic's Claude models answered 30 questions with the server over saved data from 28 December 2026. An
       answer passed when it held every expected fact, claimed nothing the data does not show, and did not present old
-      data as current. The server now runs version 0.4.0, which has not been tested on these questions.</p>
+      data as current. The server now runs version 0.5.0, which has not been tested on these questions.</p>
     <div class="doc-table-wrap" tabindex="0">
       <table class="doc-table">
         <caption>Questions passed</caption>

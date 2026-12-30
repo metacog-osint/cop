@@ -7,7 +7,7 @@ import { makeHandler } from "./server.js";
 import { makeData } from "./data.js";
 import { NOW, diskAssets, fixtureData } from "./testkit.js";
 
-const SCHEMAS_MAX = 11000; // characters that all outputSchemas together may add to tools/list
+const SCHEMAS_MAX = 11500; // characters that all outputSchemas together may add to tools/list
 const dir = fixtureData();
 const history = { built_at: "2026-10-31T00:10:00Z", first_day: "2026-10-20", last_day: "2026-10-30", read_days: { wake: ["2026-10-30"] }, programs: { wake: {} }, files: [] };
 const week = { runs: { cols: ["program", "subject_id", "item_id", "from", "to", "tier", "title"], rows: [["wake", "s", "wake:x:1", "2026-10-29", "2026-10-30", "routine", "A title"]] },
@@ -49,6 +49,7 @@ test("every tool's results satisfy its published schema, brief and full", async 
     lane_record: [{}, { lane: "blackout-outage-triage" }], history: [{ place: "IR" }, { place: "IR", program: "wake" }],
     named_join: [{ id: "three-signal" }, { id: "outage-triage" }], country_summary: [{ country: "TN" }, { country: "US" }, { country: "TV" }],
     claim_evidence: [{ claim: "The internet went down in Tunisia" }, { claim: "zebra parade downtown" }], check_forecasts: [{}],
+    show_map: [{}, { text: "zebra" }, { country: "US", limit: 100 }, { near: { lat: 26.5, lon: 56.3, km: 500 } }],
     search: [{ query: "outage in Tunisia" }, { query: "zebra" }], fetch: [{ id }, { id: "cop:status" }, { id: "cop:country:TN" }],
   };
   assert.deepEqual(Object.keys(CALLS).sort(), tools.map((t) => t.name).sort());

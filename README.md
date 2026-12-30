@@ -35,6 +35,7 @@ every field. Every tool publishes the shape of its result as an `outputSchema`.
 | Tool | What it gives |
 |---|---|
 | `search_items`, `get_item` | Items by word, country, program or date, and one item in full with its sources |
+| `show_map` | The same search drawn on a world map inside the chat, in assistants that support MCP Apps |
 | `country_summary` | One country in one call: how many items each program has, what changed first, and what could not be read |
 | `search`, `fetch` | The same items as documents to cite, in the shape that OpenAI's guide asks of a server for ChatGPT |
 | `top_picks` | The day's strongest measured anomalies, at most five |
@@ -51,7 +52,9 @@ every field. Every tool publishes the shape of its result as an `outputSchema`.
 | `lane_record` | How each kind of item has behaved since its logging began |
 
 There are also four prompts (`weekly_gulf_call`, `outage_check`, `place_brief` and `what_changed_today`) and four
-resources (the voice rule, a glossary, the rules for each program's items, and live source health).
+resources (the voice rule, a glossary, the rules for each program's items, and live source health). A fifth resource,
+`ui://cop/map.html`, is the page that `show_map` draws. It holds its own script, style and land outline and loads nothing
+from outside. Its source is [`mcp/map-view.html`](mcp/map-view.html), and `python tools/map_view.py --write` builds it.
 
 [`mcp/CHANGELOG.md`](mcp/CHANGELOG.md) lists what changed in each version. [`evals/mcp`](evals/mcp/README.md) holds
 the questions the server is tested on, the grading rubric and the results, failures included. The JSON files are

@@ -29,6 +29,7 @@ const ORDER = [
   "fetch",
   "claim_evidence",
   "check_forecasts",
+  "show_map",
 ];
 const DOCUMENT_TOOLS = ["search", "fetch"]; // their keys are fixed by OpenAI's guide, so their gaps are in the documents
 
@@ -43,7 +44,7 @@ async function client() {
 
 const body = (r) => r.structuredContent ?? JSON.parse(r.content[0].text);
 
-test("a 2026-07-28 client lists the eighteen tools in a fixed order, all read-only", async () => {
+test("a 2026-07-28 client lists the nineteen tools in a fixed order, all read-only", async () => {
   const c = await client();
   const { tools } = await c.listTools();
   assert.deepEqual(tools.map((t) => t.name), ORDER);
@@ -306,7 +307,7 @@ test("the resources give the voice rule, the glossary and the live source health
   const c = await client();
   const { resources } = await c.listResources();
   assert.deepEqual(resources.map((r) => r.uri).sort(),
-    ["cop://guide/glossary", "cop://guide/program-rules", "cop://guide/voice-rule", "cop://status/source-health"]);
+    ["cop://guide/glossary", "cop://guide/program-rules", "cop://guide/voice-rule", "cop://status/source-health", "ui://cop/map.html"]);
   const voice = await c.readResource({ uri: "cop://guide/voice-rule" });
   assert.match(voice.contents[0].text, /never states the\s+inference in its own voice/);
   const glossary = await c.readResource({ uri: "cop://guide/glossary" });
