@@ -17,8 +17,8 @@ own time, `as_of`, in every result.
   2,000 times. The method was fixed on this date with 8 independent forecasts resolved, and it was run on made-up records
   only. The result is withheld until 30 have resolved.
 - **`search` reads Russia, France and the United Kingdom again.** It took their names for retired or reserved country
-  codes (SU, FX, UK) and found nothing for them. Timor-Leste and the Democratic Republic of the Congo had the same fault.
-  `country_summary` now refuses such a code.
+  codes (SU, FX, UK) and found nothing for them. Timor-Leste had the same fault. `country_summary`
+  now refuses such a code.
 - **The first `search` of a new copy of the server is faster.** It built the list of country names one at a time.
 
 ## 0.3.0, 29 December 2026
