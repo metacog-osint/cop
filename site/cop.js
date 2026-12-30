@@ -833,10 +833,14 @@ function renderPanel() {
   }
   if (standing.length) none += ` The map shows ${standing.join(" and ")}.`;
   const ns = picks.map((f) => f.properties.cop_pick);
-  $("pin-note").hidden = !ns.length;
+  $("pick-titles-sec").hidden = !ns.length;
   $("pin-note").replaceChildren(ns.length === 1 ? `Number ${ns[0]} on the map is ` : `Numbers ${ns[0]} to ${ns[ns.length - 1]} on the map are `,
     h("a", { href: "#picks-h", onclick: (e) => { e.preventDefault(); $("picks-h").scrollIntoView({ block: "start" }); } },
-      ns.length === 1 ? "today's pick" : "today's picks"), ".");
+      ns.length === 1 ? "today's pick" : "today's picks"), ":");
+  // The titles alone, above the direction of concern; the full rows with their dates and sources stay under Today's picks.
+  $("pick-titles").replaceChildren(...picks.map((f) => h("li", {}, h("button", { type: "button", class: "pick-line", "data-id": f.properties.id,
+    onclick: () => select(f.properties.id, { fly: true }) },
+    h("span", { class: "num", "aria-hidden": "true" }, String(f.properties.cop_pick)), h("span", { text: f.properties.title })))));
   $("picks").replaceChildren(...picks.map((f) => rowFor(f, "pick")),
     ...(lapsed.length ? [h("li", { class: "empty", text: `Pick${lapsed.length === 1 ? "" : "s"} ${lapsed.join(" and ")} `
       + `${lapsed.length === 1 ? "has" : "have"} passed ${lapsed.length === 1 ? "its" : "their"} valid-until time since this picture was built and `

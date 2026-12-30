@@ -108,6 +108,12 @@ a { color: var(--acc); }
 .pick[aria-current="true"], .row[aria-current="true"] { border-color: var(--ink); }
 .num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--panel);
   font: 500 13px var(--mono); }
+.pick-titles { list-style: none; margin: 6px 0 14px; padding: 0; display: grid; gap: 2px; }
+.pick-line { display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: start; width: 100%; text-align: left; background: none;
+  border: 0; border-radius: 6px; padding: 4px 6px; cursor: pointer; color: var(--ink); font: 500 13.5px/1.4 var(--sans); }
+.pick-line:hover, .pick-line:focus-visible { text-decoration: underline; }
+.pick-line[aria-current="true"] { box-shadow: inset 0 0 0 1px var(--ink); }
+.pick-line .num { width: 20px; height: 20px; font-size: 11.5px; }
 .pick-title, .row-title { display: block; color: var(--ink); font-weight: 500; font-size: 14px; line-height: 1.35; }
 .pick-meta, .row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; font: 400 12px/1.4 var(--mono); color: var(--mut); }
 .empty { font-size: 13px; color: var(--mut); padding: 4px 0; }
