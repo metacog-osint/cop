@@ -55,10 +55,6 @@ a { color: var(--acc); }
 .bar-nav a:hover { text-decoration: underline; }
 .bar-nav .tic-time-btn { font-family: var(--mono); }
 .bar-times .bt-short { display: none; }
-.bar-swx { margin: 0; flex: 0 1 300px; min-width: 0; font: 400 12px/1.3 var(--mono); color: var(--ink); overflow: hidden;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-.bar-swx[hidden] { display: none; }
-.bar-swx a { color: inherit; }
 
 /* map and panel */
 .app { position: fixed; inset: 56px 0 0 0; }
@@ -71,6 +67,7 @@ a { color: var(--acc); }
 .panel h2 { margin: 22px 0 6px; font: 500 12px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
 .lede { margin: 0 0 10px; font-size: 14px; }
 .note { margin: 0 0 8px; font-size: 13px; color: var(--mut); }
+.what { color: var(--ink); }
 .lede strong { color: var(--ink); }
 
 /* One column no wider than the panel: without minmax(0, ...) the longest option of the tag list sets the column's
@@ -174,6 +171,11 @@ button.tri-item { cursor: pointer; }
 /* Space weather (tools/swx.py): the line under "Today", in the health board's row, and the reading beside an item, in
    the event ladder's box. Plain text only: a level takes no tier colour and nothing here is styled as a warning. */
 .hrow[hidden] { display: none; }
+/* The box folds to its summary line when every level reads 0 (cop.js, renderSwx). */
+.swx-fold { margin: 0 0 12px; }
+.swx-fold > summary { cursor: pointer; font-size: 13px; color: var(--ink); padding: 5px 0; }
+.swx-line { margin: 4px 0 0; font: 400 12px/1.4 var(--mono); color: var(--ink); }
+.swx-line[hidden] { display: none; }
 .swx { margin: 8px 0 14px; }
 .swx-asof { align-self: center; text-align: right; font: 400 12px/1.45 var(--mono); color: var(--mut); }
 .swx-body p { margin: 6px 0 0; }
@@ -217,7 +219,6 @@ button.tri-item { cursor: pointer; }
   .brand-sub, .bar-nav a { display: none; }
   .bar { gap: 8px; padding: 0 8px; }
   .bar-nav .tic-time-btn { font-size: 11.5px; padding: 4px 6px; }
-  .bar-swx { font-size: 10px; flex-basis: 120px; }
   .bar-times { font-size: 10.5px; line-height: 1.25; -webkit-line-clamp: 3; }
   .bar-times .bt-sep, .bar-times .bt-long { display: none; }
   .bar-times .bt-short { display: inline; }

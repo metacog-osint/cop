@@ -832,6 +832,11 @@ function renderPanel() {
       + (warnings.length ? ` ${count(warnings.length, "warning")} ${warnings.length === 1 ? "is" : "are"} listed above.` : "");
   }
   if (standing.length) none += ` The map shows ${standing.join(" and ")}.`;
+  const ns = picks.map((f) => f.properties.cop_pick);
+  $("pin-note").hidden = !ns.length;
+  $("pin-note").replaceChildren(ns.length === 1 ? `Number ${ns[0]} on the map is ` : `Numbers ${ns[0]} to ${ns[ns.length - 1]} on the map are `,
+    h("a", { href: "#picks-h", onclick: (e) => { e.preventDefault(); $("picks-h").scrollIntoView({ block: "start" }); } },
+      ns.length === 1 ? "today's pick" : "today's picks"), ".");
   $("picks").replaceChildren(...picks.map((f) => rowFor(f, "pick")),
     ...(lapsed.length ? [h("li", { class: "empty", text: `Pick${lapsed.length === 1 ? "" : "s"} ${lapsed.join(" and ")} `
       + `${lapsed.length === 1 ? "has" : "have"} passed ${lapsed.length === 1 ? "its" : "their"} valid-until time since this picture was built and `
@@ -1248,10 +1253,19 @@ function swxAdvisoryRow(a) {
 // The same advisory in a few words for the line: what is affected, how strongly, and the issuing centre's code.
 const swxAdvisoryShort = (a) => `${a.effect_name || a.effect}${swxAdvisoryLevel(a)}`
   + `${a.centre ? ` (${a.centre})` : ""}${swxIsForecast(a) ? ", a forecast" : ""}`;
+// The fold's line. It is shut only when G, R and S were all read and all are 0; a level of 1 or more, a scale that was
+// not read and an old reading all open it. A reader's own choice stands until that changes.
+let swxQuiet = null;
+function foldSwx(quiet, text) {
+  $("swx-sum").textContent = `Space weather: ${text}`;
+  if (quiet !== swxQuiet) $("swx-fold").open = !quiet;
+  swxQuiet = quiet;
+}
 function renderSwx() {
   const box = $("swx");
   if (!box) return;
-  if (!swx || typeof swx !== "object" || typeof swx.state !== "string") { box.hidden = true; return; }
+  $("swx-fold").hidden = !swx || typeof swx !== "object" || typeof swx.state !== "string";
+  if ($("swx-fold").hidden) { box.hidden = true; return; }
   const old = box.querySelector("details");
   const wasOpen = old ? old.open : false;
   const https = (u) => typeof u === "string" && /^https:\/\//.test(u);
@@ -1268,6 +1282,7 @@ function renderSwx() {
       : Number.isNaN(made) ? ["No current space weather reading: the last reading does not say when it was made."]
         : ["No current space weather reading: the last one was made ", timeEl(swx.as_of),
           `, and a reading over ${maxAge} hours old is never shown as current or as quiet.`];
+    foldSwx(false, "no current reading");
     box.replaceChildren(h("span", { class: "hname", text: "Space weather" }),
       h("span", { class: "pill stale", text: "No current reading" }),
       h("div", { class: "hmeta swx-body" }, h("p", {}, ...why), tail));
@@ -1280,6 +1295,9 @@ function renderSwx() {
   const scales = ["G", "R", "S"];
   const highs = scales.filter((s) => sc[s] && Number.isInteger(sc[s].max_24h)).map((s) => `${s}${sc[s].max_24h}`);
   const unread = scales.filter((s) => !sc[s] || sc[s].unread);
+  foldSwx(!unread.length && scales.every((s) => sc[s].now === 0),
+    `${scales.map((s) => (unread.includes(s) ? `${s} not read` : `${s}${sc[s].now}`)).join(", ")} now`
+    + (inForce.length ? `, with ${count(inForce.length, "aviation advisory", "aviation advisories")} in force` : ""));
   const days = swxForecastRows(sc);
   const effects = Object.entries(swx.effects || {}).filter(([, v]) => typeof v === "string" && v);
   const pubs = (swx.credits || []).filter((c) => c && typeof c.publisher === "string");
@@ -1366,7 +1384,7 @@ function renderBar() {
   const oldest = live.sort((a, b) => through(a).localeCompare(through(b)))[0];
   const bar = $("bar-times");
   // Each reading sits in its own span, so a narrow header can wrap between readings, never inside one.
-  bar.replaceChildren(h("span", { class: "bt" }, "Picture built ", h("b", {}, timeEl(health.generated_at))),
+  bar.replaceChildren(h("span", { class: "bt" }, h("span", { class: "bt-long" }, "Picture built"), h("span", { class: "bt-short" }, "Built"), " ", h("b", {}, timeEl(health.generated_at))),
     h("span", { class: "bt-sep" }, " · "),
     ...(oldest ? [h("span", { class: "bt" }, "Data ", h("span", { class: "bt-long" }, "through"), h("span", { class: "bt-short" }, "to"), " ", timeEl(through(oldest))), " ",
       h("span", { class: "bt" }, `(oldest: ${PROGS[oldest.id].name})`)] : [h("span", { class: "bt" }, "No current data")]));
