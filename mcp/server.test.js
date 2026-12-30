@@ -27,6 +27,8 @@ const ORDER = [
   "country_summary",
   "search",
   "fetch",
+  "claim_evidence",
+  "check_forecasts",
 ];
 const DOCUMENT_TOOLS = ["search", "fetch"]; // their keys are fixed by OpenAI's guide, so their gaps are in the documents
 
@@ -41,7 +43,7 @@ async function client() {
 
 const body = (r) => r.structuredContent ?? JSON.parse(r.content[0].text);
 
-test("a 2026-07-28 client lists the sixteen tools in a fixed order, all read-only", async () => {
+test("a 2026-07-28 client lists the eighteen tools in a fixed order, all read-only", async () => {
   const c = await client();
   const { tools } = await c.listTools();
   assert.deepEqual(tools.map((t) => t.name), ORDER);

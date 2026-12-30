@@ -51,9 +51,10 @@ export function placesOf(country) {
   return Object.keys(PLACE_COUNTRIES).filter((k) => PLACE_COUNTRIES[k].includes(country));
 }
 
-// A code Intl knows as a country or territory. Intl gives an unknown code back as it is.
+// A code Intl knows as a country or territory. Intl gives an unknown code back as it is, and names a retired code (SU, FX,
+// ZR) after the country that has it now, so a code that Intl would replace is not one.
 export function knownCountry(code) {
-  return /^[A-Z]{2}$/.test(code) && countryName(code) !== code && !["EU", "UN", "EZ", "ZZ", "QO", "XA", "XB"].includes(code);
+  return /^[A-Z]{2}$/.test(code) && countryName(code) !== code && Intl.getCanonicalLocales(`und-${code}`)[0] === `und-${code}` && !["EU", "UN", "EZ", "ZZ", "QO", "XA", "XB"].includes(code);
 }
 
 // When an item's own record says that it changed: a notice's level or text, a volcano's alert level. A text update with

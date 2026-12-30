@@ -32,6 +32,8 @@ export const OUTPUT = {
   named_join: open({ ...dated, named_join: text, count, records: listOf({}) }),
   country_summary: open({ ...dated, country: text, programs: listOf({ program: text, items: count }), notable: listOf(row),
     no_current_data: listOf({ what: text, why: text }) }),
+  claim_evidence: open({ ...dated, claim: text, evidence: listOf(row), layers: listOf({ program: text, result: text }) }),
+  check_forecasts: open({ ...dated, forecasts: listOf({ id: text, probability: count, outcome: count }), luck_test: open({ needs: count }) }),
   // Whole and closed, as OpenAI's guide gives them.
   search: z.object({ results: z.array(z.object({ id: text, title: text, url: text })) }),
   fetch: z.object({ id: text, title: text, text, url: text, metadata: z.record(text, text) }),

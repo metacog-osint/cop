@@ -38,6 +38,8 @@ const WATER_OF = new Set(["gulf", "sea", "bay", "strait", "straits"]);
 const WATER_AFTER = new Set(["strait", "straits", "channel", "river", "delta"]);
 const GEORGIA = "GE or US-GA"; // the one name that is both a country's and a state's
 
+export const stateName = (code) => (code === "US-GA" ? "georgia" : Object.keys(STATES).find((k) => STATES[k] === code));
+
 let names = null;
 function placeNames() {
   if (names) return names;
@@ -53,8 +55,7 @@ function placeNames() {
 // {country, state, either, rest, place}: the first country or US state that a query names, the words of its topic, and those
 // of them that name a place which is neither, to be found together or not at all. The longest
 // name wins, so "New Mexico" is not Mexico. either is true for a bare "Georgia", which is a country and a state.
-export function readQuery(query) {
-  const words = fold(query).split(" ").filter(Boolean);
+function scan(words) {
   const taken = new Array(words.length).fill(false); // words of a place that is no country: kept, and read as nothing else
   const found = []; // [start, end, code]
   const other = [];
@@ -74,9 +75,14 @@ export function readQuery(query) {
       else other.push(...words.slice(from, to));
     }
   }
+  return { found: found.sort((x, y) => x[0] - y[0]), other };
+}
+
+export function readQuery(query) {
+  const words = fold(query).split(" ").filter(Boolean);
+  const { found, other } = scan(words);
   const place = topic(other);
   if (!found.length) return { country: null, state: null, either: false, rest: topic(words), place };
-  found.sort((x, y) => x[0] - y[0]);
   const us = found.find((x) => x[2] === "US");
   const state = found.find((x) => x[2].startsWith("US-") || x[2] === GEORGIA);
   // "Georgia, USA" and "Texas, United States" are the state. The two names are both left out of the topic.
@@ -85,6 +91,15 @@ export function readQuery(query) {
   const rest = topic(words.filter((_, i) => !use.some(([from, to]) => i >= from && i < to)));
   if (code === GEORGIA) return { country: "GE", state: "US-GA", either: true, rest, place };
   return code.length === 2 ? { country: code, state: null, either: false, rest, place } : { country: "US", state: code, either: false, rest, place };
+}
+// Every country and US state that a sentence names, the words of its topic, and those that name another place.
+export function readClaim(claim) {
+  const words = fold(claim).split(" ").filter(Boolean);
+  const { found, other } = scan(words);
+  const codes = [...new Set(found.flatMap((x) => (x[2] === GEORGIA ? ["GE", "US-GA"] : [x[2]])))];
+  const states = codes.filter((c) => c.includes("-"));
+  return { countries: codes.filter((c) => !c.includes("-") && !(c === "US" && states.length)), states, place: topic(other),
+    words: topic(words.filter((_, i) => !found.some(([from, to]) => i >= from && i < to))) };
 }
 // "attacked" also finds "attack": the ending is cut, and a word is found anywhere inside a longer one.
 const stem = (w) => w.replace(/^(.{5,})(?:ed|ing)$/, "$1");
@@ -104,11 +119,11 @@ const countryDoc = (code, index, either = false) => ({ id: `cop:country:${code}`
 export function searchDocs(index, query, gaps, now) {
   const { country, state, either, rest, place } = readQuery(query);
   // A state is searched by the place its programs gave the item, then by its name in the titles of US items.
-  const stateName = state && Object.keys(STATES).concat("georgia").find((k) => (k === "georgia" ? "US-GA" : STATES[k]) === state);
+  const inWords = state && stateName(state);
   const readings = [
     ...(country && (!state || either) ? [{ filter: { country }, rest, where: either ? "Georgia, the country" : null }] : []),
     ...(state ? [{ filter: { state }, rest, where: either ? "Georgia, the US state" : null },
-      { filter: { country: "US" }, rest: [...stateName.split(" "), ...rest], where: either ? "Georgia, the US state" : null, named: true }] : []),
+      { filter: { country: "US" }, rest: [...inWords.split(" "), ...rest], where: either ? "Georgia, the US state" : null, named: true }] : []),
     ...(!country && rest.length ? [{ filter: {}, rest, where: null }] : []),
   ];
   const found = new Map();
