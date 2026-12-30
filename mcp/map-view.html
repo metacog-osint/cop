@@ -1,0 +1,432 @@
+<!doctype html>
+<!-- The map that show_map draws inside a chat (MCP Apps, protocol 2026-01-26). This is the source. tools/map_view.py puts
+     the programs' names and colours and the land outline into it and writes mcp/map-view.js, which the server sends.
+     It loads nothing: script, style and outline are all in this one document. Text from an item is only ever set as
+     text, and only http and https links open. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COP map</title>
+<style>
+:root { --panel: #FFFFFF; --sea: #EEF2F5; --land: #D9DCD6; --edge: #B4B9B1; --ink: #13202E; --body: #34404F; --mut: #5A6472; --rule: #DCDED9;
+  --acc: #0B5F87; --focus: #1F4A8F; --chip: #EEF0F2; color-scheme: light; }
+:root[data-theme="dark"] { --panel: #14191F; --sea: #0C1015; --land: #2B333D; --edge: #46515E; --ink: #E9EDF2; --body: #C3CAD4; --mut: #98A2B0;
+  --rule: #28303A; --acc: #7CC3E8; --focus: #94B6FF; --chip: #1E252E; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--panel); color: var(--body); font: 400 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+body { padding: 12px; overflow-wrap: anywhere; }
+h1, h2 { margin: 0; color: var(--ink); font-weight: 600; }
+h1 { font-size: 15px; }
+h2 { font-size: 14px; }
+p { margin: 4px 0; }
+a { color: var(--acc); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mut { color: var(--mut); font-size: 13px; }
+.frame { margin: 8px 0 6px; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+#map { display: block; width: 100%; background: var(--sea); touch-action: pan-y; cursor: grab; }
+#land, #land2 { fill: var(--land); }
+#land, #borders { stroke: var(--edge); stroke-width: .6; vector-effect: non-scaling-stroke; }
+#borders { fill: none; }
+.pt { cursor: pointer; outline: none; }
+.pt:focus-visible .hit, .pt.on .hit { stroke: var(--focus); stroke-width: 2; }
+.hit { fill: transparent; }
+.n { font-size: 11px; font-weight: 600; fill: var(--ink); stroke: var(--panel); stroke-width: 3; paint-order: stroke; }
+.tools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+button { min-height: 28px; min-width: 28px; padding: 2px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--chip); color: var(--ink);
+  font: inherit; font-size: 13px; cursor: pointer; }
+.key { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.key li { display: flex; align-items: center; gap: 5px; }
+.sym { width: 16px; height: 16px; flex: none; }
+#picked { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; }
+#picked:empty { display: none; }
+.rows { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.rows li { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); }
+.rows li:first-child { border-top: 0; }
+.rows .sym { margin-top: 2px; }
+.t { color: var(--ink); }
+.old { color: var(--ink); font-weight: 600; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--ink); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>COP map</h1>
+<p id="say" role="status">Waiting for the search results.</p>
+<p id="asked" class="mut" hidden></p>
+<div id="all" hidden>
+  <div class="frame">
+    <svg id="map" role="group" aria-label="World map of the items found"><g aria-hidden="true"><path id="land"/><path id="land2"/><path id="borders"/></g><g id="pts"></g></svg>
+  </div>
+  <div class="tools">
+    <button id="in" type="button" aria-label="Zoom in">+</button>
+    <button id="out" type="button" aria-label="Zoom out">−</button>
+    <button id="fit" type="button">Fit items</button>
+    <button id="world" type="button">Whole world</button>
+    <button id="zone" type="button"></button>
+  </div>
+  <ul id="key" class="key" aria-label="Programs on this map and in the lists"></ul>
+  <div id="picked" aria-live="polite"></div>
+  <p id="about" class="mut">Each mark is at the point its program gives. An item about a whole country or a wide area has one point in
+    the middle, so its mark does not show where something happened. A number counts the items at one point.</p>
+  <details id="placed-box"><summary id="placed-h"></summary><ul id="placed" class="rows"></ul></details>
+  <div id="noplace-box"><h2 id="noplace-h"></h2><ul id="noplace" class="rows"></ul></div>
+  <div id="other-box"><h2 id="other-h"></h2><ul id="other" class="rows"></ul></div>
+  <details id="notes-box"><summary>How to read these items, and what is missing</summary><div id="notes"></div></details>
+  <details id="credit-box"><summary>Sources and licences</summary><div id="credit"></div></details>
+</div>
+<script>
+"use strict";
+const PROGRAMS = __PROGRAMS__; // id: [name, fill, outline on light, outline on dark], from config/programs.json
+const STALE = "__STALE__";
+const LAND = __LAND__; // land with borders, land without, borders alone: half degrees, x east and y south
+// One shape for each program, since fourteen colours cannot be told apart by colour alone.
+const SHAPES = {
+  watchfloor: "M0-6.5 6.5 5.5H-6.5Z",
+  context: "M0-6.5 6.3-1.9 3.9 5.5H-3.9L-6.3-1.9Z",
+  vigil: "M-3.2-5.8H3.2L6.5 0 3.2 5.8H-3.2L-6.5 0Z",
+  noisefloor: "M-6 0A6 6 0 1 1 6 0A6 6 0 1 1-6 0Z",
+  elements: "M0-7 7 0 0 7-7 0Z",
+  cordon: "M-5.3-5.3H5.3V5.3H-5.3Z",
+  vis: "M0 6.5 6.5-5.5H-6.5Z",
+  blackout: "M-6-3.4-3.4-6 0-2.6 3.4-6 6-3.4 2.6 0 6 3.4 3.4 6 0 2.6-3.4 6-6 3.4-2.6 0Z",
+  headwind: "M-2-6.3H2V-2H6.3V2H2V6.3H-2V2H-6.3V-2H-2Z",
+  orbit: "M-7 0A7 3.4 0 1 1 7 0A7 3.4 0 1 1-7 0Z",
+  launch: "M0-7.5 1.9-1.9 7.5 0 1.9 1.9 0 7.5-1.9 1.9-7.5 0-1.9-1.9Z",
+  undertow: "M-6.8 3.4A6.8 6.8 0 0 1 6.8 3.4Z",
+  wake: "M-7.2-3H7.2L3.8 4.2H-3.8Z",
+  relief: "M-5.5-6H5.5L1.6 0 5.5 6H-5.5L-1.6 0Z",
+};
+const OTHER_SHAPE = "M-2.6-6.2H2.6L6.2-2.6V2.6L2.6 6.2H-2.6L-6.2 2.6V-2.6Z"; // several programs at one point, or one not known here
+const UNITS = 2; // map units in a degree
+const SVG = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+
+// --- what the results say, with no page involved ---------------------------------------------------------------------
+
+function safeUrl(u) {
+  try { const x = new URL(String(u)); return x.protocol === "https:" || x.protocol === "http:" ? x.href : null; } catch { return null; }
+}
+
+// A date in the zone asked for, with the zone named. A date-only item stays the UTC day or month its program gave.
+function when(iso, precision, zone, locale) {
+  const t = Date.parse(iso || "");
+  if (!Number.isFinite(t)) return "no date given";
+  const o = precision === "month" ? { year: "numeric", month: "short", timeZone: "UTC" }
+    : precision === "day" ? { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }
+    : { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone, timeZoneName: "short" };
+  for (const [l, opts] of [[locale, o], [undefined, o], [undefined, { ...o, timeZone: "UTC" }]]) {
+    try { return new Intl.DateTimeFormat(l, opts).format(t); } catch { /* a zone or language this browser does not have */ }
+  }
+  return String(iso);
+}
+
+const hasPoint = (r) => Array.isArray(r.point) && r.point.length === 2 && r.point.every(Number.isFinite)
+  && Math.abs(r.point[0]) <= 180 && Math.abs(r.point[1]) <= 90;
+
+function byPoint(items) {
+  const m = new Map();
+  for (const r of items) if (hasPoint(r)) { const k = r.point.join(); m.has(k) ? m.get(k).push(r) : m.set(k, [r]); }
+  return [...m.values()];
+}
+
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function headline(d, on) {
+  const n = d.items.length;
+  if (!n) return "No current item matches this search. That is not a finding that nothing happened.";
+  const first = (d.offset || 0) + 1;
+  const which = d.matched > n ? `Items ${first} to ${first + n - 1} of ${d.matched} that match are here, in the order warnings, anomalies, routine items. ` : "";
+  if (!on) return `${which}${n === 1 ? "The item has" : `None of the ${n} items has`} ${n === 1 ? "no" : "a"} place, so nothing is on the map and ${n === 1 ? "it is" : "they are"} listed below it.`;
+  return `${which}${on === n ? (n === 1 ? "The item is" : `All ${n} items are`) : `${on} of ${count(n, "item")} ${on === 1 ? "is" : "are"}`} on the map.`
+    + (on < n ? ` ${n - on === 1 ? "One has" : `${n - on} have`} no place and ${n - on === 1 ? "is" : "are"} listed below it.` : "");
+}
+
+// The searches' own notes are written for the assistant, so the same facts are put here for the person looking.
+function leftOut(d) {
+  const out = [];
+  if (d.expired_left_out) out.push(`${count(d.expired_left_out, "matching item has", "matching items have")} expired and ${d.expired_left_out === 1 ? "is" : "are"} left out.`);
+  if (d.near_country) out.push(`${count(d.near_country, "match names", "matches name")} no country and ${d.near_country === 1 ? "is" : "are"} here for lying within 200 km of it. That says nothing about whose waters or whose action it was.`);
+  if (d.no_country_left_out) out.push(`${count(d.no_country_left_out, "more item fits", "more items fit")} the other filters but ${d.no_country_left_out === 1 ? "names" : "name"} no country, so this search cannot say whether they concern it.`);
+  if (d.gps_note) out.push(d.gps_note);
+  return out;
+}
+
+const words = (v) => (Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${k} ${x}`).join(", ") : String(v));
+const asked = (a) => Object.entries(a || {}).filter(([k, v]) => v !== null && v !== undefined && !["detail", "limit", "offset"].includes(k))
+  .map(([k, v]) => `${k.replace(/_/g, " ")} ${words(v)}`).join("; ");
+
+// The part of the map to show, {x, y, w, h} in map units, for a frame of this shape (width over height).
+function worldView(aspect) {
+  const w = Math.max(360, 142 * aspect) * UNITS, h = w / aspect;
+  return { x: -w / 2, y: -13 * UNITS - h / 2, w, h };
+}
+function fitView(points, aspect) {
+  if (!points.length) return worldView(aspect);
+  const xs = points.map((p) => p[0] * UNITS), ys = points.map((p) => -p[1] * UNITS);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const w = Math.max((x1 - x0) * 1.25, (y1 - y0) * 1.35 * aspect, 24 * UNITS);
+  const world = worldView(aspect);
+  if (w >= world.w * 0.8) return world;
+  return { x: (x0 + x1 - w) / 2, y: (y0 + y1 - w / aspect) / 2, w, h: w / aspect };
+}
+function zoomView(v, by) {
+  const w = Math.min(Math.max(v.w * by, 4 * UNITS), 500 * UNITS), h = w * v.h / v.w;
+  return { x: v.x + (v.w - w) / 2, y: v.y + (v.h - h) / 2, w, h };
+}
+
+// --- the page --------------------------------------------------------------------------------------------------------
+
+const state = { d: null, args: null, view: null, theme: null, zone: undefined, utc: false, locale: undefined, on: null, openLinks: false };
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.setAttribute("class", cls);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function svg(tag, attrs) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+const fill = (id, nodes) => $(id).replaceChildren(...nodes);
+const show = (id, on) => { $(id).hidden = !on; };
+const nameOf = (p) => (PROGRAMS[p] ? PROGRAMS[p][0] : String(p));
+const old = (r) => Boolean(r.stale || r.expired);
+
+function mark(program, isOld) {
+  const p = PROGRAMS[program];
+  const dark = state.theme === "dark";
+  const [fillWith, line] = isOld ? [STALE, dark ? "#E9EDF2" : "#34404F"]
+    : p ? [p[1], p[dark ? 3 : 2]] : dark ? ["#E9EDF2", "#0C1015"] : ["#34404F", "#FFFFFF"];
+  return svg("path", { d: SHAPES[program] || OTHER_SHAPE, fill: fillWith, stroke: line, "stroke-width": 1.4,
+    "stroke-linejoin": "round", ...(isOld ? { "stroke-dasharray": "2.2 1.6" } : {}) });
+}
+function symbol(program, isOld) {
+  const s = svg("svg", { class: "sym", viewBox: "-9 -9 18 18", "aria-hidden": "true" });
+  s.append(mark(program, isOld));
+  return s;
+}
+
+const dateOf = (r) => when(r.data_as_of, r.data_as_of_precision, state.utc ? "UTC" : state.zone, state.locale);
+
+function row(r) {
+  const li = el("li"), box = el("div");
+  li.append(symbol(r.program, old(r)), box);
+  const url = safeUrl(r.link);
+  if (url) {
+    const a = el("a", "t", r.title);
+    a.setAttribute("href", url);
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener noreferrer");
+    a.addEventListener("click", (e) => openLink(e, url, box));
+    box.append(a);
+  } else box.append(el("span", "t", r.title));
+  const facts = [nameOf(r.program), ...(r.kind && r.kind !== "observation" ? [r.kind] : []), r.tier, `data of ${dateOf(r)}`,
+    ...(url && r.link_is ? ["the link is to the program's site"] : [])];
+  const meta = el("div", "mut", facts.filter(Boolean).join(" · "));
+  for (const w of ["stale", "expired"]) if (r[w]) meta.append(" · ", el("span", "old", w));
+  box.append(meta);
+  return li;
+}
+
+function openLink(e, url, box) {
+  const tell = () => box.append(el("div", "mut", `If the page did not open, its address is ${url}`));
+  if (!state.openLinks) { tell(); return; } // the browser may still follow the link itself
+  e.preventDefault();
+  request("ui/open-link", { url }).then((r) => { if (r && r.isError) tell(); }, tell);
+}
+
+function pick(group) {
+  state.on = group;
+  const ul = el("ul", "rows");
+  ul.append(...group.map(row));
+  fill("picked", group.length > 1 ? [el("h2", "", `${group.length} items at this point`), ul] : [ul]);
+  drawPoints();
+}
+
+let scale = 1; // map units in a pixel
+function draw() {
+  const W = $("map").getBoundingClientRect().width || 600;
+  const H = Math.round(Math.min(Math.max(W / 2.3, 220), 420));
+  if (!state.view) state.view = fitView(state.d.items.filter(hasPoint).map((r) => r.point), W / H);
+  const v = state.view, h = v.w * H / W; // the frame changed shape: keep the middle and the width
+  Object.assign(v, { y: v.y + (v.h - h) / 2, h });
+  scale = v.w / W;
+  $("map").setAttribute("height", H);
+  $("map").setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+  for (const g of $("pts").children) g.setAttribute("transform", g.getAttribute("data-at") + ` scale(${scale})`);
+}
+
+function drawPoints() {
+  const had = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-at");
+  const groups = byPoint(state.d.items).reverse(); // the first in the order is drawn last, on top
+  let focus = null;
+  fill("pts", groups.map((group) => {
+    const at = `translate(${group[0].point[0] * UNITS} ${-group[0].point[1] * UNITS})`;
+    const one = group.every((r) => r.program === group[0].program) ? group[0].program : "";
+    const on = state.on && state.on[0].id === group[0].id;
+    const says = group.length > 1 ? `${group.length} items at this point: ${[...new Set(group.map((r) => nameOf(r.program)))].join(", ")}`
+      : `${nameOf(one)}: ${group[0].title}. Data of ${dateOf(group[0])}${group[0].stale ? ", stale" : ""}${group[0].expired ? ", expired" : ""}`;
+    const g = svg("g", { class: on ? "pt on" : "pt", tabindex: "0", role: "button", "aria-label": says, "data-at": at, transform: `${at} scale(${scale})` });
+    const tip = svg("title", {});
+    tip.textContent = says;
+    g.append(tip, svg("circle", { class: "hit", r: 12 }), mark(one, group.every(old)));
+    if (group.length > 1) {
+      const t = svg("text", { class: "n", x: 7, y: -4 });
+      t.textContent = String(group.length);
+      g.append(t);
+    }
+    g.addEventListener("click", () => { if (!drag.moved) pick(group); });
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(group); } });
+    if (had === at) focus = g;
+    return g;
+  }));
+  if (focus) focus.focus();
+}
+
+function render() {
+  const d = state.d;
+  if (!d) return;
+  const placed = d.items.filter(hasPoint), none = d.items.filter((r) => !hasPoint(r));
+  const zone = state.utc ? "UTC" : state.zone;
+  $("say").textContent = `${headline(d, placed.length)} COP built this data on ${when(d.as_of, null, zone, state.locale)}.`;
+  show("all", true);
+  const programs = [...new Set(d.items.map((r) => r.program))].sort();
+  const key = programs.map((p) => {
+    const li = el("li");
+    li.append(symbol(p, false), `${nameOf(p)} (${d.items.filter((r) => r.program === p).length})`);
+    return li;
+  });
+  const extra = (text, p, isOld) => { const li = el("li"); li.append(symbol(p, isOld), text); key.push(li); };
+  if (d.items.some(old)) extra("Grey and dashed: stale or expired", "noisefloor", true);
+  if (byPoint(d.items).some((g) => g.some((r) => r.program !== g[0].program))) extra("Several programs at one point", "", false);
+  fill("key", key);
+  show("about", placed.length > 0);
+  $("placed-h").textContent = `List of the ${count(placed.length, "item")} on the map`;
+  fill("placed", placed.map(row));
+  show("placed-box", placed.length > 0);
+  $("noplace-h").textContent = `${count(none.length, "item")} with no place`;
+  fill("noplace", none.map(row));
+  show("noplace-box", none.length > 0);
+  const other = d.newest_expired ? [d.newest_expired] : d.closest || [];
+  $("other-h").textContent = d.newest_expired ? "The newest item that did match has expired" : "Items with some of the words";
+  fill("other", other.map(row));
+  show("other-box", other.length > 0);
+  const notes = [...leftOut(d), ...Object.entries(d.how_to_read || {}).map(([k, v]) => `${nameOf(k.split(":")[0])}: ${v}`),
+    ...(d.data_gaps || []).map((g) => g.note || `${nameOf(g.domain)}: ${g.state}`),
+    "Stale means that COP's copy is older than the program's own limit. An anomaly is unusual against that program's own baseline, and it is not a warning."];
+  fill("notes", notes.map((t) => el("p", "mut", t)));
+  fill("credit", (d.attribution || []).map((t) => el("p", "mut", t)));
+  $("zone").textContent = state.utc ? "Show times in my time zone" : "Show times in UTC";
+  if (state.on) pick(state.on); else drawPoints();
+  draw();
+}
+
+function result(r) {
+  let d = r && r.structuredContent;
+  const text = ((r && r.content) || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+  if (!d && !(r && r.isError)) try { d = JSON.parse(text); } catch { /* said below */ }
+  if (!d || !Array.isArray(d.items)) {
+    show("all", false);
+    $("say").textContent = text || "The search gave no result to draw.";
+    return;
+  }
+  Object.assign(state, { d, view: null, on: null });
+  fill("picked", []);
+  render();
+}
+
+function context(c) {
+  if (!c) return;
+  if (c.theme === "light" || c.theme === "dark") setTheme(c.theme);
+  if (c.timeZone) state.zone = c.timeZone;
+  if (c.locale) state.locale = c.locale;
+  render();
+}
+function setTheme(t) {
+  state.theme = t;
+  document.documentElement.setAttribute("data-theme", t);
+}
+
+// --- the assistant's side: JSON-RPC over postMessage -------------------------------------------------------------------
+
+const waiting = new Map();
+let lastId = 0;
+const post = (m) => window.parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+const notify = (method, params = {}) => post({ method, params });
+function request(method, params) {
+  const id = ++lastId;
+  post({ id, method, params });
+  return new Promise((ok, no) => waiting.set(id, [ok, no]));
+}
+
+function onMessage(e) {
+  const m = e.data;
+  if (e.source !== window.parent || !m || m.jsonrpc !== "2.0") return;
+  if (!m.method) {
+    const w = waiting.get(m.id);
+    waiting.delete(m.id);
+    if (w) m.error ? w[1](m.error) : w[0](m.result);
+    return;
+  }
+  const p = m.params || {};
+  if (m.method === "ui/notifications/tool-result") result(p);
+  else if (m.method === "ui/notifications/tool-input") {
+    const a = asked(p.arguments);
+    $("asked").textContent = `Filters: ${a}`;
+    show("asked", Boolean(a));
+  } else if (m.method === "ui/notifications/tool-cancelled") $("say").textContent = "The search was stopped before it gave a result.";
+  else if (m.method === "ui/notifications/host-context-changed") context(p);
+  if (m.id === undefined) return;
+  if (m.method === "ui/resource-teardown" || m.method === "ping") post({ id: m.id, result: {} });
+  else post({ id: m.id, error: { code: -32601, message: "This view has no such method." } });
+}
+
+let sent = "";
+function size() {
+  const s = { width: window.innerWidth, height: Math.ceil(document.body.getBoundingClientRect().height) + 2 }; // 2 more, or rounding brings a scroll bar that narrows the page
+  if (JSON.stringify(s) === sent) return;
+  sent = JSON.stringify(s);
+  notify("ui/notifications/size-changed", s);
+}
+
+const drag = { from: null, moved: false };
+function start() {
+  ["land", "land2", "borders"].forEach((id, i) => $(id).setAttribute("d", LAND[i]));
+  const dark = window.matchMedia("(prefers-color-scheme: dark)");
+  setTheme(dark.matches ? "dark" : "light");
+  const move = (f) => () => { if (state.d) { state.view = f(state.view); draw(); } };
+  $("in").addEventListener("click", move((v) => zoomView(v, 1 / 1.6)));
+  $("out").addEventListener("click", move((v) => zoomView(v, 1.6)));
+  $("fit").addEventListener("click", move(() => null));
+  $("world").addEventListener("click", move((v) => worldView(v.w / v.h)));
+  $("zone").addEventListener("click", () => { state.utc = !state.utc; render(); });
+  const map = $("map");
+  map.addEventListener("pointerdown", (e) => { drag.from = [e.clientX, e.clientY]; drag.moved = false; });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag.from || !state.view) return;
+    const dx = e.clientX - drag.from[0], dy = e.clientY - drag.from[1];
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    Object.assign(drag, { moved: true, from: [e.clientX, e.clientY] });
+    state.view.x -= dx * scale;
+    state.view.y -= dy * scale;
+    draw();
+  });
+  for (const up of ["pointerup", "pointercancel"]) window.addEventListener(up, () => { drag.from = null; });
+  window.addEventListener("message", onMessage);
+  new ResizeObserver(() => { if (state.d) draw(); size(); }).observe(document.body);
+  request("ui/initialize", { appInfo: { name: "cop-map", title: "COP map", version: "1.0.0" }, appCapabilities: { availableDisplayModes: ["inline"] },
+    protocolVersion: "2026-01-26" }).then((r) => {
+    state.openLinks = Boolean(r && r.hostCapabilities && r.hostCapabilities.openLinks);
+    context(r && r.hostContext);
+    notify("ui/notifications/initialized");
+    size();
+  }, () => {});
+}
+start();
+</script>
+</body>
+</html>

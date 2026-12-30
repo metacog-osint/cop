@@ -4,6 +4,20 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.5.0, 30 December 2026
+
+- **`show_map` draws a search on a map inside the chat.** It takes the filters of `search_items` and lists 25 items by
+  default and 100 at most. An assistant that supports MCP Apps shows them on a world map, with a shape and a colour for
+  each program. A mark opens to the item's date, its stale or expired mark and its link. Items at one point share a mark
+  with a count, and items with no place are listed under the map and counted. `matched_with_place` counts the matches that
+  have a point, whether or not they are listed. `search_items` gives what it gave before and draws nothing.
+- **The same call answers in an assistant that shows no map.** The result holds every item listed, in the same rows as
+  `search_items`, and its note says that a map may not have been shown.
+- **The page loads nothing from outside.** It is the resource `ui://cop/map.html`, one document with its own script, style
+  and land outline, and its content policy names no domain. It shows an item's words only as text and opens only `http` and
+  `https` links, through the assistant.
+- The instructions name `show_map` for a person who asks for a map.
+
 ## 0.4.0, 29 December 2026
 
 - **`claim_evidence` gives what bears on a claim.** It takes a claim as a sentence, with an optional country and dates. It

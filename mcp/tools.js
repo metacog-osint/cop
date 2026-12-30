@@ -459,7 +459,8 @@ export function distanceKm(row, lat, lon) {
   return null;
 }
 
-export function searchItems(index, args, now) {
+// opts is for show_map (mcp/map.js), which may list more and counts the matches that have a point.
+export function searchItems(index, args, now, opts = {}) {
   const a = args || {};
   const known = Object.keys(index.programs);
   const programs = a.program == null ? null : [].concat(a.program);
@@ -474,7 +475,7 @@ export function searchItems(index, args, now) {
   const since = a.since ? Date.parse(a.since) : null;
   if (a.since && !Number.isFinite(since)) throw new ToolError(`since must be an ISO 8601 time, got "${a.since}".`);
   const near = a.near || null;
-  const limit = Math.min(Math.max(1, a.limit ?? LIMIT_DEFAULT), LIMIT_MAX);
+  const limit = Math.min(Math.max(1, a.limit ?? opts.limit ?? LIMIT_DEFAULT), opts.max ?? LIMIT_MAX);
   const offset = Math.max(0, Math.floor(a.offset ?? 0));
   const includeExpired = Boolean(a.include_expired);
   const tagWants = tagFilters(index, a);
@@ -561,6 +562,7 @@ export function searchItems(index, args, now) {
   return {
     ...busEnvelope(index, now),
     matched: hits.length,
+    ...(opts.countPlaced ? { matched_with_place: hits.filter((h) => h[4][C.point]).length } : {}),
     returned: page.length,
     ...(expiredOut
       ? { expired_left_out: expiredOut, expired_note: `${expiredOut} matching ${expiredOut === 1 ? "item is" : "items are"} past valid_until and left out; pass include_expired true to list ${expiredOut === 1 ? "it" : "them"} (each row says expired).` }

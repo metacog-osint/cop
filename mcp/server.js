@@ -1,5 +1,5 @@
-// COP's MCP server: eighteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
-// prompts and four resources (mcp/guide.js), served by
+// COP's MCP server: nineteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
+// prompts, four resources (mcp/guide.js) and the page show_map draws (mcp/map.js), served by
 // functions/mcp.js at https://cop.theintelligence.company/mcp.
 //
 // Built on the official MCP TypeScript SDK v2 (@modelcontextprotocol/server). Its createMcpHandler serves
@@ -16,9 +16,10 @@ import { OUTPUT } from "./schemas.js";
 import { countrySummary } from "./summary.js";
 import { claimEvidence, withPublishers } from "./claim.js";
 import { recordKit } from "./record.js";
+import { MAP_LIMIT, MAP_MAX, MAP_TOOL_META, MAP_URI, mapResource, showMap } from "./map.js";
 import { STATUS_ID, countryDocument, countryOf, itemDoc, searchDocs, statusDocument } from "./docs.js";
 
-export const VERSION = "0.4.0"; // each version's changes are in mcp/CHANGELOG.md
+export const VERSION = "0.5.0"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
 export const ICONS = [ // the same two files as in server.json
   { src: `${SITE}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
@@ -35,6 +36,7 @@ export const INSTRUCTIONS = `COP is The Intelligence Company's common operationa
 Which tool:
 - One country, every layer at once: country_summary.
 - Anything about a topic or a place: search_items (country, near, program or text), then get_item for the sources.
+- When the person asks for a map: show_map, with search_items's filters.
 - A claim to check: claim_evidence, which gives what bears on it and never a verdict.
 - What is changing in a place: direction, then history for the days before.
 - An internet or US power outage: outage_triage. The Strait of Hormuz: three_signal, and search_items for UKMTO's reports.
@@ -149,6 +151,10 @@ const SearchInput = z.object({
   detail: Detail,
 });
 
+const { group_by: _groupBy, ...MapFilters } = SearchInput.shape;
+const MapInput = z.object({ ...MapFilters,
+  limit: z.number().int().min(1).max(MAP_MAX).optional().describe(`Items to put on the map or list under it, default ${MAP_LIMIT}.`) });
+
 const GetItemInput = z.object({ id: z.string().min(1).max(200).describe("An item id from search_items or top_picks."), detail: Detail });
 
 const CountryInput = z.object({
@@ -259,6 +265,7 @@ export const NEEDS = {
   forecast_record: () => ({ verdict: ["forecasts", "scores"] }),
   check_forecasts: () => ({ verdict: ["forecasts", "scores"] }),
   claim_evidence: () => ({ programs: null }),
+  show_map: (a) => NEEDS.search_items(a),
   upcoming_events: (a) => ({ programs: a.origin ? [a.origin] : ["orbit", "launch"], files: ["events"],
     verdict: ["calendar"] }),
   three_signal: JOIN_NEEDS["three-signal"],
@@ -290,10 +297,10 @@ export function buildServer(data, clock = Date.now) {
     },
   );
 
-  const tool = (name, title, description, inputSchema, run) =>
+  const tool = (name, title, description, inputSchema, run, meta) =>
     server.registerTool(
       name,
-      { title, description, inputSchema, outputSchema: OUTPUT[name], annotations: { title, ...READ_ONLY } },
+      { title, description, inputSchema, outputSchema: OUTPUT[name], annotations: { title, ...READ_ONLY }, ...(meta ? { _meta: meta } : {}) },
       async (args) => {
         try {
           const a = args || {};
@@ -526,6 +533,18 @@ export function buildServer(data, clock = Date.now) {
     CheckInput,
     async (a, now) => recordKit(await data.verdict(), a, now),
   );
+  tool(
+    "show_map",
+    "Show on a map",
+    "Draws COP's current items on a world map inside the chat, in an assistant that supports MCP Apps. Use it when the " +
+      "person asks to see something on a map; search_items finds the same items without one and takes the same filters. " +
+      "Each mark shows its program by shape and colour, and opens to the item's date, stale or expired mark and link. " +
+      "Items at one point share a mark with a count, and items with no place are listed under the map. The result " +
+      "lists every item drawn, so it also answers in an assistant that shows no map.",
+    MapInput,
+    async (a, now) => showMap(await data.index(), a, now),
+    MAP_TOOL_META,
+  );
 
   // Prompts: named research recipes (mcp/guide.js), listed in a fixed order.
   for (const p of PROMPTS) {
@@ -537,6 +556,8 @@ export function buildServer(data, clock = Date.now) {
     server.registerResource(r.name, r.uri, { title: r.title, description: r.description, mimeType: r.mimeType },
       async (uri) => ({ contents: [{ uri: uri.href, mimeType: r.mimeType, text: r.text() }] }));
   }
+  // The page show_map draws, for hosts of MCP Apps. The same for every call: it holds no data.
+  server.registerResource("map_view", MAP_URI, mapResource.config, async (uri) => mapResource.read(uri.href));
   server.registerResource(
     "source_health",
     "cop://status/source-health",
@@ -571,7 +592,7 @@ const HELP = `This is COP's MCP server, for AI agents (Model Context Protocol, S
 Add it to an MCP client with this address: ${SITE}/mcp
 Claude Code: claude mcp add --transport http cop ${SITE}/mcp
 
-Eighteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
+Nineteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
 Access is keyless: no API key, account, OAuth or sign-in, for the MCP server and for the JSON files behind it.
 The JSON files are described for other clients in OpenAPI: ${SITE}/openapi.json
 How to connect, example questions and the evaluation: ${SITE}/assistant.html

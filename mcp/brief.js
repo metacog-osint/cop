@@ -270,4 +270,5 @@ export const BRIEF = {
       attribution: credits(out.attribution) };
   },
 };
+BRIEF.show_map = BRIEF.search_items; // the page draws from the same rows
 BRIEF.named_join = (out, a) => (a.id === "three-signal" ? BRIEF.three_signal : BRIEF.outage_triage)(out, a);
