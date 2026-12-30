@@ -415,7 +415,11 @@
       <li><strong>Scored by Verdict.</strong> Once a lane's horizon has passed (14 days for an outage), Verdict counts
         each item as confirmed by the lane's named second source, withdrawn by its own source, or left unconfirmed.
         Until then the record shows how many were flagged, how the lane's tool read them when they were logged (a
-        reading, such as triage's single-source dip, is not an outcome), and "none scored yet".</li>
+        reading, such as triage's single-source dip, is not an outcome), and "none scored yet". After that, the line
+        repeats Verdict's own counts and gives their date.</li>
+      <li><strong>Direction words.</strong> COP locks a word for every place each Monday. Verdict scores only the words
+        that say concern moved, by checking a week later whether the change was still there. The other words claim no
+        change, so they are never scored, and the two totals differ.</li>
       <li><strong>Counts only.</strong> No rate or skill figure before 30 independently scored items, and the pick
         order does not change. A change of method starts a new count; counts from two methods are never added.</li>
       <li><strong>Replay is labelled.</strong> Outage triage also shows how it read Access Now's documented 2025
