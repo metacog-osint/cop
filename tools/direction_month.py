@@ -188,6 +188,7 @@ FOOT = """  <p class="credits">From the direction log (<a href="../data/directio
 </main>
 <script src="../shared/tic-time.js"></script>
 <script src="../brief.js"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "b57ed2949a6842e5a45837b0b6f8aef2", "spa": false}'></script>
 </body>
 </html>
 """
