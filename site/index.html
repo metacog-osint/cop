@@ -39,7 +39,6 @@
     <span class="brand-sub">The Intelligence Company</span>
   </a>
   <p class="bar-times" id="bar-times" aria-live="polite">Loading today's picture…</p>
-  <p class="bar-swx" data-tic-swx hidden></p>
   <nav class="bar-nav" aria-label="Site">
     <a href="brief/">Daily brief</a>
     <a href="place.html">Places</a>
@@ -58,6 +57,9 @@
   <aside class="panel sheet-half" id="panel" aria-label="Today's findings" tabindex="-1">
     <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Show more of the panel" aria-controls="panel"><span aria-hidden="true"></span></button>
     <div class="panel-scroll">
+      <p class="lede what">COP, the common operational picture, shows the latest findings from every Intelligence Company
+        program on one map. Each source is credited, and every measurement is kept apart from judgment.</p>
+      <p class="note" id="pin-note" hidden></p>
       <details class="filters" id="filters">
         <summary>Filters<span class="filters-on" id="filters-on"></span></summary>
         <div class="controls">
@@ -78,7 +80,11 @@
 
       <section class="today" aria-labelledby="today-h">
         <h1 id="today-h">Today</h1>
-        <div class="hrow swx" id="swx" role="group" aria-label="Space weather" hidden></div>
+        <details class="swx-fold" id="swx-fold" hidden>
+          <summary id="swx-sum">Space weather</summary>
+          <p class="swx-line" data-tic-swx hidden></p>
+          <div class="hrow swx" id="swx" role="group" aria-label="Space weather" hidden></div>
+        </details>
         <div id="direction-sec" hidden>
           <h2 id="direction-h" title="Direction of concern">Where concern is moving</h2>
           <p class="note">Each name opens its <a href="place.html">place page</a>: every layer there now, and over

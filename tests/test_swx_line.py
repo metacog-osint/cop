@@ -22,7 +22,10 @@ class SwxLine(unittest.TestCase):
         self.assertIn('href="shared/tic-swx.css"', html)
         self.assertLess(html.index('src="shared/tic-time.js"'), html.index('src="shared/tic-swx.js"'))
         bar = html.split('<header class="bar">')[1].split("</header>")[0]
-        self.assertIn("data-tic-swx", bar, "in the header strip")
+        self.assertNotIn("data-tic-swx", bar, "the header strip keeps its width for the build time")
+        fold = html.split('id="swx-fold"')[1].split("</details>")[0]
+        self.assertIn("data-tic-swx", fold, "in the panel's own space weather row")
+        self.assertIn('id="swx"', fold)
 
     def test_csp_allows_noisefloor_for_the_main_page_only(self):
         headers = (SITE / "_headers").read_text(encoding="utf-8")
