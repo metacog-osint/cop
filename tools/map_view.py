@@ -27,9 +27,11 @@ REGISTRY = ROOT / "doctrine" / "kit" / "vocab" / "programs.json"
 STEP = 0.5        # degrees; the page's UNITS is 1 / STEP
 SMALL = 0.75      # square degrees; a smaller ring is dropped unless it is its country's largest
 
-# The kit's outline of Russia is in three pieces, cut along these parallels where Crimea was taken out. Each cut also
-# joins the piece's west and east by a line across Asia, so it is filled but never drawn as a border.
+# Up to kit 0.6.45 the outline of Russia is in pieces, cut along these parallels where Crimea was taken out. Each cut
+# also joins a piece's west and east by a line across Asia, so it is filled but never drawn as a border. Without such a
+# join nothing is left out, so a corrected outline needs no change here.
 CUTS = {"RU": (44.5, 46.5)}
+JOIN = 15         # degrees: a longer edge along a cut is a join
 
 
 def ring_area(ring):
@@ -58,6 +60,8 @@ def land_paths():
     for f in snapshot.world_shapes(STEP)["features"]:
         cuts = {-round(y / STEP) for y in CUTS.get(f["properties"]["cc"], ())}
         rings = sorted((r for poly in f["geometry"]["coordinates"] for r in poly), key=ring_area, reverse=True)
+        if not any(-round(a[1] / STEP) in cuts and a[1] == b[1] and abs(a[0] - b[0]) > JOIN for r in rings for a, b in zip(r, r[1:])):
+            cuts = set()
         for i, ring in enumerate(rings):
             if i and ring_area(ring) < SMALL:
                 continue

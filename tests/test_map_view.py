@@ -39,8 +39,8 @@ class MapView(unittest.TestCase):
         self.assertLess(len(path + lines), 70000)
         # A browser stops at the first thing it cannot read and draws nothing after it, so the whole path must parse.
         self.assertRegex(path, r"^(M-?\d+[ -]\d+l(-?\d+[ -]\d+)([ -]\d+[ -]\d+)+z)+$")
-        self.assertRegex(lines, r"^(M-?\d+[ -]\d+l(-?\d+[ -]\d+)([ -]\d+[ -]\d+)*)+$")
-        self.assertTrue(filled, "Russia's pieces")
+        self.assertEqual(bool(filled), bool(lines))
+        self.assertRegex(lines, r"^(M-?\d+[ -]\d+l(-?\d+[ -]\d+)([ -]\d+[ -]\d+)*)*$")
         for step in re.findall(r"[l ]?(-?\d+) ?-?\d+", re.sub(r"M-?\d+ ?-?\d+", "", lines)):
             self.assertLess(abs(int(step)), 30, "no border runs straight across Asia")
         starts = [tuple(map(int, m)) for m in re.findall(r"M(-?\d+) ?(-?\d+)l", path)]
