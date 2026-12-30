@@ -28,7 +28,7 @@ export function credits(lines) {
 }
 
 const ROW = ["id", "program", "kind", "tier", "title", "data_as_of", "data_as_of_precision", "level_changed_at", "change", "changed_at", "valid_until", "countries",
-  "near_countries", "subdivisions", "point", "link", "link_is", "us_person_data", "stale", "expired", "distance_km"];
+  "near_countries", "subdivisions", "point", "link", "link_is", "us_person_data", "stale", "expired", "distance_km", "not_drawn"]; // not_drawn: show_map only
 const TAGS = ["pmesii_pt", "ie_aspect", "ascope", "ncf"];
 function row(r, tags = []) {
   const o = lean(pick(r, [...ROW, ...tags]));

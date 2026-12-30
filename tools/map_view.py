@@ -2,9 +2,9 @@
 
 The page has to hold everything it needs, because it may load nothing. This puts three things into it: each program's
 name and colours (config/programs.json and the kit's registry), the grey for stale items, and the land outline. The
-outline is snapshot.world_shapes() (Natural Earth, public domain) on a grid of half a degree, without the points that
+outline is snapshot.world_shapes() (Natural Earth, public domain) on a grid of a quarter of a degree, without the points that
 lie on a straight line and without small islands, except that every country keeps its largest part. A country that is
-smaller than the grid is a triangle half a degree wide.
+smaller than the grid is a triangle a quarter of a degree wide.
 
 python tools/map_view.py --write    writes mcp/map-view.js
 python tools/map_view.py            says whether it is up to date (tests/test_map_view.py fails when it is not)
@@ -24,13 +24,13 @@ SOURCE = ROOT / "mcp" / "map-view.html"
 OUT = ROOT / "mcp" / "map-view.js"
 CONFIG = ROOT / "config" / "programs.json"
 REGISTRY = ROOT / "doctrine" / "kit" / "vocab" / "programs.json"
-STEP = 0.5        # degrees; the page's UNITS is 1 / STEP
+STEP = 0.25       # degrees; the page draws the outline at a scale of 0.5, since its own unit is half a degree
 SMALL = 0.75      # square degrees; a smaller ring is dropped unless it is its country's largest
 
 # Up to kit 0.6.45 the outline of Russia is in pieces, cut along these parallels where Crimea was taken out. Each cut
 # also joins a piece's west and east by a line across Asia, so it is filled but never drawn as a border. Without such a
 # join nothing is left out, so a corrected outline needs no change here.
-CUTS = {"RU": (44.5, 46.5)}
+CUTS = {"RU": (44.25, 46.25)}
 JOIN = 15         # degrees: a longer edge along a cut is a join
 
 
@@ -54,7 +54,7 @@ def path(points, close):
 
 
 def land_paths():
-    """SVG paths in half degrees with y pointing south: (land with its border, land without one, borders alone). The last
+    """SVG paths in quarter degrees with y pointing south: (land with its border, land without one, borders alone). The last
     two are for the rings that CUTS names."""
     whole, filled, lines = [], [], []
     for f in snapshot.world_shapes(STEP)["features"]:

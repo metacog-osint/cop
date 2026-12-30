@@ -57,7 +57,7 @@ summary { cursor: pointer; color: var(--ink); }
 <p id="asked" class="mut" hidden></p>
 <div id="all" hidden>
   <div class="frame">
-    <svg id="map" role="group" aria-label="World map of the items found"><g aria-hidden="true"><path id="land"/><path id="land2"/><path id="borders"/></g><g id="pts"></g></svg>
+    <svg id="map" role="group" aria-label="World map of the items found"><g aria-hidden="true" transform="scale(0.5)"><path id="land"/><path id="land2"/><path id="borders"/></g><g id="pts"></g></svg>
   </div>
   <div class="tools">
     <button id="in" type="button" aria-label="Zoom in">+</button>
@@ -68,10 +68,12 @@ summary { cursor: pointer; color: var(--ink); }
   </div>
   <ul id="key" class="key" aria-label="Programs on this map and in the lists"></ul>
   <div id="picked" aria-live="polite"></div>
-  <p id="about" class="mut">Each mark is at the point its program gives. An item about a whole country or a wide area has one point in
-    the middle, so its mark does not show where something happened. A number counts the items at one point.</p>
+  <p id="about" class="mut">Each mark is at the point its program gives. An item about a whole country or an area has one point in
+    the middle, so its mark does not show where something happened. A number counts the items at one point.
+    The coast is simplified, so a mark at sea can look as if it is on land.</p>
   <details id="placed-box"><summary id="placed-h"></summary><ul id="placed" class="rows"></ul></details>
   <div id="noplace-box"><h2 id="noplace-h"></h2><ul id="noplace" class="rows"></ul></div>
+  <div id="off-box"><h2 id="off-h"></h2><div id="off-why"></div><ul id="off" class="rows"></ul></div>
   <div id="other-box"><h2 id="other-h"></h2><ul id="other" class="rows"></ul></div>
   <details id="notes-box"><summary>How to read these items, and what is missing</summary><div id="notes"></div></details>
   <details id="credit-box"><summary>Sources and licences</summary><div id="credit"></div></details>
@@ -80,7 +82,7 @@ summary { cursor: pointer; color: var(--ink); }
 "use strict";
 const PROGRAMS = __PROGRAMS__; // id: [name, fill, outline on light, outline on dark], from config/programs.json
 const STALE = "__STALE__";
-const LAND = __LAND__; // land with borders, land without, borders alone: half degrees, x east and y south
+const LAND = __LAND__; // land with borders, land without, borders alone: quarter degrees, x east and y south
 // One shape for each program, since fourteen colours cannot be told apart by colour alone.
 const SHAPES = {
   watchfloor: "M0-6.5 6.5 5.5H-6.5Z",
@@ -125,9 +127,11 @@ function when(iso, precision, zone, locale) {
 const hasPoint = (r) => Array.isArray(r.point) && r.point.length === 2 && r.point.every(Number.isFinite)
   && Math.abs(r.point[0]) <= 180 && Math.abs(r.point[1]) <= 90;
 
+const drawn = (r) => hasPoint(r) && !r.not_drawn;
+
 function byPoint(items) {
   const m = new Map();
-  for (const r of items) if (hasPoint(r)) { const k = r.point.join(); m.has(k) ? m.get(k).push(r) : m.set(k, [r]); }
+  for (const r of items) if (drawn(r)) { const k = r.point.join(); m.has(k) ? m.get(k).push(r) : m.set(k, [r]); }
   return [...m.values()];
 }
 
@@ -138,10 +142,18 @@ function headline(d, on) {
   if (!n) return "No current item matches this search. That is not a finding that nothing happened.";
   const first = (d.offset || 0) + 1;
   const which = d.matched > n ? `Items ${first} to ${first + n - 1} of ${d.matched} that match are here, in the order warnings, anomalies, routine items. ` : "";
-  if (!on) return `${which}${n === 1 ? "The item has" : `None of the ${n} items has`} ${n === 1 ? "no" : "a"} place, so nothing is on the map and ${n === 1 ? "it is" : "they are"} listed below it.`;
-  return `${which}${on === n ? (n === 1 ? "The item is" : `All ${n} items are`) : `${on} of ${count(n, "item")} ${on === 1 ? "is" : "are"}`} on the map.`
-    + (on < n ? ` ${n - on === 1 ? "One has" : `${n - on} have`} no place and ${n - on === 1 ? "is" : "are"} listed below it.` : "");
+  const wide = d.items.filter((r) => r.not_drawn === "wide_area").length, outside = d.items.filter((r) => r.not_drawn === "outside_search").length;
+  const none = n - on - wide - outside;
+  const below = [none && `${none} with no place`, wide && `${wide} over a wide area`, outside && `${outside} with a point outside the circle searched`].filter(Boolean);
+  const list = below.length > 1 ? `${below.slice(0, -1).join(", ")} and ${below.at(-1)}` : below[0];
+  return `${which}${on === n ? (n === 1 ? "The item is" : `All ${n} items are`) : on ? `${on} of ${n} items ${on === 1 ? "is" : "are"}` : "Nothing is"} on the map.`
+    + (list ? ` Listed below it ${n - on === 1 ? "is" : "are"} ${list}.` : "");
 }
+
+const WHY = {
+  wide_area: "An item over an area more than 20 degrees across is not drawn, because a mark in the middle could point to a place that the item is not about.",
+  outside_search: "An item whose point is outside the circle searched is not drawn. It was found because its area reaches into the circle.",
+};
 
 // The searches' own notes are written for the assistant, so the same facts are put here for the person looking.
 function leftOut(d) {
@@ -170,6 +182,12 @@ function fitView(points, aspect) {
   const world = worldView(aspect);
   if (w >= world.w * 0.8) return world;
   return { x: (x0 + x1 - w) / 2, y: (y0 + y1 - w / aspect) / 2, w, h: w / aspect };
+}
+// A search around a point shows the circle searched, whatever lies in it.
+function circleView(c, aspect) {
+  const lat = c.km / 111.2, lon = lat / Math.max(Math.cos(c.lat * Math.PI / 180), 0.05);
+  if (Math.abs(c.lat) + lat > 88 || Math.abs(c.lon) + lon > 180) return worldView(aspect); // it goes over a pole or the map's edge
+  return fitView([[c.lon - lon, c.lat - lat], [c.lon + lon, c.lat + lat]], aspect);
 }
 function zoomView(v, by) {
   const w = Math.min(Math.max(v.w * by, 4 * UNITS), 500 * UNITS), h = w * v.h / v.w;
@@ -251,7 +269,7 @@ let scale = 1; // map units in a pixel
 function draw() {
   const W = $("map").getBoundingClientRect().width || 600;
   const H = Math.round(Math.min(Math.max(W / 2.3, 220), 420));
-  if (!state.view) state.view = fitView(state.d.items.filter(hasPoint).map((r) => r.point), W / H);
+  if (!state.view) state.view = state.d.near ? circleView(state.d.near, W / H) : fitView(state.d.items.filter(drawn).map((r) => r.point), W / H);
   const v = state.view, h = v.w * H / W; // the frame changed shape: keep the middle and the width
   Object.assign(v, { y: v.y + (v.h - h) / 2, h });
   scale = v.w / W;
@@ -290,7 +308,7 @@ function drawPoints() {
 function render() {
   const d = state.d;
   if (!d) return;
-  const placed = d.items.filter(hasPoint), none = d.items.filter((r) => !hasPoint(r));
+  const placed = d.items.filter(drawn), none = d.items.filter((r) => !hasPoint(r)), off = d.items.filter((r) => hasPoint(r) && r.not_drawn);
   const zone = state.utc ? "UTC" : state.zone;
   $("say").textContent = `${headline(d, placed.length)} COP built this data on ${when(d.as_of, null, zone, state.locale)}.`;
   show("all", true);
@@ -311,6 +329,11 @@ function render() {
   $("noplace-h").textContent = `${count(none.length, "item")} with no place`;
   fill("noplace", none.map(row));
   show("noplace-box", none.length > 0);
+  $("off-h").textContent = `${count(off.length, "item")} with a place, but not drawn`;
+  fill("off-why", Object.keys(WHY).filter((k) => off.some((r) => r.not_drawn === k)).map((k) => el("p", "mut", WHY[k])));
+  fill("off", off.map(row));
+  show("off-box", off.length > 0);
+  $("fit").textContent = d.near ? "Fit search area" : "Fit items";
   const other = d.newest_expired ? [d.newest_expired] : d.closest || [];
   $("other-h").textContent = d.newest_expired ? "The newest item that did match has expired" : "Items with some of the words";
   fill("other", other.map(row));

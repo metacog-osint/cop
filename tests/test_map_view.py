@@ -36,16 +36,16 @@ class MapView(unittest.TestCase):
     def test_the_land_outline_stays_small_and_on_the_map(self):
         whole, filled, lines = map_view.land_paths()
         path = whole + filled
-        self.assertLess(len(path + lines), 70000)
+        self.assertLess(len(path + lines), 130000)
         # A browser stops at the first thing it cannot read and draws nothing after it, so the whole path must parse.
         self.assertRegex(path, r"^(M-?\d+[ -]\d+l(-?\d+[ -]\d+)([ -]\d+[ -]\d+)+z)+$")
         self.assertEqual(bool(filled), bool(lines))
         self.assertRegex(lines, r"^(M-?\d+[ -]\d+l(-?\d+[ -]\d+)([ -]\d+[ -]\d+)*)*$")
         for step in re.findall(r"[l ]?(-?\d+) ?-?\d+", re.sub(r"M-?\d+ ?-?\d+", "", lines)):
-            self.assertLess(abs(int(step)), 30, "no border runs straight across Asia")
+            self.assertLess(abs(int(step)), 60, "no border runs straight across Asia")
         starts = [tuple(map(int, m)) for m in re.findall(r"M(-?\d+) ?(-?\d+)l", path)]
         self.assertGreater(len(starts), 240, "every country is there")
-        self.assertTrue(all(abs(x) <= 360 and abs(y) <= 180 for x, y in starts))
+        self.assertTrue(all(abs(x) <= 720 and abs(y) <= 360 for x, y in starts))
 
 
 if __name__ == "__main__":

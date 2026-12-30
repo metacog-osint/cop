@@ -6,7 +6,8 @@ import vm from "node:vm";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { makeHandler } from "./server.js";
 import { MAP_HTML } from "./map-view.js";
-import { MAP_LIMIT, MAP_MAX, MAP_URI, showMap } from "./map.js";
+import { MAP_LIMIT, MAP_MAX, MAP_URI, WIDE_DEGREES, notDrawn, showMap } from "./map.js";
+import { BRIEF } from "./brief.js";
 import { makeData } from "./data.js";
 import * as T from "./tools.js";
 import { NOW, diskAssets, fixtureData, readJson } from "./testkit.js";
@@ -43,11 +44,12 @@ test("show_map finds what search_items finds, and counts what has no place", asy
     { near: { lat: 26.5, lon: 56.2, km: 800 } }, { include_expired: true, kind: "forecast" }];
   for (const f of filters) {
     const [m, s] = [showMap(index, { ...f, limit: 50 }, NOW), T.searchItems(index, { ...f, limit: 50 }, NOW)];
-    assert.deepEqual(m.items, s.items, JSON.stringify(f));
+    assert.deepEqual(m.items.map(({ not_drawn, ...r }) => r), s.items, JSON.stringify(f));
     assert.equal(m.matched, s.matched);
-    assert.equal(m.on_map + m.no_place, m.returned);
-    assert.equal(m.on_map, m.items.filter((r) => r.point).length);
-    assert.ok(m.matched_with_place >= m.on_map && m.matched_with_place <= m.matched);
+    assert.equal(m.on_map + m.not_drawn + m.no_place, m.returned);
+    assert.equal(m.on_map + m.not_drawn, m.items.filter((r) => r.point).length);
+    assert.equal(m.not_drawn, m.items.filter((r) => r.not_drawn).length);
+    assert.ok(m.matched_with_place >= m.on_map + m.not_drawn && m.matched_with_place <= m.matched);
     assert.ok(!("matched_with_place" in s) && !("on_map" in s), "search_items is as it was");
   }
   assert.equal(showMap(index, {}, NOW).returned, MAP_LIMIT);
@@ -65,6 +67,46 @@ test("an assistant with no map still gets the items in words", async () => {
   assert.match(d.note, /not where something happened/);
   assert.equal((await c.callTool({ name: "show_map", arguments: { program: ["nope"] } })).isError, true);
   await c.close();
+});
+
+// The index with items added: one about the whole world, one over a region that reaches into the circle searched from
+// outside it, one inside the circle and one just as wide as the limit.
+const HORMUZ = { lat: 26.5, lon: 56.3, km: 500 };
+function withAreas() {
+  const at = (k) => index.fields.indexOf(k);
+  const like = index.rows.find((r) => r[at("point")] && !(r[at("valid_until")]));
+  const add = (id, bbox, point) => { const r = [...like]; Object.assign(r, { [at("id")]: id, [at("bbox")]: bbox, [at("countries")]: ["IR"],
+    [at("point")]: point || [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2] }); return r; };
+  return { ...index, rows: [...index.rows, add("t:world", [-175, -80, 179, 74]), add("t:reach", [55, 20, 70, 27]),
+    add("t:inside", null, [56.3, 27.2]), add("t:limit", [46.3, 20, 46.3 + WIDE_DEGREES, 33])] };
+}
+const whyOf = (d) => Object.fromEntries(d.items.filter((r) => r.id.startsWith("t:")).map((r) => [r.id, r.not_drawn ?? "drawn"]));
+
+test("an item over a wide area is not drawn, and near a point nor is one whose point is outside the circle", () => {
+  const all = withAreas();
+  const near = showMap(all, { near: HORMUZ, limit: 100 }, NOW);
+  assert.deepEqual(whyOf(near), { "t:world": "wide_area", "t:reach": "outside_search", "t:inside": "drawn", "t:limit": "drawn" });
+  assert.deepEqual(near.near, HORMUZ);
+  for (const r of near.items.filter((x) => x.point && !x.not_drawn)) {
+    assert.ok(T.distanceKm({ point: r.point }, HORMUZ.lat, HORMUZ.lon) <= HORMUZ.km, r.id);
+  }
+  const country = showMap(all, { country: "IR", limit: 100 }, NOW);
+  assert.deepEqual(whyOf(country), { "t:world": "wide_area", "t:reach": "drawn", "t:inside": "drawn", "t:limit": "drawn" });
+  assert.equal(country.near, undefined);
+  for (const d of [near, country]) {
+    assert.equal(d.not_drawn, d.items.filter((r) => r.not_drawn).length);
+    assert.equal(d.on_map + d.not_drawn + d.no_place, d.returned);
+    assert.match(d.note, /wide_area \(the area is more than 20 degrees across\) or outside_search/);
+  }
+  const plainRows = T.searchItems(all, { near: HORMUZ, limit: 50 }, NOW);
+  assert.ok(plainRows.items.every((r) => !("not_drawn" in r)) && !("near" in plainRows), "search_items is as it was");
+  assert.equal(notDrawn({ point: [0, 0], bbox: [0, -11, 1, 11] }, null), "wide_area", "height counts as width does");
+});
+
+test("the text for an assistant with no map keeps the reason", () => {
+  const b = BRIEF.show_map(showMap(withAreas(), { near: HORMUZ, limit: 100 }, NOW), {});
+  assert.equal(b.items.find((r) => r.id === "t:world").not_drawn, "wide_area");
+  assert.ok(!("not_drawn" in b.items.find((r) => r.id === "t:inside")));
 });
 
 // --- the page --------------------------------------------------------------------------------------------------------
@@ -142,7 +184,7 @@ test("items at one point share a mark with a count, and items with no place are 
   assert.match(shared.attrs["aria-label"], /Cordon, Elements/);
   assert.equal(shared.find((n) => n.tag === "text")[0].textContent, "2");
   assert.match(shared.attrs.transform, /^translate\(20 -40\) scale\(/);
-  assert.match(p.ids.say.textContent, /^Items 1 to 5 of 9 that match are here, .* 3 of 5 items are on the map\. 2 have no place and are listed below it\./);
+  assert.match(p.ids.say.textContent, /^Items 1 to 5 of 9 that match are here, .* 3 of 5 items are on the map\. Listed below it are 2 with no place\./);
   assert.equal(p.ids["noplace-h"].textContent, "2 items with no place");
   assert.equal(p.ids.noplace.children.length, 2);
   assert.match(p.ids.noplace.textContent, /Title of e.*stale/);
@@ -198,10 +240,42 @@ test("nothing found, a refusal, a stopped search and a text-only result all say 
 test("a search whose items have no place says that the map is empty", async () => {
   const p = await open();
   await p.host(result([item("a", { point: null }), item("b", { point: null })]));
-  assert.match(p.ids.say.textContent, /^None of the 2 items has a place, so nothing is on the map and they are listed below it\./);
+  assert.match(p.ids.say.textContent, /^Nothing is on the map\. Listed below it are 2 with no place\./);
   await p.host(result([item("a", { point: null })]));
-  assert.match(p.ids.say.textContent, /^The item has no place, so nothing is on the map and it is listed below it\./);
+  assert.match(p.ids.say.textContent, /^Nothing is on the map\. Listed below it is 1 with no place\./);
   assert.equal(p.ids.about.hidden, true);
+});
+
+test("items left off the map are in a group of their own, counted, with the reason", async () => {
+  const p = await open();
+  const wide = item("w", { not_drawn: "wide_area", point: [2, -2.7] }), out = item("o", { not_drawn: "outside_search", point: [52, 22] });
+  const near = { lat: 26.5, lon: 56.3, km: 500 };
+  await p.host(result([item("a", { point: [56, 26] }), wide, out, item("n", { point: null })], { near }));
+  assert.equal(marks(p).length, 1);
+  assert.match(p.ids.say.textContent, /^1 of 4 items is on the map\. Listed below it are 1 with no place, 1 over a wide area and 1 with a point outside the circle searched\./);
+  assert.equal(p.ids["off-h"].textContent, "2 items with a place, but not drawn");
+  assert.match(p.ids.off.textContent, /Title of w.*Title of o/);
+  assert.ok(p.ids["off-why"].textContent.includes(`more than ${WIDE_DEGREES} degrees across`));
+  assert.match(p.ids["off-why"].textContent, /its area reaches into the circle/);
+  assert.equal(p.ids.placed.children.length, 1);
+  assert.equal(p.ids.noplace.children.length, 1);
+  assert.equal(p.ids.fit.textContent, "Fit search area");
+  const v = plain(p.run("state.view")), box = (x) => [x.x, x.x + x.w, x.y, x.y + x.h];
+  const [x0, x1, y0, y1] = box(v);
+  assert.ok(x0 < 2 * 51.2 && x1 > 2 * 61.4 && y0 < -2 * 31 && y1 > -2 * 22 && v.w < 80, "the view is the circle searched");
+  await p.host(result([item("a"), wide]));
+  assert.match(p.ids.say.textContent, /^1 of 2 items is on the map\. Listed below it is 1 over a wide area\./);
+  assert.doesNotMatch(p.ids["off-why"].textContent, /circle/);
+  assert.equal(p.ids.fit.textContent, "Fit items");
+  await p.host(result([item("a")]));
+  assert.equal(p.ids["off-box"].hidden, true);
+});
+
+test("a circle over a pole or the map's edge shows the whole world", async () => {
+  const p = await open();
+  const world = plain(p.run("worldView(2.3)"));
+  assert.deepEqual(plain(p.run("circleView({ lat: 52, lon: 178, km: 500 }, 2.3)")), world);
+  assert.deepEqual(plain(p.run("circleView({ lat: 88, lon: 0, km: 500 }, 2.3)")), world);
 });
 
 test("a wrong point is listed and never drawn, and an unknown program still shows", async () => {
@@ -233,7 +307,8 @@ test("every item of the real results draws or is listed", async () => {
     const d = params.structuredContent;
     assert.equal(p.ids.placed.children.length, d.on_map, JSON.stringify(args));
     assert.equal(p.ids.noplace.children.length, d.no_place);
-    assert.equal(marks(p).length, new Set(d.items.filter((r) => r.point).map((r) => r.point.join())).size);
+    assert.equal(p.ids.off.children.length, d.not_drawn);
+    assert.equal(marks(p).length, new Set(d.items.filter((r) => r.point && !r.not_drawn).map((r) => r.point.join())).size);
     assert.ok(p.ids.credit.children.length >= 1);
   }
   await c.close();

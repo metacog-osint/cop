@@ -49,7 +49,7 @@ test("every tool's results satisfy its published schema, brief and full", async 
     lane_record: [{}, { lane: "blackout-outage-triage" }], history: [{ place: "IR" }, { place: "IR", program: "wake" }],
     named_join: [{ id: "three-signal" }, { id: "outage-triage" }], country_summary: [{ country: "TN" }, { country: "US" }, { country: "TV" }],
     claim_evidence: [{ claim: "The internet went down in Tunisia" }, { claim: "zebra parade downtown" }], check_forecasts: [{}],
-    show_map: [{}, { text: "zebra" }, { country: "US", limit: 100 }],
+    show_map: [{}, { text: "zebra" }, { country: "US", limit: 100 }, { near: { lat: 26.5, lon: 56.3, km: 500 } }],
     search: [{ query: "outage in Tunisia" }, { query: "zebra" }], fetch: [{ id }, { id: "cop:status" }, { id: "cop:country:TN" }],
   };
   assert.deepEqual(Object.keys(CALLS).sort(), tools.map((t) => t.name).sort());
