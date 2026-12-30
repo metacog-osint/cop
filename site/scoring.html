@@ -4,14 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>How COP scores · The Intelligence Company</title>
-<link rel="canonical" href="https://cop.theintelligence.company/scoring.html">
+<link rel="canonical" href="https://cop.theintelligence.company/scoring">
 <meta name="description" content="Every rule COP uses to choose, read and age what it shows: the picks, each program's strength rule, freshness and expiry, the outage check and the four-signal Hormuz check, with every threshold and how often each reading turns up anyway on COP's own archive.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="The Intelligence Company">
 <meta property="og:title" content="How COP scores: every rule and threshold">
 <meta property="og:description" content="The picks, strength rules, freshness and expiry, the outage check and the four-signal Hormuz check, in plain words, with every threshold and base rate. Readings are descriptive, never warnings.">
-<meta property="og:url" content="https://cop.theintelligence.company/scoring.html">
+<meta property="og:url" content="https://cop.theintelligence.company/scoring">
+<meta property="og:image" content="https://cop.theintelligence.company/card-fallback.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="COP&#x27;s name beside a map of the world, with the line: the latest findings from every Intelligence Company program.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142235'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e3a83b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e3a83b'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="shared/tic-time.css">
@@ -40,6 +45,20 @@
     old its data is, with every threshold. The figures marked <span class="live-tag">live</span> are read from the
     picture this page sits beside, so they match the map. Terms are explained in the
     <a href="https://theintelligence.company/glossary/">plain-language glossary</a>.</p>
+
+  <section class="doc-box" id="summary" aria-labelledby="summary-h">
+    <h2 id="summary-h">Summary</h2>
+    <p>COP shows what The Intelligence Company's programs found, and adds four readings of its own. It chooses up to
+      five picks a day, and it gives each area a word for whether concern there is rising or falling. It also checks what
+      else was happening at each internet or power outage, and whether four signals line up around the Strait of Hormuz. Fixed rules produce all four,
+      and this page states them. None is a warning, a forecast or a finding of cause.</p>
+    <p>Two tests show the limits. COP replayed its outage check on internet shutdowns that Access Now documented in 2025,
+      and most of them read "open", so the check <a href="#triage">does not detect shutdowns</a>. A
+      <a href="https://github.com/metacog-osint/tic-doctrine/blob/main/docs/worked-example-bahrain-2026-11-15.md">worked
+      example</a> of the attack on Bahrain of 15 November 2026 found that the check for the Gulf
+      never showed all its signals together that week. Verdict scores COP's direction words, and the <a href="#lanes">counts so far</a> are too
+      few for a rate.</p>
+  </section>
 
   <section class="doc-box" aria-labelledby="voice-h">
     <h2 id="voice-h">What a reading is, and what it is not</h2>
@@ -282,7 +301,7 @@
     <p><strong>How often all four would count.</strong> For each signal, the share of those days on which it would have
       counted (above its own 90th percentile when it fires on more than half of them, present otherwise). The product of
       the four is how often all four would count on one day if they were independent, given as "about once in N days"
-      beside the number of days the archive replay read converged. It is an upper bound: it ignores the 48-hour span
+      (rounded to two figures from 100 days up) beside the number of days the archive replay read converged. It is an upper bound: it ignores the 48-hour span
       and the signals need not be independent. The same figures are shown for a fixed reference period,
       <b>13 Nov to 12 Dec 2026</b> (the first full days after Blackout joined COP), beside the trailing 30 days. The
       reference period is context: what counts is measured on the trailing 30 days.</p>
@@ -301,8 +320,8 @@
       text by rule v1 (rule v0 for reports last published before 24 Dec 2026): struck or harmed is collide; a hijack,
       seizure or illegal boarding with no harm is board; no harm but a change of course is careen; joining an escort is
       conjoin; contact with no harm and no change is intersect; too little said is undetermined. Only collide has a
-      severity; an Attack report coded otherwise counts as no severity. When Wake corrects a code, the correction
-      replaces the old one here. A second action after
+      severity; an Attack report coded otherwise counts as no severity. When Wake corrects a code, or
+      UKMTO changes a report's type, the later version replaces the old one here. A second action after
       the first is kept apart and never changes the outcome. It carries no probability and names no one.
       <a href="data/hormuz-stream.json">hormuz-stream.json</a></p>
   </section>
