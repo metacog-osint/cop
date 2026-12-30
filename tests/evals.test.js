@@ -17,7 +17,7 @@ test("every question has facts, patterns that compile, and a tool the server has
   for (const c of SET.cases) {
     assert.ok(c.question && c.must.length && c.check.length && c.must_not.length && c.kind, c.id);
     for (const p of c.check) assert.doesNotThrow(() => new RegExp(p), c.id);
-    for (const t of c.tools) assert.ok(tools.has(t), `${c.id}: ${t}`);
+    for (const t of [...c.tools, ...(c.only || []), ...(c.only_earlier || [])]) assert.ok(tools.has(t), `${c.id}: ${t}`);
   }
 });
 
@@ -59,7 +59,7 @@ test("published results cover every question, and the README shows them", () => 
   for (const f of readdirSync(here("../evals/mcp/results")).filter((n) => n.endsWith(".json"))) {
     const r = JSON.parse(readFileSync(here(`../evals/mcp/results/${f}`), "utf8"));
     for (const [run, x] of Object.entries(r.runs)) {
-      assert.deepEqual(x.cases.map((c) => c.id), SET.cases.map((c) => c.id), run);
+      assert.deepEqual(x.cases.map((c) => c.id), SET.cases.filter((c) => !c.added || c.added <= r.date).map((c) => c.id), run);
       assert.equal(x.summary.passed, x.cases.filter((c) => passed(c.grade)).length, run);
     }
     assert.ok(readme.includes(report(r).split("\n\n")[0]), `${f}: the table in the README is not the one in the file`);
