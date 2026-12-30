@@ -2,7 +2,9 @@
 
     python tools/direction_log.py --log out/direction-log.jsonl --direction site/data/direction.json --memory out/memory
 
-Rule in force since 21 Nov 2026. Each Monday the first build before 06:00 UTC writes one "call" line per
+Rule 1 ran from 21 Nov 2026 to the calls of 28 Dec 2026. Rule 2, from 4 Jan 2027, leaves out a GPS layer that Noisefloor
+could not read, counts each dated embassy alert, and counts each UKMTO report by its own id. A follow-up is measured by
+the rule of its call. Each Monday the first build before 06:00 UTC writes one "call" line per
 place: the word, each layer's state and the numbers behind its test, read from data through Sunday. Ten days after that
 Monday a "followup" line per place holds the same layers' numbers for that Monday through Sunday. A week whose Monday
 window was missed gets one "missed" line, so a gap shows. Words before the first locked week are never logged.
@@ -30,7 +32,7 @@ import direction as d  # noqa: E402
 import memory as mem_tool  # noqa: E402
 
 SCHEMA = "tic-direction-log/1"
-RULE = "1"                      # a change to any threshold or layer bumps this and starts a new count
+RULE = d.RULE                    # a change to any threshold or layer bumps this and starts a new count
 FIRST_WEEK = "2026-11-23"       # the first Monday locked; nothing earlier is ever a scored call
 LOCK_BEFORE_HOUR = 6            # UTC on the Monday
 FOLLOWUP_AFTER_DAYS = 10        # the Thursday after the follow-up week, which allows the three-day data lag
@@ -98,17 +100,12 @@ def thresholds():
             "level_ratio": d.LEVEL_RATIO}
 
 
-# direction.mark_coverage says where a GPS layer with no event could not see. Rule 1 has always recorded such a layer as
-# quiet, and Verdict counts it by that name, so the log keeps it until a new rule says otherwise.
-LOGGED_AS = {"blind": "quiet", "partly_blind": "quiet"}
-
-
 def call_records(doc, week):
     out = []
     for x in doc["problems"] + doc["areas"]:
         layers = []
         for l in x["layers"]:
-            row = {"layer": l["layer"], "program": l["program"], "state": LOGGED_AS.get(l["state"], l["state"])}
+            row = {"layer": l["layer"], "program": l["program"], "state": l["state"]}
             if l["layer"] in d.CONDITIONS:
                 row["condition"] = True
             elif l.get("test"):
@@ -127,8 +124,8 @@ def call_records(doc, week):
     return out
 
 
-def measure(mem, area, layer, days, shapes):
-    """The layer's numbers for exactly these days, however late the data arrived."""
+def measure(mem, area, layer, days, shapes, rule=RULE):
+    """The layer's numbers for exactly these days, however late the data arrived, counted by the call's own rule."""
     if layer == "interference":
         held = (mem.get("events") or {}).get("noisefloor") or {}
         got = [x for x in days if x in held]
@@ -139,7 +136,7 @@ def measure(mem, area, layer, days, shapes):
         values = [r["v"][x] for x in days if x in (r.get("v") or {})]
         return {"kind": "level", "days_read": len(values), "median": statistics.median(values) if values else None}
     return {"kind": "count", "days_read": len(d._read_days(mem, d.LAYER_PROGRAM[layer], days)),
-            "a": len(d.dated_events(mem, area, layer, set(days)))}
+            "a": len(d.dated_events(mem, area, layer, set(days), rule))}
 
 
 def followup_records(mem, config, calls, week, read_at, corrections=()):
@@ -157,7 +154,7 @@ def followup_records(mem, config, calls, week, read_at, corrections=()):
                         "note": "This place is no longer configured."})
             continue
         tested = [l["layer"] for l in call["layers"] if l.get("test")]
-        layers = [{"layer": x} | measure(mem, area, x, days, shapes) for x in tested
+        layers = [{"layer": x} | measure(mem, area, x, days, shapes, call["rule"]) for x in tested
                   if (call["area"], x) not in left_out]
         rec = {"type": "followup", "schema": SCHEMA, "rule": call["rule"], "week": week, "read_at": read_at,
                "area": call["area"], "window": [days[0], days[-1]], "layers": layers}

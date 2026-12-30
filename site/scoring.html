@@ -119,9 +119,17 @@
         tests would be expected to move by chance alone.</li>
       <li><strong>Ship transits</strong> are a condition, listed and not counted, since PortWatch lags by up to 16 days.</li>
       <li>A layer needs 5 of the last 7 days and 7 of the 14 before it. With less it says it is building a baseline.</li>
-      <li><strong>GPS interference</strong> is measured from the aircraft Noisefloor hears. A place where it had no
-        aircraft data over any country reads <em>Not visible</em>, and the card names each country where it had none or
-        heard few. The word for the place does not change, because it counts only layers that moved.</li>
+      <li><strong>GPS interference</strong> is measured from the aircraft Noisefloor hears. COP reads Noisefloor's
+        coverage of each country on all 21 days. A place says <em>None</em> only where every country was covered on
+        every day. Where Noisefloor could read none of the countries, the layer says <em>Not covered</em> and is left out
+        of the word. Where it could read some of them, or read them on some days, the layer says <em>Partly
+        covered</em> and names the countries.</li>
+      <li><strong>Security notices</strong> count each embassy alert once, on the first day it was dated. The date in an
+        alert's title tells one alert from the next, so an edited alert is not counted again.</li>
+      <li><strong>Attack reports</strong> count each UKMTO report once. UKMTO has given one number to two different
+        reports, and both count.</li>
+      <li><strong>Rule 2.</strong> The coverage, alert and attack report lines above apply to the words that COP locks
+        from 4 January 2027. Words locked before then were read by rule 1, and their record is kept apart.</li>
       <li><strong>The word</strong> counts layers, and never adds their measurements. Rising: two or more up and more up
         than down. Easing: two or more down and more down than up. Mixed: moving both ways. Edging up or down: one
         layer. Steady: none.</li>
