@@ -19,7 +19,7 @@ import { recordKit } from "./record.js";
 import { MAP_LIMIT, MAP_MAX, MAP_TOOL_META, MAP_URI, mapResource, showMap } from "./map.js";
 import { STATUS_ID, countryDocument, countryOf, itemDoc, searchDocs, statusDocument } from "./docs.js";
 
-export const VERSION = "0.5.0"; // each version's changes are in mcp/CHANGELOG.md
+export const VERSION = "0.5.1"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
 export const ICONS = [ // the same two files as in server.json
   { src: `${SITE}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },

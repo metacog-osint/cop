@@ -4,6 +4,13 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.5.1, 30 December 2026
+
+- **`claim_evidence` says when it left matches out.** When every matching item was outside the dates, a forecast or expired,
+  the result said that no current item shares the claim's words, place or subject. It now gives the number of matching items
+  it left out and the reason for each group. The note of each layer does the same, and the layer's `result` is then
+  `matches left out`. `left_out` counted these items correctly before and has not changed.
+
 ## 0.5.0, 30 December 2026
 
 - **`show_map` draws a search on a map inside the chat.** It takes the filters of `search_items` and lists 25 items by

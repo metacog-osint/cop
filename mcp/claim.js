@@ -59,6 +59,11 @@ function outside(o, since, until) {
   return (since !== null && to < since) || (until !== null && from > until);
 }
 
+// Matching items that are not listed, in words: "25 items outside the dates and 2 forecasts".
+const some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+const leftWords = (l) => [...some(l.outside_dates, "item outside the dates", "items outside the dates"), ...some(l.forecasts, "forecast", "forecasts"),
+  ...some(l.expired, "expired item", "expired items")].join(", ").replace(/, ([^,]*)$/, " and $1");
+
 export function claimEvidence(index, args, now) {
   const a = args || {};
   const claim = String(a.claim || "").trim();
@@ -82,8 +87,9 @@ export function claimEvidence(index, args, now) {
   const stateNames = states.map(stateName);
   const need = placed || read.words.length === 1 ? 1 : 2; // one word in common, with no place to share, is chance
   const layers = {};
-  const layer = (p) => (layers[p] ||= { there: 0, matched: 0 });
+  const layer = (p) => (layers[p] ||= { there: 0, matched: 0, undated: 0, left: { forecasts: 0, expired: 0, outside_dates: 0 } });
   const left = { forecasts: 0, expired: 0, outside_dates: 0 };
+  const leave = (p, why) => { left[why] += 1; layer(p).left[why] += 1; };
   const expiredParts = new Set();
   const hits = [];
   for (const r of index.rows) {
@@ -100,13 +106,14 @@ export function claimEvidence(index, args, now) {
     const byWords = has.length >= need;
     const byPlace = placed && about.length > 0;
     const asked = byWords || byPlace || (placed && !read.words.length);
-    if (val(r, "kind") === "forecast") { if (asked) left.forecasts += 1; continue; }
+    if (val(r, "kind") === "forecast") { if (asked) leave(program, "forecasts"); continue; }
     if (C.valid_until !== undefined && isExpired(r[C.valid_until], now)) {
-      if (asked) { left.expired += 1; expiredParts.add(partOf(id)); }
+      if (asked) { leave(program, "expired"); expiredParts.add(partOf(id)); }
       continue;
     }
     if (outside({ data_as_of: r[C.data_as_of], data_as_of_precision: val(r, "data_as_of_precision") }, since, until)) {
-      if (asked) left.outside_dates += 1;
+      if (asked) leave(program, "outside_dates");
+      if (placed) layer(program).undated += 1;
       continue;
     }
     if (placed) layer(program).there += 1;
@@ -132,7 +139,8 @@ export function claimEvidence(index, args, now) {
   const g = index.gps_coverage;
   const board = [...new Set([...watching, ...Object.keys(layers).filter((p) => layers[p].matched)])].sort().map((id) => {
     const p = index.programs[id];
-    const n = layers[id] || { there: 0, matched: 0 };
+    const n = layer(id);
+    const aside = leftWords(n.left);
     if (!p) return { program: id, result: "no data", data: "absent", note: `${id} is not in this snapshot.` };
     const blind = id === "noisefloor" && g ? countries.filter((c) => g.not_covered.includes(c)) : [];
     const thin = id === "noisefloor" && g ? countries.filter((c) => g.thin.includes(c)) : [];
@@ -141,9 +149,12 @@ export function claimEvidence(index, args, now) {
       p.state === "stale" ? "The program was not read fresh at COP's last build: its items are a last good copy, and anything newer is missing." : null,
       blind.length ? `Noisefloor had no aircraft data over ${blind.map(countryName).join(" or ")} on ${g.day}, so interference there would go unseen.` : null,
       thin.length ? `Noisefloor heard few aircraft over ${thin.map(countryName).join(" or ")} on ${g.day}, so interference there can go unseen.` : null,
-      n.matched ? null : placed && !n.there ? "It has no current item for the place, which can also mean that it does not cover it." : "None of its current items share the claim's words.",
+      n.matched ? null
+        : aside ? `It has matches that are not listed: ${aside}.`
+        : placed && !n.there && n.undated ? "Its current items for the place are all outside the dates."
+        : placed && !n.there ? "It has no current item for the place, which can also mean that it does not cover it." : "None of its current items share the claim's words.",
     ].filter(Boolean);
-    return { program: id, name: p.name, measures: WATCHES[id] ?? null, watches_subject: watching.has(id), result: n.matched ? "items listed or counted" : "nothing found",
+    return { program: id, name: p.name, measures: WATCHES[id] ?? null, watches_subject: watching.has(id), result: n.matched ? "items listed or counted" : aside ? "matches left out" : "nothing found",
       matched: n.matched, ...(placed ? { items_for_the_place: n.there } : {}), data, data_as_of: p.data_as_of ?? null, ...(notes.length ? { note: notes.join(" ") } : {}) };
   });
   const rest = Object.keys(index.programs).filter((id) => !board.some((b) => b.program === id)).sort();
@@ -163,12 +174,13 @@ export function claimEvidence(index, args, now) {
     },
     matched: hits.length,
     returned: evidence.length,
-    ...(hits.length ? {} : { none: "No current item shares the claim's words, place or subject. That is no finding that the claim is false." }),
+    ...(hits.length ? {} : { none: (leftWords(left) ? `Nothing is listed, but the claim matches ${leftWords(left)}: see left_out.`
+      : "No current item shares the claim's words, place or subject.") + " That is no finding that the claim is false." }),
     ...(until !== null && until < newest - 2 * DAY
       ? { past_note: "The dates end before this snapshot. COP's snapshot holds what is current now, so an event that ended may have left it: history gives a place day by day." } : {}),
     evidence,
     layers: board,
-    not_compared: { programs: rest, note: "These layers share no word with the claim, and the server's list of subjects does not tie them to it. They can still matter." },
+    not_compared: { programs: rest, note: "No item of these layers is counted in matched, and the server's list of subjects does not tie them to the claim. They can still matter." },
     left_out: { ...left, note: "Matching items not listed: forecasts, because a forecast is no evidence that something happened, items past their valid_until, and items outside the dates." },
     how_to_read: howToRead(evidence),
     more: "get_item gives one item's measurements and sources in full. search_items takes other words.",
