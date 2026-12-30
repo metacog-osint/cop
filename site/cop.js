@@ -885,7 +885,7 @@ function triageItem(row) {
 const DIR_MARK = { rising: "▲", edging_up: "△", mixed: "◆", easing: "▼", edging_down: "▽", steady: "–", building: "…" };
 const DIR_ORDER = ["rising", "edging_up", "mixed", "easing", "edging_down", "steady", "building"];
 const DIR_LAYER = { up: "▲ Up", down: "▼ Down", steady: "– Steady", quiet: "– None", thin: "… Building",
-  blind: "Not visible", partly_blind: "– None seen" };
+  blind: "Not covered", partly_blind: "Partly covered" };
 const dirDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 // Each watched area's name opens its place page (place.html): every layer there now, and over 30 and 90 days.
 const placeLink = (x, cls) => h("a", { class: cls, href: `place.html?area=${encodeURIComponent(x.area)}`, text: x.name });
