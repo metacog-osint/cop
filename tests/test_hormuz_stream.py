@@ -174,4 +174,22 @@ w = doc["weeks"][0]
 assert st["reports"][RID]["outcome"] is None and doc["reports_coded"] == 1
 assert w["outcomes"]["no_encounter"] == 1 and w["outcomes"]["not_coded"] == 0 and w["severity"]["not_coded"] == 0
 
+# UKMTO changed a report from one type to another: the later type counts, and an archived copy read again after it does
+# not undo it. The state stays the same when nothing changed.
+early = snap(report(1, INC, kind="Suspicious Activity"), at="2026-11-11T00:00:00Z")
+later = snap(report(1, INC, kind="Attack"), at="2026-11-12T00:00:00Z")
+st = hs.add(hs.add(hs.new_state(), early), later)
+assert st["reports"][RID]["report_type"] == "Attack" and hs.build(st, NOW)["weeks"][0]["attacks"] == 1
+kept = json.dumps(st, sort_keys=True)
+hs.add(hs.add(st, early), {**later, "generated_at": "2026-11-15T00:00:00Z"})
+assert json.dumps(st, sort_keys=True) == kept
+
+# The comparison median carries the dates of its period.
+wk = transit("2026-11-15")
+wk["properties"]["measures"].update(reference_from="2025-01-22", reference_to="2025-04-22")
+t = hs.build(hs.add(hs.new_state(), snap(wk)), NOW)["weeks"][0]["transits"]
+assert (t["median_year_ago_from"], t["median_year_ago_to"]) == ("2025-01-22", "2025-04-22")
+page = (ROOT / "site" / "cop.js").read_text(encoding="utf-8")
+assert "year-ago median" not in page and "median_year_ago_from" in page
+
 print("test_hormuz_stream: ok")

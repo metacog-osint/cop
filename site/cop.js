@@ -79,7 +79,7 @@ try { triage = await getJSON("data/triage.json"); } catch { triage = null; }
 // The three-signal join (published since 15 Nov 2026), built after triage. The picture stands without it too.
 let threeSignal = null;
 try { threeSignal = await getJSON("data/three-signal.json"); } catch { threeSignal = null; }
-// The Hormuz weekly stream (join 0.2). Without the file the page leaves the section out.
+// The Hormuz weekly stream (join 0.3). Without the file the page leaves the section out.
 let hormuzStream = null;
 try { hormuzStream = await getJSON("data/hormuz-stream.json"); } catch { hormuzStream = null; }
 // Direction of concern (21 Nov 2026), read from COP's memory. The picture stands without it too.
@@ -833,10 +833,14 @@ function renderPanel() {
   }
   if (standing.length) none += ` The map shows ${standing.join(" and ")}.`;
   const ns = picks.map((f) => f.properties.cop_pick);
-  $("pin-note").hidden = !ns.length;
+  $("pick-titles-sec").hidden = !ns.length;
   $("pin-note").replaceChildren(ns.length === 1 ? `Number ${ns[0]} on the map is ` : `Numbers ${ns[0]} to ${ns[ns.length - 1]} on the map are `,
     h("a", { href: "#picks-h", onclick: (e) => { e.preventDefault(); $("picks-h").scrollIntoView({ block: "start" }); } },
-      ns.length === 1 ? "today's pick" : "today's picks"), ".");
+      ns.length === 1 ? "today's pick" : "today's picks"), ":");
+  // The titles alone, above the direction of concern; the full rows with their dates and sources stay under Today's picks.
+  $("pick-titles").replaceChildren(...picks.map((f) => h("li", {}, h("button", { type: "button", class: "pick-line", "data-id": f.properties.id,
+    onclick: () => select(f.properties.id, { fly: true }) },
+    h("span", { class: "num", "aria-hidden": "true" }, String(f.properties.cop_pick)), h("span", { text: f.properties.title })))));
   $("picks").replaceChildren(...picks.map((f) => rowFor(f, "pick")),
     ...(lapsed.length ? [h("li", { class: "empty", text: `Pick${lapsed.length === 1 ? "" : "s"} ${lapsed.join(" and ")} `
       + `${lapsed.length === 1 ? "has" : "have"} passed ${lapsed.length === 1 ? "its" : "their"} valid-until time since this picture was built and `
@@ -1164,7 +1168,7 @@ function renderThreeSignal() {
   const sl = laneById("cop-three-signal");
   $("three-signal-lane").replaceChildren(...(sl ? [laneNote(sl)] : []));
 }
-// The Hormuz weekly stream (join 0.2): transits and UKMTO's Attack reports side by side, never divided, each against
+// The Hormuz weekly stream (join 0.3): transits and UKMTO's Attack reports side by side, never divided, each against
 // its own history. Dates are whole UTC weeks, so they are shown as dates and not moved to the viewer's zone.
 function streamBase(n, base) {
   if (!base || !base.enough) return "history too short";
@@ -1176,12 +1180,18 @@ function streamSeverity(s) {
   if (s.not_coded) coded.push(`not coded yet: ${s.not_coded}`);
   return coded.join(", ") || "none";
 }
+// Wake compares a week with the same weeks a year earlier or, where traffic has stayed at a new level, with the year before
+// it moved, so the dates of the comparison are always named.
+function streamEarlier(t) {
+  const from = t.median_year_ago_from, to = t.median_year_ago_to;
+  return `median ${t.median_year_ago} ${from && to ? `for ${from} to ${to}` : "for an earlier period whose dates are not on file"}`;
+}
 function streamRow(w) {
   const t = w.transits;
   const flags = [!w.record_whole ? "record not whole" : "", w.still_filling ? "may still grow" : ""].filter(Boolean);
   return h("tr", {},
     h("th", { scope: "row" }, `${w.week} to ${w.week_to}`, flags.length ? h("span", { class: "row-meta", text: ` (${flags.join(", ")})` }) : null),
-    h("td", { text: t ? `${t.per_day} a day (90-day median ${t.median_90d}; year-ago median ${t.median_year_ago})` : "no data yet" }),
+    h("td", { text: t ? `${t.per_day} a day (90-day median ${t.median_90d}; ${streamEarlier(t)})` : "no data yet" }),
     h("td", { text: `${w.attacks} (${streamBase(w.attacks, w.attacks_base)})` }),
     h("td", { text: w.share_within_150km === null ? "no Attack reports"
       : `${Math.round(w.share_within_150km * 100)}%, ${w.attacks_within_150km} of ${w.attacks}` }),

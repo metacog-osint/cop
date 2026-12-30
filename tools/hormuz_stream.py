@@ -1,4 +1,4 @@
-"""Hormuz weekly stream (join 0.2): commercial traffic and UKMTO's Attack reports, week by week, side by side.
+"""Hormuz weekly stream (join 0.3): commercial traffic and UKMTO's Attack reports, week by week, side by side.
 
 Each week shows PortWatch's transits through the Strait of Hormuz, UKMTO's Attack reports in the 900 km circle, how
 those reports divide by severity, and the share within 150 km of the strait, each against its own history. Both
@@ -35,7 +35,7 @@ import gate  # noqa: E402
 import three_signal as ts  # noqa: E402
 import triage as tri  # noqa: E402
 
-JOIN = {"id": "hormuz-stream", "version": "0.2", "published": True, "inputs": ["wake:ukmto", "wake:chokepoint"]}
+JOIN = {"id": "hormuz-stream", "version": "0.3", "published": True, "inputs": ["wake:ukmto", "wake:chokepoint"]}
 SCHEMA = "hormuz-stream/1"
 STATE_NAME = "state.json.gz"
 
@@ -129,6 +129,17 @@ def take_codes(old, rec, at):
         old["coded_at"] = tri.iso(at)
 
 
+def take_type(old, rec, at):
+    """Replace old's report type when UKMTO changed it in a copy published later. The time is stored only when the type
+    changes, so an archived copy read again never undoes a later one, and an unchanged report stays the same."""
+    if at is None or not rec["report_type"] or rec["report_type"] == old.get("report_type"):
+        return
+    held = tri.utc(old.get("typed_at"))
+    if held and at < held:
+        return
+    old.update(report_type=rec["report_type"], typed_at=tri.iso(at))
+
+
 def new_state():
     return {"schema": SCHEMA, "reports": {}, "transits": {}, "covered_from": None}
 
@@ -152,7 +163,7 @@ def _report(feature):
 
 def add(state, doc, covers=True):
     """Merge one snapshot or ended list into state, in place. Nothing is ever removed. A report keeps its first copy,
-    and takes the codes of a later copy that is coded (take_codes)."""
+    and takes the report type of a later copy (take_type) and the codes of a later copy that is coded (take_codes)."""
     got = False
     doc_at = tri.utc(doc.get("generated_at"))
     for f in doc.get("features", []):
@@ -168,6 +179,7 @@ def add(state, doc, covers=True):
             published = tri.utc(p.get("published_at")) or doc_at
             if pid not in state["reports"]:
                 state["reports"][pid] = {**rec, **({"coded_at": tri.iso(published)} if published and is_coded(rec) else {})}
+            take_type(state["reports"][pid], rec, published)
             take_codes(state["reports"][pid], rec, published)
         elif pid.startswith(TRANSIT_PREFIX):
             day = pid[len(TRANSIT_PREFIX):]
@@ -177,6 +189,7 @@ def add(state, doc, covers=True):
                 state["transits"][week_key(at)] = {
                     "id": pid, "week_to": day, "per_day": m.get("n_total_7d"), "tankers_per_day": m.get("n_tanker_7d"),
                     "median_90d": m.get("baseline_90d_median"), "median_year_ago": m.get("baseline_year_ago_median"),
+                    "median_year_ago_from": m.get("reference_from"), "median_year_ago_to": m.get("reference_to"),
                     "change_year_ago_pct": m.get("change_year_ago_pct")}
     if covers and got and doc_at:
         start = doc_at - timedelta(days=ts.UKMTO_KEEP_D)

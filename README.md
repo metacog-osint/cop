@@ -60,6 +60,25 @@ from outside. Its source is [`mcp/map-view.html`](mcp/map-view.html), and `pytho
 the questions the server is tested on, the grading rubric and the results, failures included. The JSON files are
 described in OpenAPI 3.1 at https://cop.theintelligence.company/openapi.json.
 
+## How the findings are checked
+
+- **Outage check.** COP replayed its outage check on internet shutdowns that Access Now documented in 2025. In the run
+  with all three layers, 25 of 157 shutdowns (15.9%) read "natural", against 5.8% of ordinary days in the same countries.
+  India has 23 of those 25. Without India the figures are 2.1% and 1.7%. Most shutdowns read "open", so the check does
+  not detect shutdowns. [Method and full table](https://cop.theintelligence.company/scoring#triage).
+- **GPS interference.** These items come from Noisefloor, which compares itself with [GPSJam](https://gpsjam.org/), a map
+  made from other receiver networks. From 1 October 2025 to 27 December 2026 it found 72% of the area-days that GPSJam
+  shows at jamming scale, where it had enough aircraft to judge. Its hit rate has been under its 70% pass mark in every
+  month since August 2026. GPSJam did not show 16.5% of the area-days that Noisefloor reported. These figures were read
+  on 29 December 2026. [Latest figures](https://noisefloor.theintelligence.company/validation#agreement).
+- **Direction of concern.** [Verdict](https://verdict.theintelligence.company/) scores the words that say an area moved,
+  and COP repeats its counts on the [scoring page](https://cop.theintelligence.company/scoring#lanes).
+- **Faults and corrections.** The [status page](https://theintelligence.company/status/) shows how fresh each program is,
+  and the [corrections page](https://theintelligence.company/corrections/) lists published statements that were wrong.
+
+The `freshness alarm` workflow fails when data anywhere in the suite is late or missing. Its red runs are alerts about
+data, and the `tests` workflow reports on the code.
+
 ## Run your own copy
 
 One command rebuilds the site from the programs' public feeds, with no key or account (Python 3.12+; standard library):
