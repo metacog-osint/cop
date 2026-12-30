@@ -339,6 +339,11 @@ HEAD = """<!doctype html>
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}">
+<meta property="og:image" content="https://cop.theintelligence.company/card-fallback.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="COP&#x27;s name beside a map of the world, with the line: the latest findings from every Intelligence Company program.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/atom+xml" title="COP daily brief" href="{feed}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142235'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e3a83b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e3a83b'/%3E%3C/svg%3E">
 <link rel="preload" href="../fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -419,7 +424,7 @@ def day_page(b, newer, older):
         nav.append(f'<a href="{_esc(newer)}.html">Later: {_esc(newer)}</a>')
     body = (f'  <h1>COP daily brief, {_esc(b["day"])}</h1>\n' + brief_html(b) +
             '\n  <p class="brief-nav">' + " · ".join(nav) + "</p>\n")
-    return page(f"COP daily brief, {b['day']}", f"{SITE}/brief/{b['day']}.html",
+    return page(f"COP daily brief, {b['day']}", f"{SITE}/brief/{b['day']}",
                 f"What changed across The Intelligence Company's monitoring programs on {b['day']}.", body)
 
 

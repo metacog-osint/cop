@@ -421,7 +421,8 @@ class ThreeSignal(unittest.TestCase):
                  "counts": {"interference": 1, "notice": 0, "connectivity": 0, "press": 0}} for d in range(1, 32)]
         for at in ("2027-01-01T00:21:12Z", "2027-02-01T00:21:12Z"):
             r = hormuz(ts.read(snapshot(jam(), vis(), at=at), None, None, rows if at < "2027-02" else []))
-            self.assertEqual((r["frequency"]["reference"]["days"], r["frequency"]["reference"]["once_in_days"]), (29, 29554))
+            self.assertEqual((r["frequency"]["reference"]["days"], r["frequency"]["reference"]["once_in_days"]), (29, 29470))
+            self.assertIn("about once in 29,000 days", r["frequency"]["text"])
 
     def test_replay_rows_keep_raw_counts(self):
         got = ts.replay([snapshot(jam(), jam(n="2"), vis())])["rows"][0]

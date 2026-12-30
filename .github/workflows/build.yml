@@ -468,6 +468,10 @@ jobs:
           else
             echo "direction by month: no log on the site this build"
           fi
+      - name: Sitemap (site/sitemap.xml, every page a search engine may list)
+        run: python tools/sitemap.py site
+      - name: Output guard (stops the deploy if a published file carries a term kept out of output)
+        run: python doctrine/kit/tic.py guard --output site
       - name: Join check (stops the deploy if a refused or unpublished join sits in site/, functions/ or mcp/)
         run: python tools/gate.py --check
       - name: Site file count (warns past 15,000 files; Cloudflare Pages takes 20,000 on the Free plan)

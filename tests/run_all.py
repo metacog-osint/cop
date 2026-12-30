@@ -60,6 +60,7 @@ SCRIPTS = [
     "test_coincidence.py",
     "test_release_manifest.py",
     "test_site_files.py",
+    "test_link_tags.py",
     "test_vendor_vocab.py",
     "test_swx.py",
     "test_storm_hours.py",
