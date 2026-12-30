@@ -59,7 +59,6 @@
     <div class="panel-scroll">
       <p class="lede what">COP, the common operational picture, shows the latest findings from every Intelligence Company
         program on one map. Each source is credited, and every measurement is kept apart from judgment.</p>
-      <p class="note" id="pin-note" hidden></p>
       <details class="filters" id="filters">
         <summary>Filters<span class="filters-on" id="filters-on"></span></summary>
         <div class="controls">
@@ -85,6 +84,10 @@
           <p class="swx-line" data-tic-swx hidden></p>
           <div class="hrow swx" id="swx" role="group" aria-label="Space weather" hidden></div>
         </details>
+        <div id="pick-titles-sec" hidden>
+          <p class="note" id="pin-note"></p>
+          <ol class="pick-titles" id="pick-titles" aria-labelledby="pin-note"></ol>
+        </div>
         <div id="direction-sec" hidden>
           <h2 id="direction-h" title="Direction of concern">Where concern is moving</h2>
           <p class="note">Each name opens its <a href="place.html">place page</a>: every layer there now, and over
