@@ -311,7 +311,10 @@ jobs:
               echo "::warning::lane records: the push failed; this build's lines wait for the next build"; }
           fi
           curl -fsS --max-time 30 -o out/noisefloor-board.json https://noisefloor.theintelligence.company/data/board.json || rm -f out/noisefloor-board.json
-          python tools/lane_log.py --log "$LOG" --direction-log "$DLOG" --outside-check out/noisefloor-board.json --publish site/data --no-append \
+          # Verdict's own counts, repeated on each lane's line. Without the file the line says that they were not read.
+          curl -fsS --max-time 30 -o out/verdict-lanes.json https://verdict.theintelligence.company/data/lanes.json || rm -f out/verdict-lanes.json
+          python tools/lane_log.py --log "$LOG" --direction-log "$DLOG" --outside-check out/noisefloor-board.json \
+            --verdict-lanes out/verdict-lanes.json --publish site/data --no-append \
             || skip "the record could not be written"
           # The log itself on the site, byte for byte the branch's lane-log.jsonl as locked above, so a reader can take it
           # from here without this repository (Verdict's lane record asks this address first).
