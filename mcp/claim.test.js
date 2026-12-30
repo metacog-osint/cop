@@ -78,6 +78,24 @@ test("forecasts, expired items and items outside the dates are counted and not l
   assert.match(note, /a forecast is no evidence/);
 });
 
+test("a claim whose matches are all left out is not told that nothing matches", () => {
+  const old = { ...FI, data_as_of: "2026-10-01T00:00:00Z" };
+  const dated = ask([old, { ...old, id: "noisefloor-event-2" }], "GPS jamming in Finland", { since: "2026-10-25" });
+  assert.equal(dated.matched, 0);
+  assert.equal(dated.none, "Nothing is listed, but the claim matches 2 items outside the dates: see left_out. That is no finding that the claim is false.");
+  assert.equal(layer(dated, "noisefloor").result, "matches left out");
+  assert.match(layer(dated, "noisefloor").note, /matches that are not listed: 2 items outside the dates\./);
+  const mixed = ask([old, { ...FI, id: "vis:1", program: "vis", kind: "forecast", title: "GPS weather" }, { ...FI, id: "noisefloor-event-3", valid_until: "2026-10-01T00:00:00Z" }],
+    "GPS jamming in Finland", { since: "2026-10-25" });
+  assert.match(mixed.none, /matches 1 item outside the dates, 1 forecast and 1 expired item: see left_out/);
+  const spill = { ...old, id: "noisefloor-milair-1", title: "Aircraft count" };
+  assert.match(layer(ask([spill], "GPS jamming in Finland", { since: "2026-10-25" }), "noisefloor").note, /for the place are all outside the dates/);
+  const none = ask([], "GPS jamming in Finland", { since: "2026-10-25" });
+  assert.match(none.none, /^No current item shares/);
+  assert.equal(layer(none, "noisefloor").result, "nothing found");
+  assert.match(layer(none, "noisefloor").note, /no current item for the place/);
+});
+
 test("an item that gives only its day covers the whole day", () => {
   const dayItem = { ...FI, data_as_of: "2026-10-30T00:00:00Z", data_as_of_precision: "day" };
   assert.equal(ask([dayItem], "GPS jamming in Finland", { since: "2026-10-30T18:00:00Z" }).matched, 1);

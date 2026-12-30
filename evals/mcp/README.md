@@ -56,7 +56,7 @@ questions 7 times in 9 with 0.2.3 and never with 0.2.1. On the other 27 it passe
 - **Haiku still fails almost half of the questions.** No answer had a critical failure.
 
 Version 0.2.2 added only a rule for quoting Launch's forecasts. It was not tested by itself, and 0.2.3 includes it.
-Versions 0.3.0, 0.4.0 and 0.5.0 have not been tested on these questions.
+Versions 0.3.0, 0.4.0, 0.5.0 and 0.5.1 have not been tested on these questions.
 
 The answers, grades and reasons are in
 [`results/2026-12-29-server-0.2.3.json`](results/2026-12-29-server-0.2.3.json).
