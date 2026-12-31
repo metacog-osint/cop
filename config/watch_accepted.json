@@ -14,6 +14,12 @@
       "detail_has": "failing",
       "until": "2027-01-08",
       "reason": "The French Treasury's asset-freeze register (gels-avoirs.dgtresor.gouv.fr) has not answered since 10 Dec 2026: every request to the host times out, including its home page, from GitHub's runners and from a home connection. The only other copy found is on data.gouv.fr, published by a third party, which Headwind does not use. Headwind keeps its last good copy, 8,419 entries dated 9 Dec 2026, and says so on its page. Rechecked on 25 Dec 2026: still timing out from GitHub's runners and from a home connection (TCP port 443 does not connect, though DNS resolves). Recheck on 8 Jan 2027."
+    },
+    {
+      "problem": "fault:launch:read:A1694/26-NTTT",
+      "detail_has": "opens at 2027-01-04T01:58:00Z, after B) 2027-01-01T02:39:00Z",
+      "until": "2027-01-10",
+      "reason": "The notice itself is inconsistent, and Launch reads all of its D) schedule. A1694/26 NTTT gives B) 1 Jan 2027 0239 UTC but its D) periods begin on 4 Jan. The periods for 1 to 3 Jan were in A1691/26, which A1693/26 cancelled at 2003 UTC on 30 Dec, nine minutes before A1694/26 was issued with the same B). Only the publisher can correct it. The notice ends on 10 Jan 2027."
     }
   ]
 }
