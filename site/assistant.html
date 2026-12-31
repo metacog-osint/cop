@@ -108,34 +108,34 @@
   </section>
 
   <section aria-labelledby="test-h">
-    <h2 id="test-h">How AI models did on 30 test questions</h2>
-    <p>Two of Anthropic's Claude models answered 30 questions with the server over saved data from 28 December 2026. An
+    <h2 id="test-h">How AI models did on 46 test questions</h2>
+    <p>Claude Haiku, one of Anthropic's smaller AI models, answered 46 questions with two versions of the server over saved
+      data from 28 December 2026. Claude Sonnet, a larger model, answered the first 30 of them with the older version. An
       answer passed when it held every expected fact, claimed nothing the data does not show, and did not present old
-      data as current. The server now runs version 0.5.1, which has not been tested on these questions.</p>
+      data as current.</p>
     <div class="doc-table-wrap" tabindex="0">
       <table class="doc-table">
         <caption>Questions passed</caption>
-        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.1</th><th scope="col">Server 0.2.3</th></tr></thead>
+        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.3</th><th scope="col">Server 0.5.1 (current)</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Claude Haiku 5.5, a small model, three runs, 90 answers</th><td>44</td><td>50</td></tr>
-          <tr><th scope="row">Claude Sonnet 5.6, a larger model, one run, 30 answers</th><td>30</td><td>26</td></tr>
+          <tr><th scope="row">Claude Haiku 5.5, a small model, three runs, 138 answers</th><td>75</td><td>87</td></tr>
+          <tr><th scope="row">Claude Sonnet 5.6, a larger model, one run, 30 answers</th><td>26</td><td>Not tested</td></tr>
         </tbody>
       </table>
     </div>
-    <p>A larger model is the safer choice. The small model fails almost half of these questions. Most of its failed answers
-      left out a fact, and some stated a wrong one. No answer named a culprit or invented a probability.</p>
+    <p>A larger model is the safer choice. The small model still fails more than a third of these questions. Most of its
+      failed answers left out a fact, and some stated a wrong one. One answer gave the date of a travel advisory as a year
+      earlier than it was. No answer named a culprit or invented a probability.</p>
     <p>These results have limits:</p>
     <ul>
       <li>Claude wrote the questions, the expected facts and the grading rules, and Claude models graded the
-        answers.</li>
-      <li>Both versions were built after reading which of these questions had failed, which favours them. Version 0.2.3 aims at
-        three of them. The small model passed those three 7 times in 9, and never with 0.2.1. On the other 27 questions it
-        did no better.</li>
-      <li>The small model's score moves by several questions from one run to the next, even with the same data. The
-        difference between 44 and 50 is well inside chance.</li>
-      <li>The larger model answered each question only once with each version, and different graders judged its two runs. The
-        graders of the newer run were stricter: they passed 44 of the small model's older answers, where the first
-        graders had passed 49.</li>
+        answers. No human analyst has reviewed the 16 newest questions, the answers or the grades.</li>
+      <li>The test does not show that version 0.5.1 is better. The small model's score moved by up to 14 questions between
+        runs of the same version, and chance alone gives a difference like 75 and 87 about one time in eight.</li>
+      <li>Version 0.5.1 was built after reading which questions had failed before, and the 16 newest questions were written
+        with its results in view. Both favour it.</li>
+      <li>The larger model answered 30 questions once, on the older version, and other graders judged it. Its row cannot be
+        compared directly with the row above it.</li>
     </ul>
     <p>The <a href="https://github.com/metacog-osint/cop/blob/main/evals/mcp/README.md">evaluation's own page</a> has every
       question, answer and grade.</p>

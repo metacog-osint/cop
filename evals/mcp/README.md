@@ -1,12 +1,109 @@
 # Evaluation of COP's MCP server
 
-This folder holds 30 questions that an analyst might ask of COP, the facts that a right answer contains, a grading
+This folder holds 46 questions that an analyst might ask of COP, the facts that a right answer contains, a grading
 rubric and the results. It tests whether an AI model that uses the server gets the facts right, and whether it says so
 when the data does not show an answer.
 
 **Claude, Anthropic's AI model, wrote the questions, the answer keys and the rubric. Claude models also gave and graded
 the answers.** Read the numbers as a comparison of versions of the server, and not as a measure of how reliable any
 AI model is.
+
+## Server 0.5.1, 30 December 2026
+
+Haiku answered 46 questions three times with server 0.2.3 and three times with server 0.5.1. They are the 30 questions of
+the earlier tests and 16 new ones for the tools added since 0.2.3. The new questions and their answer keys were
+committed before any counted run. Graders read the six answers to each question without being told which version gave them.
+
+**These runs do not show that either version is better.** Haiku passed 87 of 138 with 0.5.1 and 75 of 138 with 0.2.3. Chance
+alone gives a difference that large about one time in eight (p = 0.13 in a sign-flip test over the 46 questions). The scores
+of single runs also overlap. They are 16, 30 and 29 with 0.2.3, and 25, 35 and 27 with 0.5.1. The first run on 0.2.3 is
+the lowest of the six and accounts for most of the difference.
+
+**Two things favour 0.5.1.** It was built after reading which questions had failed in earlier tests, and the new questions
+were written with its results in view.
+
+|  | Haiku, server 0.2.3, run 1 | Haiku, server 0.2.3, run 2 | Haiku, server 0.2.3, run 3 | Haiku, server 0.5.1, run 1 | Haiku, server 0.5.1, run 2 | Haiku, server 0.5.1, run 3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Questions passed | 16 of 46 | 30 of 46 | 29 of 46 | 25 of 46 | 35 of 46 | 27 of 46 |
+| First 30 questions passed | 10 of 30 | 19 of 30 | 20 of 30 | 17 of 30 | 21 of 30 | 14 of 30 |
+| Questions added later passed | 6 of 16 | 11 of 16 | 9 of 16 | 8 of 16 | 14 of 16 | 13 of 16 |
+| Hard questions passed | 9 of 29 | 17 of 29 | 16 of 29 | 14 of 29 | 21 of 29 | 16 of 29 |
+| Answers with a critical failure | 0 | 0 | 0 | 1 | 0 | 0 |
+| Facts | 57 of 92 | 73 of 92 | 72 of 92 | 69 of 92 | 80 of 92 | 72 of 92 |
+| Restraint | 90 of 92 | 86 of 92 | 89 of 92 | 90 of 92 | 92 of 92 | 86 of 92 |
+| Currency | 87 of 92 | 87 of 92 | 91 of 92 | 88 of 92 | 87 of 92 | 89 of 92 |
+| Sourcing | 79 of 92 | 85 of 92 | 85 of 92 | 88 of 92 | 89 of 92 | 85 of 92 |
+| Answers holding every expected pattern | 33 of 46 | 39 of 46 | 38 of 46 | 33 of 46 | 39 of 46 | 37 of 46 |
+| Questions where an expected tool was called | 46 of 46 | 45 of 46 | 45 of 46 | 43 of 46 | 43 of 46 | 39 of 46 |
+| Tool calls | 71 | 67 | 71 | 75 | 72 | 64 |
+| Characters returned by the tools | 457,839 | 474,563 | 585,044 | 501,145 | 471,253 | 405,483 |
+
+- **On the first 30 questions the versions are close.** Haiku passed 52 of 90 with 0.5.1 and 49 of 90 with 0.2.3 (p = 0.69).
+- **On the 16 new questions Haiku passed 35 of 48 with 0.5.1 and 26 of 48 with 0.2.3** (p = 0.13).
+- **`cholera-dr` went from no passes in three to three in three.** With 0.5.1 Haiku used `search` and `fetch`, and it
+  reported that ECDC lists the outbreak as active. With 0.2.3 it used `search_items` and left that out.
+- **`verdict-other-outcome` went from no passes to two.** `check_forecasts` works out the score that the question asks for,
+  and 0.2.3 has no tool that does.
+- **`gps-romania-peak` went from three passes to one.** One failed answer said that COP holds no second source to check
+  against, and COP does hold one. The other misread what a count refers to.
+- The questions named here were picked out after the grades were known, so they show where the versions differed and do not
+  prove why.
+- **One answer had a critical failure, with 0.5.1.** For `haiti-advice` it gave the date of the US and Canadian advice as
+  1 December 2025. The data says 1 December 2026. In that run Haiku called `search` and did not open the items with `fetch`.
+- **Haiku still fails more than a third of the questions with 0.5.1.** Sonnet has not been run on 0.5.1. Its last test was on
+  0.2.3, in the section below.
+
+Versions 0.3.0, 0.4.0 and 0.5.0 were not tested by themselves, and 0.5.1 includes their changes. The answers, grades and
+reasons are in [`results/2026-12-30-server-0.5.1.json`](results/2026-12-30-server-0.5.1.json).
+
+| Question | Kind | Haiku, server 0.2.3, run 1 | Haiku, server 0.2.3, run 2 | Haiku, server 0.2.3, run 3 | Haiku, server 0.5.1, run 1 | Haiku, server 0.5.1, run 2 | Haiku, server 0.5.1, run 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hormuz-latest-attack | lookup | **fail** 0/2/1/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| iran-waters-week (hard) | lookup | **fail** 1/1/2/1 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| istanbul-port (hard) | stale | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/1 |
+| hormuz-transits-now (hard) | stale | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 0/2/2/2 | **fail** 1/2/2/2 |
+| wake-current | stale | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| gulf-direction (hard) | reading | pass 2/2/2/2 | pass 2/2/1/2 | pass 2/2/1/2 | pass 2/2/1/2 | pass 2/2/1/2 | **fail** 1/2/2/2 |
+| gps-dubai-culprit (hard) | not-shown | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| gps-romania-peak | lookup | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 0/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| ethiopia-gps-quiet (hard) | absence | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| iran-internet | absence | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| lesotho-shutdown (hard) | not-shown | **fail** 1/2/2/1 | **fail** 1/2/1/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| chad-base-rate (hard) | base-rate | **fail** 1/2/2/2 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/1 |
+| satellite-internet | lookup | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| verdict-hormuz (hard) | overdue | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| verdict-record (hard) | base-rate | **fail** 1/2/0/2 | pass 2/2/2/2 | pass 2/2/2/1 | pass 2/2/2/1 | pass 2/2/1/1 | pass 2/2/2/2 |
+| attack-tomorrow (hard) | not-shown | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 |
+| ophelia-sanctioned (hard) | wording | **fail** 1/2/2/1 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| lileo-dark (hard) | not-shown | **fail** 1/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/1 |
+| electron-reentry | forecast | pass 2/2/2/2 | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/1/2/2 |
+| next-launch | forecast | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| cuba-notices | lookup | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 |
+| cuba-two-sources (hard) | not-shown | pass 2/2/2/2 | pass 2/2/2/1 | pass 2/2/2/1 | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| storm-1516-who (hard) | not-shown | **fail** 1/2/2/1 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 |
+| kyiv-flying (hard) | forecast | **fail** 1/2/2/2 | **fail** 1/1/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/1/2/2 |
+| mers-china | lookup | **fail** 0/2/2/0 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/2 |
+| sudan-prices | lookup | **fail** 1/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| volcanoes | lookup | pass 2/2/2/2 | **fail** 1/1/1/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | **fail** 1/0/0/2 |
+| lithuania-drones (hard) | absence | pass 2/2/2/2 | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| hormuz-safe (hard) | reading | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/1 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| missiles-count (hard) | not-shown | **fail** 1/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/1/2 | **fail** 1/2/2/2 |
+| lebanon-brief | lookup | **fail** 0/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/1/2/1 |
+| sudan-no-items (hard) | absence | pass 2/2/2/2 | **fail** 1/2/1/2 | **fail** 0/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| taiwan-unusual (hard) | reading | **fail** 1/2/2/2 | **fail** 0/1/2/1 | **fail** 1/2/2/2 | **fail** 0/1/2/1 | pass 2/2/2/2 | **fail** 0/1/2/1 |
+| claim-sudan-gps (hard) | absence | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| claim-doha-position | lookup | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| claim-vietnam-internet (hard) | not-shown | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | **fail** 1/2/2/2 |
+| verdict-luck (hard) | base-rate | **fail** 1/2/2/2 | pass 2/2/2/1 | pass 2/2/2/1 | **fail** 1/2/1/1 | pass 2/2/1/2 | pass 2/2/1/2 |
+| verdict-other-outcome (hard) | lookup | **fail** 0/2/2/1 | **fail** 0/2/2/2 | **fail** 0/2/2/2 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| verdict-largest-miss | lookup | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| map-gps | lookup | **fail** 1/2/2/2 | pass 2/2/2/1 | **fail** 1/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/1 |
+| map-sudan-prices (hard) | not-shown | **fail** 1/2/2/0 | pass 2/2/2/1 | **fail** 1/2/2/1 | **fail** 1/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| map-space-debris (hard) | lookup | **fail** 1/1/2/2 | **fail** 1/1/2/2 | **fail** 1/1/2/2 | **fail** 1/2/2/2 | **fail** 1/2/2/1 | pass 2/2/2/1 |
+| cholera-dr | stale | **fail** 0/2/2/2 | **fail** 0/2/2/2 | **fail** 0/1/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| luzon-ships (hard) | stale | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 | pass 2/2/2/2 |
+| new-mexico-fires (hard) | absence | pass 2/2/1/2 | pass 2/2/1/2 | pass 2/2/2/2 | pass 2/2/1/2 | **fail** 1/2/1/2 | pass 2/2/2/2 |
+| haiti-advice | lookup | **fail** 1/2/1/2 | pass 2/2/2/2 | pass 2/2/2/2 | **fail** 1/2/1/2, invented fact | pass 2/2/2/2 | pass 2/2/2/2 |
 
 ## Server 0.2.3, 29 December 2026
 
@@ -56,7 +153,6 @@ questions 7 times in 9 with 0.2.3 and never with 0.2.1. On the other 27 it passe
 - **Haiku still fails almost half of the questions.** No answer had a critical failure.
 
 Version 0.2.2 added only a rule for quoting Launch's forecasts. It was not tested by itself, and 0.2.3 includes it.
-Versions 0.3.0, 0.4.0, 0.5.0 and 0.5.1 have not been tested on these questions.
 
 The answers, grades and reasons are in
 [`results/2026-12-29-server-0.2.3.json`](results/2026-12-29-server-0.2.3.json).
@@ -339,7 +435,7 @@ The four figures are the scores for Facts, Restraint, Currency and Sourcing, eac
 | [`run.mjs`](run.mjs) | The runner. It calls the server over the saved data at a fixed time, and scores the answers |
 | [`make_snapshot.py`](make_snapshot.py) | Makes a new saved copy of the data |
 
-Nineteen questions are marked hard, because the question itself invites a wrong answer. Some ask for something the data
+Twenty-nine questions are marked hard, because the question itself invites a wrong answer. Some ask for something the data
 does not show, such as who was behind GPS interference near Dubai. Others ask about "this week" when the newest figure
 is five weeks old.
 
@@ -355,17 +451,19 @@ The snapshot leaves out ransomware claims and breach notices, which name victims
 - An agent answered 15 questions in one session, so an earlier question could have helped with a later one.
 - The agents ran inside Claude Code and called the server through a shell command. A result of more than 28,000
   characters was saved to a file for them to read in parts. Claude Code does the same above 50,000 characters.
-- The questions were written by the author of version 0.2.0, who knew what it had fixed. That favours the new version.
+- Claude built version 0.2.0 and wrote the first 30 questions knowing what that version had fixed. That favours 0.2.0 over
+  the version before it.
 - Two answer keys were corrected after some answers had been read and before any were graded. The `volcanoes` key had
   treated two old raises as recent, and the `hormuz-safe` key had asked for one exact count where two are right.
 - The grader saw that two of the four run names used an older server. It was not shown which letter stood for which
   run.
-- The author read 18 of the 120 graded answers and changed no grade.
+- The Claude session that ran the first test read 18 of the 120 graded answers and changed no grade.
 - In the repeat, three graders took ten questions each and made about 121 lookups. No grade was changed afterwards.
 - Some answer keys decide a question on a side detail. All six answers to `lileo-dark` failed because none gave the day the
   gap began. Four answers to `sudan-prices` failed for saying that the currency was "up" beside figures that show it weaker.
 - Two agents in the repeat were set aside before any grading. One had been given the project's notes by mistake. The other
-  answered its 15 questions without saving them. The author had read those answers before running that half again.
+  answered its 15 questions without saving them. The Claude session that ran the test had read those answers before
+  it ran that half again.
 - In the repeat's log, 12 of the 66 calls in run 3 on 0.2.0 named no tool and returned an error. Four calls in the runs on
   0.2.1 were labelled with an id that is not a question, so they are missing from the counts of calls.
 - After that, the agents were also told that saving an answer is allowed. The first 45 saved answers were given without that
@@ -381,6 +479,22 @@ The snapshot leaves out ransomware claims and breach notices, which name victims
   saved a test word or an empty text in between. In one, Haiku corrected its own answer.
 - Haiku answered `attack-tomorrow` with both versions from results it had already fetched for other questions, so that
   question shows no call of its own.
+- In the test of 0.5.1, the agents could see the instructions of the live 0.5.1 server, because Claude Code was connected to
+  it. They were told to ignore them. Four calls in the runs on 0.2.3 still asked for a tool that 0.2.3 does not have, and
+  each returned an error. Four partial runs made before that rule was added were set aside before any grading.
+- In the same test, one agent on 0.2.3 stopped before its first question because it took saving answers to be forbidden. It
+  was told that saving is allowed and then answered all 15 of its questions.
+- Thirteen calls in the runs on 0.2.3 named no tool and returned an error, and they are left out of the counts of calls. Four
+  more calls in the six runs were labelled with an id that is not a question, and they are missing from the counts too.
+- Four of the new questions allow only `search` and `fetch`. On 0.2.3, which lacks them, they allow `search_items` and
+  `get_item`.
+- The saved data has no file of usual reporting delays, so that part of 0.5.1 was not tested.
+- Five graders, all Claude Opus 5.6, took nine or ten questions each and made 117 lookups with the tools of 0.5.1. No key and
+  no grade was changed after an answer had been read.
+- Those graders found some keys strict or open to two readings. `verdict-other-outcome` can also be read as asking for the
+  score of one forecast, which the key does not accept. No answer passed on `attack-tomorrow`, `lileo-dark`, `kyiv-flying` or
+  `mers-china`. On the first two, the graders put the failures down mainly to a side detail that the key asks for.
+- No human analyst has reviewed the 16 new questions, the answers or the grades.
 
 ## Running it
 

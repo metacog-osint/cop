@@ -6,7 +6,7 @@ import { SET, checkAnswer, connect, passed, report, snapshot } from "../evals/mc
 import { ICONS, VERSION } from "../mcp/server.js";
 
 // The newest server version the published results were run on, which can be older than the one now running.
-const EVALUATED = "0.2.3";
+const EVALUATED = "0.5.1";
 
 const docs = snapshot();
 const here = (p) => new URL(p, import.meta.url);
@@ -78,12 +78,12 @@ test("the page on connecting an assistant is linked, safe and gives the publishe
       .filter((r) => r.model === model && r.server === server);
     return [runs.length, runs.reduce((n, r) => n + r.summary.passed, 0)];
   };
-  const now = `2026-12-29-server-${EVALUATED}`, [haiku, sonnet] = ["claude-haiku-5-5", "claude-sonnet-5-6"];
-  const [[a, before], [b, after]] = [total(now, haiku, "0.2.1"), total(now, haiku, EVALUATED)];
+  const now = `2026-12-30-server-${EVALUATED}`, [haiku, sonnet] = ["claude-haiku-5-5", "claude-sonnet-5-6"];
+  const [[a, before], [b, after]] = [total(now, haiku, "0.2.3"), total(now, haiku, EVALUATED)];
   assert.deepEqual([a, b], [3, 3]);
-  assert.ok(html.includes(`three runs, 90 answers</th><td>${before}</td><td>${after}</td>`));
-  assert.ok(html.includes(`one run, 30 answers</th><td>${total("2026-12-28-server-0.2.1", sonnet, "0.2.1")[1]}</td>` +
-    `<td>${total(now, sonnet, EVALUATED)[1]}</td>`));
+  assert.ok(html.includes(`three runs, 138 answers</th><td>${before}</td><td>${after}</td>`));
+  assert.ok(html.includes(`one run, 30 answers</th><td>${total("2026-12-29-server-0.2.3", sonnet, "0.2.3")[1]}</td>` +
+    "<td>Not tested</td>"));
   assert.ok(html.includes(`Server ${EVALUATED}${VERSION === EVALUATED ? " (current)" : ""}</th>`));
   if (VERSION !== EVALUATED) assert.ok(text.includes(`The server now runs version ${VERSION}, which has not been tested on these questions.`));
 });

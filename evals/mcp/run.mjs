@@ -127,7 +127,8 @@ function linesOf(work, name) {
 
 // The last answer kept for a question counts.
 const answersOf = (work, run) => Object.fromEntries(linesOf(work, `answers-${run}.jsonl`).map((a) => [a.case, a.answer]));
-const callsOf = (work, run) => linesOf(work, `log-${run}.jsonl`);
+// A call that named no tool stays in the log and is not counted.
+const callsOf = (work, run) => linesOf(work, `log-${run}.jsonl`).filter((x) => x.tool);
 
 // The tools a question is limited to, or null. A server without them gets the tools that take their place.
 export const allowedTools = (c, names) => (!c.only ? null : c.only.every((t) => names.includes(t)) ? c.only : c.only_earlier);
