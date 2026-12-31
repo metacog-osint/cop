@@ -201,7 +201,7 @@ class Watch(unittest.TestCase):
         good, problems = watch.load_accepted(doc)
         self.assertEqual(problems, [])
         self.assertEqual([(e["program"], e["source"]) for e in good if "problem" not in e], [("vigil", "threatcluster")])
-        self.assertEqual([e["problem"] for e in good if "problem" in e], ["unread:headwind:dgtresor-gels"])
+        self.assertEqual([e["problem"] for e in good if "problem" in e], ["unread:headwind:dgtresor-gels", "fault:launch:read:A1694/26-NTTT"])
 
     def test_a_health_file_of_the_wrong_shape_is_a_problem_not_quiet(self):
         for bad in ({}, {"programs": []}, {"programs": {"vis": {}}}, [], "x"):
