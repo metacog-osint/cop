@@ -25,6 +25,13 @@ Noisefloor's event counts come from its own full daily files (data/events/<day>.
 2026 the feed carried at most six events a day and after that about twenty, so counts taken from the feed show a surge
 that never happened. The files have held about 17 Notable and 2 Major jamming events a day throughout.
 
+An embassy alert subject can hold several alerts: Cordon cuts the date from the headline, so Kuwait's security alerts
+of 22 and 29 Dec 2026 share one subject_id. Memory keeps each alert by the date in its title, in `issues`, with the
+first day it was dated and the first day it was on the picture. An alert whose title gives no date has no entry.
+
+Noisefloor's daily coverage class for each country that COP watches (data/areas/country-<cc>.json) is kept in
+`coverage`, so a layer can tell a day with no event from a day it could not see.
+
 Files, in --assets (the build keeps them as an asset of the release "memory", not in the repository or on the site):
     memory.json.gz
 
@@ -39,6 +46,7 @@ import json
 import re
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
@@ -61,11 +69,66 @@ DATED_PREFIXES = ("watchfloor:", "context:", "vis:", "vigil:2", "wake:chokepoint
 SERIES = {"watchfloor:zone:": "measures.violent_articles", "wake:chokepoint:": "measures.n_total_7d",
           "blackout:ooni:": "signal.value"}
 NOISEFLOOR_EVENTS = "https://noisefloor.theintelligence.company/data/events/"
+NOISEFLOOR_AREAS = "https://noisefloor.theintelligence.company/data/areas/"
+AREAS = ROOT / "config" / "areas.json"
+COVERAGE_DAYS = 60                           # days of coverage classes taken from each country's file
 EVENT_LEVELS = {"major": 2, "notable": 1}    # Noisefloor's minor events are left out: too many to mean a change
 EVENT_BACKFILL_DAYS = 45                     # how far back a build looks for daily files it does not hold yet
 EVENT_REFRESH_DAYS = 2                       # the newest days are read again, since a day's file can still grow
 SIMILAR_KM = 300                             # an item with a point and no country: "here" means within this
 UA = "COP/1.0 (The Intelligence Company; https://cop.theintelligence.company)"
+
+
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+          "December")
+_MONTH = "(" + "|".join(MONTHS) + ")"
+TITLED = re.compile(rf"\b(?:{_MONTH}\s+(\d{{1,2}})(?:\s*[–-]\s*\d{{1,2}})?,?\s+(\d{{4}})|(\d{{1,2}})\s+{_MONTH}\s+(\d{{4}}))")
+
+
+def titled_date(title) -> str | None:
+    """The last full date in a title ("Security Alert: U.S. Embassy Kuwait – December 29, 2026"), or None."""
+    found = list(TITLED.finditer(str(title or "")))
+    if not found:
+        return None
+    m = found[-1]
+    month, day, year = (m[1], m[2], m[3]) if m[1] else (m[5], m[4], m[6])
+    try:
+        return date(int(year), MONTHS.index(month) + 1, int(day)).isoformat()
+    except ValueError:
+        return None
+
+
+def undated(title) -> str:
+    """A title without its full dates, in lower case and with no punctuation, to match one alert under two ids."""
+    return " ".join(re.sub(r"\W+", " ", TITLED.sub(" ", str(title or "")).lower()).split())
+
+
+def note_issues(r: dict, p: dict, seen: str) -> None:
+    """Keep each embassy alert this item names, its own and the earlier ones Cordon lists with it, by titled date:
+    issues[titled date] = [first day it was dated, first day on the picture]. Only ever moves a day earlier."""
+    named = [(p.get("title"), p.get("event_start") or p.get("data_as_of"))]
+    named += [(x.get("title"), x.get("published_at")) for x in _dig(p, "measures.earlier") or [] if isinstance(x, dict)]
+    for title, when in named:
+        titled, day = titled_date(title), day_of(when)
+        if titled and day:
+            old = r.setdefault("issues", {}).get(titled) or [day, seen]
+            r["issues"][titled] = [min(old[0], day), min(old[1], seen)]
+
+
+def backfill_issues(mem: dict, archive) -> int:
+    """Read the alerts' titled dates from the archived snapshots, once. Adds `issues` and changes nothing else.
+    Returns the number of alerts now held."""
+    for path in sorted(Path(archive).glob("????-??-??.geojson.gz")):
+        snap = _read(path)
+        seen = day_of(snap.get("generated_at"))
+        for f in snap.get("features") or []:
+            p = f.get("properties") or {}
+            if seen and str(p.get("id")).startswith("cordon:alert:") and not p.get("cop_stale"):
+                r = mem["subjects"].get(key(p))
+                if r is not None:
+                    note_issues(r, p, seen)
+    mem["issues_backfilled"] = True
+    return sum(len(r.get("issues") or {}) for r in mem["subjects"].values())
 
 
 def day_of(value) -> str | None:
@@ -303,6 +366,8 @@ def fold(mem: dict, snapshot: dict) -> dict:
         event = day_of(p.get("event_start")) or day_of(p.get("data_as_of"))
         if event and event not in r["at"]:
             r["at"] = sorted(r["at"] + [event])
+        if k.startswith("cordon:alert:"):
+            note_issues(r, p, today)
         value = series_value(p)
         data_day = day_of(p.get("data_as_of"))
         if value is not None and data_day:
@@ -358,6 +423,30 @@ def ingest_events(mem: dict, today: str, source: str) -> int:
     return done
 
 
+def ingest_coverage(mem: dict, source: str, countries: list) -> int:
+    """Add Noisefloor's daily coverage class for each country, from its area files. A country already held through the
+    newest day of events is not read again. A failed read keeps what the memory holds and leaves the new days unread.
+    Returns countries read."""
+    held = mem.setdefault("coverage", {}).setdefault("noisefloor", {})
+    newest = max((mem.get("events") or {}).get("noisefloor") or {}, default=None)
+    want = [cc for cc in countries if newest is None or max(held.get(cc) or {}, default="") < newest]
+    with ThreadPoolExecutor(8) as pool:
+        docs = list(pool.map(lambda cc: read_event_day(source, f"country-{cc.lower()}"), want))
+    done = 0
+    for cc, doc in zip(want, docs):
+        days, classes = (doc or {}).get("day") or [], (doc or {}).get("coverage") or []
+        if not days or len(days) != len(classes):
+            continue
+        held.setdefault(cc, {}).update({d: c for d, c in list(zip(days, classes))[-COVERAGE_DAYS:] if c})
+        done += 1
+    return done
+
+
+def watched_countries() -> list:
+    config = json.loads(AREAS.read_text(encoding="utf-8"))
+    return sorted({c for a in config["problems"] + config["areas"] for c in a.get("countries") or []})
+
+
 def similar_index(mem: dict) -> dict:
     """(family, country) -> records of that kind in that country; (family, None) -> those with a point and no country."""
     index = {}
@@ -411,10 +500,14 @@ def compare(mem: dict, p: dict, today: str, index: dict | None = None) -> dict:
     event = p.get("event_day") or day_of(p.get("event_start")) or day_of(p.get("data_as_of")) or (
         r["at"][-1] if r and r["at"] else today)
     xy = p.get("xy") or (r or {}).get("xy")
+    # An embassy's alerts share a subject, so an alert runs from its own first day and is compared with the one before.
+    issues = sorted(((r or {}).get("issues") or {}).values())
+    issue = next((x for x in issues if x[0] == event), None)
     prior = last_similar(mem, k, r, p.get("countries") or (r or {}).get("c") or [], xy, event, index)
+    prior = max([x[0] for x in issues if issue and x[0] < event] + ([prior] if prior else []), default=None)
     gap_before = (_d(event) - _d(prior)).days if prior else 0
     like = f" The last like it here was {_when(prior)}, {gap_before} day{'s' if gap_before != 1 else ''} earlier." if prior else ""
-    if r is None or r["first"] == today:
+    if r is None or r["first"] == today or (issue and issue[1] == today):
         out = {"state": "new", "line": "New today." + (like or f" Nothing like it here since COP's memory began on "
                                                                 f"{_when(start)}.")}
     elif len(r["spans"]) > 1 and r["spans"][-1][0] == today:
@@ -423,7 +516,8 @@ def compare(mem: dict, p: dict, today: str, index: dict | None = None) -> dict:
         out = {"state": "back", "last_seen": last, "gap_days": gap,
                "line": f"Back after {gap} days away. Last seen {_when(last)}."}
     else:
-        days = (_d(today) - _d(r["spans"][-1][0])).days + 1
+        began = max(r["spans"][-1][0], issue[1]) if issue else r["spans"][-1][0]
+        days = (_d(today) - _d(began)).days + 1
         text = f"On the picture {days} day{'s' if days != 1 else ''} running"
         out = {"state": "running", "days": days}
         values = sorted(current_series(r).items())
@@ -551,6 +645,7 @@ def main(argv=None) -> int:
     ap.add_argument("--first", action="store_true", help="there is no memory yet: start from nothing")
     ap.add_argument("--replay", help="rebuild from this folder of archived daily snapshots")
     ap.add_argument("--events", default=NOISEFLOOR_EVENTS, help="Noisefloor's daily event files, a URL base or folder")
+    ap.add_argument("--areas", default=NOISEFLOOR_AREAS, help="Noisefloor's area files, a URL base or folder")
     ap.add_argument("--backfill-sv", help="add earlier `sv` values from this folder of archived daily snapshots")
     ap.add_argument("--dry-run", action="store_true", help="with --backfill-sv: report, write nothing")
     a = ap.parse_args(argv)
@@ -585,6 +680,7 @@ def main(argv=None) -> int:
         fold(mem, _read(a.snapshot))
     if mem.get("updated_at"):
         ingest_events(mem, day_of(mem["updated_at"]), a.events)
+        ingest_coverage(mem, a.areas, watched_countries())
     path = save(folder, mem)
     print(f"memory {mem['updated_at']}: {len(mem['subjects'])} subjects over {len(mem['days'])} days, "
           f"{path.stat().st_size / 1024:.0f} KB")

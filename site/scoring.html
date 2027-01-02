@@ -4,14 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>How COP scores · The Intelligence Company</title>
-<link rel="canonical" href="https://cop.theintelligence.company/scoring.html">
+<link rel="canonical" href="https://cop.theintelligence.company/scoring">
 <meta name="description" content="Every rule COP uses to choose, read and age what it shows: the picks, each program's strength rule, freshness and expiry, the outage check and the four-signal Hormuz check, with every threshold and how often each reading turns up anyway on COP's own archive.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="The Intelligence Company">
 <meta property="og:title" content="How COP scores: every rule and threshold">
 <meta property="og:description" content="The picks, strength rules, freshness and expiry, the outage check and the four-signal Hormuz check, in plain words, with every threshold and base rate. Readings are descriptive, never warnings.">
-<meta property="og:url" content="https://cop.theintelligence.company/scoring.html">
+<meta property="og:url" content="https://cop.theintelligence.company/scoring">
+<meta property="og:image" content="https://cop.theintelligence.company/card-fallback.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="COP&#x27;s name beside a map of the world, with the line: the latest findings from every Intelligence Company program.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142235'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e3a83b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e3a83b'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="shared/tic-time.css">
@@ -40,6 +45,20 @@
     old its data is, with every threshold. The figures marked <span class="live-tag">live</span> are read from the
     picture this page sits beside, so they match the map. Terms are explained in the
     <a href="https://theintelligence.company/glossary/">plain-language glossary</a>.</p>
+
+  <section class="doc-box" id="summary" aria-labelledby="summary-h">
+    <h2 id="summary-h">Summary</h2>
+    <p>COP shows what The Intelligence Company's programs found, and adds four readings of its own. It chooses up to
+      five picks a day, and it gives each area a word for whether concern there is rising or falling. It also checks what
+      else was happening at each internet or power outage, and whether four signals line up around the Strait of Hormuz. Fixed rules produce all four,
+      and this page states them. None is a warning, a forecast or a finding of cause.</p>
+    <p>Two tests show the limits. COP replayed its outage check on internet shutdowns that Access Now documented in 2025,
+      and most of them read "open", so the check <a href="#triage">does not detect shutdowns</a>. A
+      <a href="https://github.com/metacog-osint/tic-doctrine/blob/main/docs/worked-example-bahrain-2026-11-15.md">worked
+      example</a> of the attack on Bahrain of 15 November 2026 found that the check for the Gulf
+      never showed all its signals together that week. Verdict scores COP's direction words, and the <a href="#lanes">counts so far</a> are too
+      few for a rate.</p>
+  </section>
 
   <section class="doc-box" aria-labelledby="voice-h">
     <h2 id="voice-h">What a reading is, and what it is not</h2>
@@ -96,8 +115,9 @@
         map, labelled <b>Party claim</b> or <b>State media</b> (see <a href="#ladder">event reports</a> below).</li>
       <li>Strength compares like with like: each scale has its own rule, so a CDC health notice is never ranked as if it
         were a travel advisory. Cordon's FCDO, Canada and NZ SafeTravel advice is a candidate only when its level moved,
-        as outage triage counts it, and a CDC notice only for <b>72 hours</b> from its date. The table below lists each
-        program's own limits.</li>
+        as outage triage counts it, and a CDC notice only for <b>72 hours</b> from its date. A
+        State Department travel advisory stays a candidate for <b>7 days</b> from the day it changed. The table below
+        lists each program's own limits.</li>
       <li>Picks are chosen when the picture is built. A pick that passes its valid-until time afterwards is named under
         the picks and no longer listed.</li>
     </ol>
@@ -119,9 +139,17 @@
         tests would be expected to move by chance alone.</li>
       <li><strong>Ship transits</strong> are a condition, listed and not counted, since PortWatch lags by up to 16 days.</li>
       <li>A layer needs 5 of the last 7 days and 7 of the 14 before it. With less it says it is building a baseline.</li>
-      <li><strong>GPS interference</strong> is measured from the aircraft Noisefloor hears. A place where it had no
-        aircraft data over any country reads <em>Not visible</em>, and the card names each country where it had none or
-        heard few. The word for the place does not change, because it counts only layers that moved.</li>
+      <li><strong>GPS interference</strong> is measured from the aircraft Noisefloor hears. COP reads Noisefloor's
+        coverage of each country on all 21 days. A place says <em>None</em> only where every country was covered on
+        every day. Where Noisefloor could read none of the countries, the layer says <em>Not covered</em> and is left out
+        of the word. Where it could read some of them, or read them on some days, the layer says <em>Partly
+        covered</em> and names the countries.</li>
+      <li><strong>Security notices</strong> count each embassy alert once, on the first day it was dated. The date in an
+        alert's title tells one alert from the next, so an edited alert is not counted again.</li>
+      <li><strong>Attack reports</strong> count each UKMTO report once. UKMTO has given one number to two different
+        reports, and both count.</li>
+      <li><strong>Rule 2.</strong> The coverage, alert and attack report lines above apply to the words that COP locks
+        from 4 January 2027. Words locked before then were read by rule 1, and their record is kept apart.</li>
       <li><strong>The word</strong> counts layers, and never adds their measurements. Rising: two or more up and more up
         than down. Easing: two or more down and more down than up. Mixed: moving both ways. Edging up or down: one
         layer. Steady: none.</li>
@@ -221,8 +249,8 @@
 
   <section id="three" aria-labelledby="three-h">
     <h2 id="three-h" title="Three-signal join, now four signals">Strait of Hormuz and the Gulf: do four signals line up?</h2>
-    <p>Whether four signals, each routine alone, fall in one area within <b>48 hours</b> of each other (join 0.3,
-      18 Nov 2026; the file keeps the name three-signal.json). The area is a circle of <b>900 km</b> around Bandar
+    <p>Whether four signals, each routine alone, fall in one area within <b>48 hours</b> of each other (the
+      file keeps the name three-signal.json, and the join's current version is shown below). The area is a circle of <b>900 km</b> around Bandar
       Abbas, with Iran, the UAE, Oman, Qatar, Bahrain and Kuwait for country-level items. A signal counts when it is
       dated in the <b>96 hours</b> before the reading.</p>
     <dl class="doc-rules">
@@ -256,7 +284,7 @@
       <dt>UKMTO reports (via Wake), context, and a notice only on a surge</dt>
       <dd>Every report <a href="https://theintelligence.company/glossary/#ukmto">UKMTO</a> (UK Maritime Trade Operations, Royal Navy) published inside the circle in the 96 hours is
         listed beside the reading, in UKMTO's own type and dated by when UKMTO published it, not the incident time
-        (join 0.4, 18 Nov 2026). UKMTO's reports are not verified and name no one responsible. Its <em>Attack</em>
+        (since 18 Nov 2026). UKMTO's reports are not verified and name no one responsible. Its <em>Attack</em>
         reports count toward the notice only when their number in the 96 hours is above its own <b>90th percentile of
         UKMTO's daily counts over the last 30 days</b>, the same test as below, measured on UKMTO's reports alone and
         never pooled with Cordon's notices. A steady rate never counts. Advisories, suspicious activity and the other
@@ -268,12 +296,12 @@
       days, so a signal that was present on more than half of the area's last <b>30 archived days</b> with every layer
       current counts only on a day its number of items is above its own <b>90th percentile</b> over those days. Until
       the archive holds <b>14 such days</b>, every signal counts as it fires, and the reading says so.</p>
-    <p><strong>Today against its own days</strong> (join 0.5). Each signal shows the share of those 30 days that had
+    <p><strong>Today against its own days.</strong> Each signal shows the share of those 30 days that had
       fewer of its items than today. The four shares are shown side by side and never added.</p>
     <p><strong>How often all four would count.</strong> For each signal, the share of those days on which it would have
       counted (above its own 90th percentile when it fires on more than half of them, present otherwise). The product of
       the four is how often all four would count on one day if they were independent, given as "about once in N days"
-      beside the number of days the archive replay read converged. It is an upper bound: it ignores the 48-hour span
+      (rounded to two figures from 100 days up) beside the number of days the archive replay read converged. It is an upper bound: it ignores the 48-hour span
       and the signals need not be independent. The same figures are shown for a fixed reference period,
       <b>13 Nov to 12 Dec 2026</b> (the first full days after Blackout joined COP), beside the trailing 30 days. The
       reference period is context: what counts is measured on the trailing 30 days.</p>
@@ -292,8 +320,8 @@
       text by rule v1 (rule v0 for reports last published before 24 Dec 2026): struck or harmed is collide; a hijack,
       seizure or illegal boarding with no harm is board; no harm but a change of course is careen; joining an escort is
       conjoin; contact with no harm and no change is intersect; too little said is undetermined. Only collide has a
-      severity; an Attack report coded otherwise counts as no severity. When Wake corrects a code, the correction
-      replaces the old one here. A second action after
+      severity; an Attack report coded otherwise counts as no severity. When Wake corrects a code, or
+      UKMTO changes a report's type, the later version replaces the old one here. A second action after
       the first is kept apart and never changes the outcome. It carries no probability and names no one.
       <a href="data/hormuz-stream.json">hormuz-stream.json</a></p>
   </section>
@@ -415,7 +443,11 @@
       <li><strong>Scored by Verdict.</strong> Once a lane's horizon has passed (14 days for an outage), Verdict counts
         each item as confirmed by the lane's named second source, withdrawn by its own source, or left unconfirmed.
         Until then the record shows how many were flagged, how the lane's tool read them when they were logged (a
-        reading, such as triage's single-source dip, is not an outcome), and "none scored yet".</li>
+        reading, such as triage's single-source dip, is not an outcome), and "none scored yet". After that, the line
+        repeats Verdict's own counts and gives their date.</li>
+      <li><strong>Direction words.</strong> COP locks a word for every place each Monday. Verdict scores only the words
+        that say concern moved, by checking a week later whether the change was still there. The other words claim no
+        change, so they are never scored, and the two totals differ.</li>
       <li><strong>Counts only.</strong> No rate or skill figure before 30 independently scored items, and the pick
         order does not change. A change of method starts a new count; counts from two methods are never added.</li>
       <li><strong>Replay is labelled.</strong> Outage triage also shows how it read Access Now's documented 2025
@@ -554,5 +586,6 @@
 </main>
 <script src="shared/tic-time.js"></script>
 <script type="module" src="scoring.js"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "b57ed2949a6842e5a45837b0b6f8aef2", "spa": false}'></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import copy
 import importlib.util
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -138,7 +139,10 @@ class Build(unittest.TestCase):
         self.assertTrue(snap.not_admitted(text_only, cd, now))
         self.assertIsNone(snap.not_admitted({"id": "cordon:canada:CN", "last_change": "raised"}, cd, now))
         self.assertTrue(snap.not_admitted({"id": "cordon:fcdo:mali", "last_change": "new"}, cd, now))
-        self.assertIsNone(snap.not_admitted({"id": "cordon:advisory:ML", "last_change": "changed"}, cd, now))
+        advisory = {"id": "cordon:advisory:ML", "last_change": "raised", "data_as_of": "2026-10-01T00:00:00Z"}
+        self.assertIsNone(snap.not_admitted(advisory | {"last_change_at": "2026-11-18T05:00:00Z"}, cd, now))
+        self.assertTrue(snap.not_admitted(advisory | {"last_change_at": "2026-11-17T05:00:00Z"}, cd, now), "over 7 days")
+        self.assertTrue(snap.not_admitted(advisory, cd, now), "an old advisory with no change date is not current")
         old = {"id": "cordon:cdc:malaria-panama", "data_as_of": "2026-11-18T05:00:00Z"}
         fresh = {"id": "cordon:cdc:measles-x", "data_as_of": "2026-11-22T05:00:00Z"}
         self.assertTrue(snap.not_admitted(old, cd, now))
@@ -147,6 +151,8 @@ class Build(unittest.TestCase):
         html = (ROOT / "site" / "scoring.html").read_text(encoding="utf-8")
         hours = next(r["within_hours"] for r in cd["pick_admits"] if "within_hours" in r)
         self.assertIn(f"<b>{hours} hours</b>", html)
+        days = next(r["within_hours"] for r in cd["pick_admits"] if "cordon:advisory:" in r["id_prefix"]) // 24
+        self.assertIn(f"State Department travel advisory stays a candidate for <b>{days} days</b>", re.sub(r"\s+", " ", html))
 
     def test_headwind_ranks_its_anomalies_by_the_size_of_z(self):
         hw = next(p for p in snap.CONFIG["programs"] if p["id"] == "headwind")
@@ -634,7 +640,7 @@ class Card(unittest.TestCase):
         page = card.build_html(picks, today, health, self.WORLD)
         self.assertEqual(page.count("<li>"), len(picks["picks"]))
         self.assertNotIn("<script>x", page)
-        self.assertIn("Assessed 31 Oct 2026, 20:30 UTC", page)
+        self.assertIn("As of 31 Oct 2026, 20:30 UTC", page)
         self.assertIn("Measured or reported, not warnings", page)
 
     def test_place_of_lines_and_collections(self):

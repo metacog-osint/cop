@@ -1,7 +1,8 @@
 """COP's lane records, COP side: the locked log of what each lane flags, and one record line per lane. Stdlib only.
 
     python tools/lane_log.py --log out/lane-log.jsonl --triage site/data/triage.json \
-        --three-signal site/data/three-signal.json --direction-log out/direction-log.jsonl --publish site/data
+        --three-signal site/data/three-signal.json --direction-log out/direction-log.jsonl \
+        --verdict-lanes out/verdict-lanes.json --publish site/data
 
 Built 24-25 Nov 2026. A lane is one kind of item from one
 program (config/lanes.json). Each build appends a "flag" line for every item a logged lane flags for the first time,
@@ -9,7 +10,8 @@ before its outcome can be known: the lane, its method version, the item's key an
 horizon ends. The file is append-only; each line carries the SHA-256 of the line before it, and a broken chain stops
 the tool. A method change starts a new segment, and segments are never pooled.
 
-The public record (site/data/lanes.json) holds counts only. Verdict scores the outcomes; until a lane has
+The public record (site/data/lanes.json) holds counts only. Verdict scores the outcomes, and the record repeats the
+counts in Verdict's own lane record, method version by method version. Until a lane has
 min_scored_for_rate independently scored items it shows no rate or skill figure, and the pick order does not change.
 A record describes how a measurement has behaved. It is not a warning and gives no likelihood to any single item.
 """
@@ -192,12 +194,76 @@ READERS = {"triage": "triage", "three-signal": "the join"}
 READING_WORDS = {"unconfirmed": "a single-source dip"}
 
 
+VERDICT_SCHEMA = "tic-lane-record/1"
+VERDICT_PAGE = "https://verdict.theintelligence.company/"
+OUTCOMES = ("confirmed", "unconfirmed", "withdrawn", "void", "waiting", "not_checked")
+OUTCOME_WORDS = {"withdrawn": "withdrawn by their source", "waiting": "waiting for an outcome",
+                 "not_checked": "not checked"}
+NOT_READ = "Verdict's counts were not read on this build"
+
+
+def _count(x):
+    """A whole number of items, or None for anything else (Verdict writes some counts as 9.0)."""
+    ok = isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 and x == int(x)
+    return int(x) if ok else None
+
+
+def verdict_scores(doc, lane_id):
+    """Verdict's counts for one lane, one entry per method version, never added together. None when Verdict's lane
+    record was not read or does not hold the lane."""
+    if not (isinstance(doc, dict) and doc.get("schema") == VERDICT_SCHEMA):
+        return None
+    lane = next((x for x in doc.get("lanes") or [] if x.get("id") == lane_id), None)
+    if not lane:
+        return None
+    segments = []
+    for s in lane.get("segments") or []:
+        row = {"method_version": s.get("method_version"), "since": s.get("since")}
+        row |= {k: _count(s.get(k)) for k in ("flagged", "scored", "scored_independent", *OUTCOMES)}
+        if row["method_version"] and row["scored"] is not None:
+            segments.append(row)
+    return {"by": "Verdict", "record": VERDICT_PAGE, "as_of": doc.get("as_of"), "segments": segments}
+
+
+def _outcomes(segment):
+    return ", ".join(f"{segment[k]} {OUTCOME_WORDS.get(k, k)}" for k in OUTCOMES if segment[k])
+
+
+def _scored(row, scores):
+    """Put Verdict's counts on a lane's row: the current method's count as `scored`, every method version under
+    `scores`, and the words for the line. When the counts were not read, `scores` is None, `scored` stays 0 for readers
+    that expect a number, and the line says so. Returns (current segment, words for older ones)."""
+    row["scores"] = scores
+    if scores is None:
+        return None, ""
+    current = next((s for s in scores["segments"] if s["method_version"] == row["method_version"]), None)
+    row["scored"] = current["scored"] if current else 0
+    older = [s for s in scores["segments"] if s is not current and s["scored"]]
+    return current, "".join(f" Under {s['method_version']}, an earlier method counted apart: {_outcomes(s)}." for s in older)
+
+
+def _scored_text(scores, current):
+    if scores is None:
+        return NOT_READ
+    if not (current and current["scored"]):
+        return "none scored yet"
+    return f"Verdict's count on {_day(scores['as_of'])}: {_outcomes(current)}"
+
+
 def _flag_text(n, since, counts, scored, reader="the lane's tool"):
     if not n:
         return "Nothing flagged yet in this segment."
     by = ", ".join(f"{v} as {READING_WORDS.get(k, k.replace('_', ' '))}" for k, v in counts.items())
-    tail = "none scored yet" if not scored else f"{scored} scored"
-    return f"This lane: {n} flagged since {since}; {reader} read {by} (readings when logged, not outcomes); {tail}."
+    return f"This lane: {n} flagged since {since}; {reader} read {by} (readings when logged, not outcomes); {scored}."
+
+
+def _direction_text(scores, current):
+    """COP locks a call for every place, and Verdict scores only the calls whose word says that something moved."""
+    if not (current and current["scored"]):
+        return f"; {_scored_text(scores, current)}."
+    covers = f" covers {current['flagged']} of them" if current["flagged"] else ""
+    return (f". Verdict scores only the calls whose word says that concern moved. Its count on "
+            f"{_day(scores['as_of'])}{covers}: {_outcomes(current)}.")
 
 
 def _direction(lane, log_records):
@@ -218,11 +284,11 @@ def _direction(lane, log_records):
             "older_segments": sorted({f"direction rule {r['rule']}" for r in calls} - {f"direction rule {rule}"}),
             "weeks": len(weeks), "weeks_followed_up": len(set(weeks) & done),
             "text": (f"This lane: {len(cur)} place calls locked over {len(weeks)} week{'s' if len(weeks) != 1 else ''} "
-                     f"since {weeks[0]} ({by}); none scored yet.")}
+                     f"since {weeks[0]} ({by})")}
 
 
-def records(cfg, log_records, direction_records, rep, now, outside=None):
-    """The public document: one record per lane, counts only."""
+def records(cfg, log_records, direction_records, rep, now, outside=None, verdict=None):
+    """The public document: one record per lane, counts only. verdict: Verdict's lane record, or None if not read."""
     flags = [r for r in log_records if r.get("type") == "flag"]
     minimum = cfg.get("min_scored_for_rate", 30)
     replay = replay_block(rep)
@@ -233,17 +299,26 @@ def records(cfg, log_records, direction_records, rep, now, outside=None):
                                         "ids_stable")}
         row["logged"] = bool(src)
         row["scored"] = 0
+        row["scores"] = None
         row["rate_shown"] = False
         row["rate_note"] = f"No rate or skill figure before {minimum} independently scored items."
         if src == "direction-log":
             row |= _direction(lane, direction_records)
+            if row["flagged"]:
+                scores = verdict_scores(verdict, lane["id"])
+                current, older_text = _scored(row, scores)
+                row["text"] += _direction_text(scores, current) + older_text
         elif src:
             mine = [r for r in flags if r["lane"] == lane["id"]]
             version, cur, older = _segment(mine)
             since = _day(cur[0]["logged_at"]) if cur else None
             counts = _counts(cur)
             row |= {"flagged": len(cur), "since": since, "by_reading": counts, "method_version": version,
-                    "older_segments": older, "text": _flag_text(len(cur), since, counts, 0, READERS.get(src, "the lane's tool"))}
+                    "older_segments": older}
+            scores = verdict_scores(verdict, lane["id"])
+            current, older_text = _scored(row, scores)
+            row["text"] = _flag_text(len(cur), since, counts, _scored_text(scores, current),
+                                     READERS.get(src, "the lane's tool")) + older_text
         else:
             row |= {"flagged": None, "since": None, "by_reading": {}, "method_version": None, "older_segments": [],
                     "text": NO_CHECK}
@@ -325,6 +400,7 @@ def main(argv=None) -> int:
     ap.add_argument("--three-signal", help="site/data/three-signal.json")
     ap.add_argument("--direction-log", help="direction-log.jsonl from the branch direction-log, read only")
     ap.add_argument("--outside-check", help="Noisefloor's board.json (its outside_check block is quoted)")
+    ap.add_argument("--verdict-lanes", help="Verdict's data/lanes.json (its counts are repeated, never recomputed)")
     ap.add_argument("--replays", default=str(replay_mod.REPLAYS))
     ap.add_argument("--config", default=str(CONFIG))
     ap.add_argument("--publish", metavar="FOLDER", help=f"write {PUBLIC_NAME} here (the build passes site/data)")
@@ -342,7 +418,7 @@ def main(argv=None) -> int:
           + "".join(f"; no {k} document" for k, v in docs.items() if v is None))
     if a.publish:
         doc = records(cfg, [r for _, r in read_log(a.log)], _read_lines(a.direction_log), replay_mod.load(a.replays), now,
-                      (_read(a.outside_check) or {}).get("outside_check"))
+                      (_read(a.outside_check) or {}).get("outside_check"), _read(a.verdict_lanes))
         folder = publish_folder(a.publish)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / PUBLIC_NAME).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")

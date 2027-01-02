@@ -1,4 +1,7 @@
-name: watch
+name: freshness alarm
+# A failed run means that data somewhere in the suite is late, missing or wrong. It does not mean that COP's code or its
+# tests failed: tests.yml and build.yml report those. The run's summary lists every open problem.
+#
 # The suite watchdog. Reads COP's public snapshot and health.json and fails when COP's own build is more than 6 hours
 # old, when a program is not fresh, when a program's data time runs into the future, when the build left a
 # malformed item out of the picture, when a source a feed lists was not read on two runs, when the hub's site check

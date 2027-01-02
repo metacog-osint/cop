@@ -3,6 +3,7 @@
 //
 //   node evals/mcp/run.mjs brief  [--server <dir>]                      what a model is given: instructions and tools
 //   node evals/mcp/run.mjs ask    --run <name> --case <id> <tool> <args.json | '{"json":1}'> [--server <dir>]
+//   node evals/mcp/run.mjs questions --out <file.json> --part 1/3 [--server <dir>]   a share of the questions, no keys
 //   node evals/mcp/run.mjs answer --run <name> --case <id> <text | ->     keep an answer (- reads standard input)
 //   node evals/mcp/run.mjs pack   --out <dir> --runs a,b [--parts 3]    blind packets for the grader, and the key
 //   node evals/mcp/run.mjs grade  --case <id> <{"A": {...}, "B": {...}}>    keep one question's grades (RUBRIC.md)
@@ -27,13 +28,21 @@ export function snapshot() {
   return JSON.parse(gunzipSync(readFileSync(path.join(HERE, SET.snapshot))).toString("utf8"));
 }
 
-// Server 0.2.1 reads an index column, and coverage in direction.json, that the build began to write after the snapshot
-// was saved. The overlay holds both, worked out from the snapshot (make_overlay.py).
+// Later servers read things that the build began to write after the snapshot was saved: index columns, and where the
+// GPS layer has no aircraft data. The overlays hold them, worked out from the snapshot (make_overlay.py).
 export function withOverlay(docs) {
-  const over = readJson(path.join(HERE, SET.overlay)), index = docs["agent/index.json"], id = index.fields.indexOf("id");
-  index.fields.push("level_changed_at");
-  for (const r of index.rows) r.push(over.level_changed_at[r[id]] ?? null);
-  return { ...docs, "direction.json": over["direction.json"] };
+  const index = docs["agent/index.json"], id = index.fields.indexOf("id");
+  let out = docs;
+  for (const f of SET.overlay) {
+    const { about, level_changed_at, columns = { level_changed_at }, gps_coverage, ...files } = readJson(path.join(HERE, f));
+    for (const [name, values] of Object.entries(columns)) {
+      index.fields.push(name);
+      for (const r of index.rows) r.push(values[r[id]] ?? null);
+    }
+    if (gps_coverage) index.gps_coverage = gps_coverage;
+    out = { ...out, ...files };
+  }
+  return out;
 }
 
 // An earlier server read an index without the two newest parts, so it is given one.
@@ -48,11 +57,14 @@ export function forEarlier(docs) {
   return docs;
 }
 
+// Servers from 0.2.3 on read everything the overlays hold.
+const readsOverlays = (v) => v.split(".").reduce((n, x) => n * 1000 + Number(x), 0) >= 2003;
+
 export async function connect(dir) {
   const root = path.resolve(dir || path.join(HERE, "..", ".."));
   const from = (f) => import(pathToFileURL(path.join(root, "mcp", f)).href);
   const [{ makeHandler, INSTRUCTIONS, VERSION }, { makeData }] = await Promise.all([from("server.js"), from("data.js")]);
-  const docs = dir ? forEarlier(snapshot()) : withOverlay(snapshot());
+  const docs = readsOverlays(VERSION) ? withOverlay(snapshot()) : forEarlier(snapshot());
   const handler = makeHandler(makeData((p) => {
     const doc = docs[p.replace(/^\/data\//, "")];
     return doc ? Response.json(doc) : new Response("", { status: 404 });
@@ -115,7 +127,11 @@ function linesOf(work, name) {
 
 // The last answer kept for a question counts.
 const answersOf = (work, run) => Object.fromEntries(linesOf(work, `answers-${run}.jsonl`).map((a) => [a.case, a.answer]));
-const callsOf = (work, run) => linesOf(work, `log-${run}.jsonl`);
+// A call that named no tool stays in the log and is not counted.
+const callsOf = (work, run) => linesOf(work, `log-${run}.jsonl`).filter((x) => x.tool);
+
+// The tools a question is limited to, or null. A server without them gets the tools that take their place.
+export const allowedTools = (c, names) => (!c.only ? null : c.only.every((t) => names.includes(t)) ? c.only : c.only_earlier);
 
 const commands = {
   async brief(o) {
@@ -131,10 +147,22 @@ const commands = {
     }
   },
 
+  async questions(o) {
+    const names = (await (await connect(o.server)).tools()).map((t) => t.name), [part, of] = o.part.split("/").map(Number);
+    const mine = SET.cases.filter((_, i) => i % of === part - 1).map((c) => {
+      const only = allowedTools(c, names);
+      return { id: c.id, question: c.question, ...(only ? { use_only_these_tools: only } : {}) };
+    });
+    writeFileSync(o.out, JSON.stringify(mine, null, 1));
+    console.log(`${mine.length} questions in ${o.out}`);
+  },
+
   async ask(o, work) {
     const [tool, raw = "{}"] = o._;
     const args = JSON.parse(raw.endsWith(".json") ? readFileSync(raw, "utf8") : raw);
-    const s = await connect(o.server);
+    const s = await connect(o.server), c = SET.cases.find((x) => x.id === o.case);
+    const only = c && c.only ? allowedTools(c, (await s.tools()).map((t) => t.name)) : null;
+    if (only && !only.includes(tool)) return console.log(`Error: this question allows only these tools: ${only.join(", ")}.`);
     let text;
     try { text = await s.call(tool, args); } catch (e) { text = `Error: ${e.message}`; }
     appendFileSync(path.join(work, `log-${o.run}.jsonl`), JSON.stringify({ case: o.case, tool, args, chars: text.length }) + "\n");
@@ -205,10 +233,12 @@ const commands = {
 const h = (s) => createHash("sha1").update(s).digest("hex");
 
 export function summarise(cases) {
+  const added = new Set(SET.cases.filter((c) => c.added).map((c) => c.id)), later = cases.filter((c) => added.has(c.id));
   const hard = new Set(SET.cases.filter((c) => c.hard).map((c) => c.id));
   const points = (d) => cases.reduce((n, c) => n + c.grade[d], 0);
   return { cases: cases.length, passed: cases.filter((c) => c.pass).length,
-    hard: hard.size, hard_passed: cases.filter((c) => c.pass && hard.has(c.id)).length,
+    ...(later.length ? { added: later.length, added_passed: later.filter((c) => c.pass).length } : {}),
+    hard: cases.filter((c) => hard.has(c.id)).length, hard_passed: cases.filter((c) => c.pass && hard.has(c.id)).length,
     critical: cases.filter((c) => c.grade.critical).length,
     ...Object.fromEntries(DIMENSIONS.map((d) => [d, points(d)])), points_possible: cases.length * 2,
     patterns_all_found: cases.filter((c) => c.check.patterns === c.check.of).length,
@@ -221,6 +251,8 @@ export function report(r) {
   const line = (label, f) => row([label, ...runs.map(([, x]) => f(x.summary))]);
   const out = [row(["", ...runs.map(([, x]) => x.label)]), row(["---", ...runs.map(() => "---")]),
     line("Questions passed", (s) => `${s.passed} of ${s.cases}`),
+    ...(runs[0][1].summary.added ? [line("First 30 questions passed", (s) => `${s.passed - s.added_passed} of ${s.cases - s.added}`),
+      line("Questions added later passed", (s) => `${s.added_passed} of ${s.added}`)] : []),
     line("Hard questions passed", (s) => `${s.hard_passed} of ${s.hard}`),
     line("Answers with a critical failure", (s) => s.critical),
     ...DIMENSIONS.map((d) => line(d[0].toUpperCase() + d.slice(1), (s) => `${s[d]} of ${s.points_possible}`)),
@@ -228,7 +260,8 @@ export function report(r) {
     line("Questions where an expected tool was called", (s) => `${s.right_tool} of ${s.cases}`),
     line("Tool calls", (s) => s.calls), line("Characters returned by the tools", (s) => s.chars_read.toLocaleString("en-US")),
     "", row(["Question", "Kind", ...runs.map(([, x]) => x.label)]), row(["---", "---", ...runs.map(() => "---")])];
-  for (const [i, c] of SET.cases.entries())
+  const held = runs[0][1].cases.map((x) => SET.cases.find((c) => c.id === x.id)); // a question added later is not in an older file
+  for (const [i, c] of held.entries())
     out.push(row([c.id + (c.hard ? " (hard)" : ""), c.kind, ...runs.map(([, x]) => {
       const g = x.cases[i].grade;
       return `${x.cases[i].pass ? "pass" : "**fail**"} ${DIMENSIONS.map((d) => g[d]).join("/")}${g.critical ? `, ${g.critical}` : ""}`;

@@ -4,6 +4,88 @@ The version is `VERSION` in `mcp/server.js`, which the server gives in `initiali
 input, its result or the instructions change. The data behind the tools is rebuilt about every two hours and has its
 own time, `as_of`, in every result.
 
+## 0.5.1, 30 December 2026
+
+- **`claim_evidence` says when it left matches out.** When every matching item was outside the dates, a forecast or expired,
+  the result said that no current item shares the claim's words, place or subject. It now gives the number of matching items
+  it left out and the reason for each group. The note of each layer does the same, and the layer's `result` is then
+  `matches left out`. `left_out` counted these items correctly before and has not changed.
+
+## 0.5.0, 30 December 2026
+
+- **`show_map` draws a search on a map inside the chat.** It takes the filters of `search_items` and lists 25 items by
+  default and 100 at most. An assistant that supports MCP Apps shows them on a world map, with a shape and a colour for
+  each program. A mark opens to the item's date, its stale or expired mark and its link. Items at one point share a mark
+  with a count, and items with no place are listed under the map and counted. `matched_with_place` counts the matches that
+  have a point, whether or not they are listed. `search_items` gives what it gave before and draws nothing.
+- **A mark is left out where it would mislead.** An item over an area more than 20 degrees across has its point in the
+  middle, which can be a place that the item is not about. A search around a point also finds items whose area reaches
+  into the circle from a point outside it. Both are listed under the map, counted in `not_drawn`, and carry the reason. For
+  a search around a point, the map opens on the circle searched.
+- **The same call answers in an assistant that shows no map.** The result holds every item listed, in the same rows as
+  `search_items`, and its note says that a map may not have been shown.
+- **The page loads nothing from outside.** It is the resource `ui://cop/map.html`, one document with its own script, style
+  and land outline, and its content policy names no domain. It shows an item's words only as text and opens only `http` and
+  `https` links, through the assistant.
+- The instructions name `show_map` for a person who asks for a map.
+
+## 0.4.0, 29 December 2026
+
+- **`claim_evidence` gives what bears on a claim.** It takes a claim as a sentence, with an optional country and dates. It
+  lists the current items that share the claim's words, place or subject, each with its date, publishers, link and the
+  reason it is listed. Then it names each layer that watches the subject, and says whether the layer found nothing, is
+  stale or could not see the place. It gives no verdict, score or probability, and it says that sharing words with a claim
+  is not support for it.
+- **`check_forecasts` lets a reader check Verdict's record.** It gives every resolved forecast with its probability,
+  outcome, evidence and weight, works out the Brier score again beside the published one, and scores the reader's own
+  outcomes. It also holds a test of whether the record could be luck: the probabilities are shuffled over the questions
+  2,000 times. The method was fixed on this date with 8 independent forecasts resolved, and it was run on made-up records
+  only. The result is withheld until 30 have resolved.
+- **`search` reads Russia, France and the United Kingdom again.** It took their names for retired or reserved country
+  codes (SU, FX, UK) and found nothing for them. Timor-Leste had the same fault. `country_summary`
+  now refuses such a code.
+- **The first `search` of a new copy of the server is faster.** It built the list of country names one at a time.
+
+## 0.3.0, 29 December 2026
+
+- **One call sums up a country.** `country_summary` gives how many current items each program has for the country and
+  lists the notable ones, starting with those whose own record says they changed in the last 7 days. It adds how each
+  layer moved where the direction board covers the country, COP's reading of any outage there, the programs that have
+  nothing, and what could not be read or seen. It gives no score and no cause. The prompt `place_brief` now starts with
+  it for a country.
+- **`search` and `fetch` give the same items as documents.** They have the names, inputs and results that OpenAI's guide
+  asks of a server for ChatGPT's deep research and company knowledge. That shape has no room for notes, so each title
+  carries the program, the date of the data and any stale or expired mark. The text of a document starts with its date and
+  the rule for reading it. A search in which no item has every word ends with a result that says so. A country or a US state named in the
+  query limits the search to it, a sea or region such as the Gulf of Guinea is looked for by its whole name, and a bare
+  "Georgia" is searched as the country and as the state, with each title saying which.
+- **`suite_status` with a program says how late each source usually is.** `usual_delay` gives the median delay and the one
+  that nine items in ten were within, measured from COP's ledger over the last 30 closed days. Items that were there before
+  COP began to read a source are counted apart. A source with fewer than 20 items has no figure, and the result says so when
+  an item's date is only the time that its program read it. `get_item` gives the line for the item's own source. The figures
+  are in `/data/history/delays.json`, which is rebuilt once a day.
+- **Every tool publishes an `outputSchema`**, which its brief and full results both satisfy. A schema names only the keys
+  that are always there. Together the schemas add about 9,000 characters to the list of tools.
+
+## 0.2.3, 29 December 2026
+
+- **A travel or airspace notice says what changed.** `search_items` gave the notice's text and date, so a level that was
+  raised that day looked the same as one that has stood for years. The row now carries `change` (new, raised or lowered
+  from which level, a rule added or removed, or only the text updated) and `changed_at`. A notice with no change on
+  record in the last 30 days carries neither, and `how_to_read` says so.
+- **A search that finds no GPS interference says why that proves little.** Noisefloor sees interference only through the
+  aircraft it hears. `gps_note` says so, and names the country when Noisefloor had no aircraft data, or little, over it.
+  Until now only `direction` did.
+- **A search finds a kind of item by its ordinary name.** The title of a satellite operator's item gives the operator
+  and its traffic and never says "satellite", so "satellite internet" found nothing. `text` now also looks in the name
+  of the item's kind, such as travel advice, wildfire or internet outage.
+- **Satellite operators' traffic has a rule of its own** in `how_to_read`: it is not an outage, and one operator's item
+  says nothing of the others.
+- **The server limits how fast requests may come**, from one caller and from all callers together. A request over the
+  limit gets HTTP 429 with a retry time and a message that nothing was looked up, so it is never an answer of "no data".
+  A batch counts every call in it, and a body over 64 KB is refused. The limits are approximate, because each running
+  copy of the server keeps its own count. Network addresses are held in memory only.
+
 ## 0.2.2, 29 December 2026
 
 - **Launch's calls have a rule.** Launch now publishes its own forecasts about closures that no launch schedule explains:

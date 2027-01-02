@@ -6,7 +6,7 @@ import { SET, checkAnswer, connect, passed, report, snapshot } from "../evals/mc
 import { ICONS, VERSION } from "../mcp/server.js";
 
 // The newest server version the published results were run on, which can be older than the one now running.
-const EVALUATED = "0.2.1";
+const EVALUATED = "0.5.1";
 
 const docs = snapshot();
 const here = (p) => new URL(p, import.meta.url);
@@ -17,7 +17,7 @@ test("every question has facts, patterns that compile, and a tool the server has
   for (const c of SET.cases) {
     assert.ok(c.question && c.must.length && c.check.length && c.must_not.length && c.kind, c.id);
     for (const p of c.check) assert.doesNotThrow(() => new RegExp(p), c.id);
-    for (const t of c.tools) assert.ok(tools.has(t), `${c.id}: ${t}`);
+    for (const t of [...c.tools, ...(c.only || []), ...(c.only_earlier || [])]) assert.ok(tools.has(t), `${c.id}: ${t}`);
   }
 });
 
@@ -40,6 +40,7 @@ test("the server answers from the snapshot at the fixed time", async () => {
   assert.match(await s.call("search_items", { text: "Strait of Hormuz attack", limit: 1 }), /ukmto-275/);
   assert.match(await s.call("search_items", { text: "Great Sitkin" }), /"level_changed_at":"2021-07-23T22:25:55Z"/);
   assert.match(await s.call("direction", {}), /"interference":"blind"/);
+  assert.match(await s.call("search_items", { program: ["cordon"], tier: "anomaly" }), /"change":"raised from /);
 });
 
 test("an answer passes on facts, restraint and currency, and a critical failure fails it", () => {
@@ -58,7 +59,7 @@ test("published results cover every question, and the README shows them", () => 
   for (const f of readdirSync(here("../evals/mcp/results")).filter((n) => n.endsWith(".json"))) {
     const r = JSON.parse(readFileSync(here(`../evals/mcp/results/${f}`), "utf8"));
     for (const [run, x] of Object.entries(r.runs)) {
-      assert.deepEqual(x.cases.map((c) => c.id), SET.cases.map((c) => c.id), run);
+      assert.deepEqual(x.cases.map((c) => c.id), SET.cases.filter((c) => !c.added || c.added <= r.date).map((c) => c.id), run);
       assert.equal(x.summary.passed, x.cases.filter((c) => passed(c.grade)).length, run);
     }
     assert.ok(readme.includes(report(r).split("\n\n")[0]), `${f}: the table in the README is not the one in the file`);
@@ -72,15 +73,19 @@ test("the page on connecting an assistant is linked, safe and gives the publishe
   assert.doesNotMatch(html, /style="|<style|<script/, "no inline styles, and no scripts at all (CSP)");
   assert.ok(html.includes("claude mcp add --transport http cop https://cop.theintelligence.company/mcp"));
   assert.ok(text.includes("Claude wrote the questions, the expected facts and the grading rules, and Claude models graded the answers."));
-  const { runs } = JSON.parse(readFileSync(here(`../evals/mcp/results/2026-12-28-server-${EVALUATED}.json`), "utf8"));
-  for (const [name, model] of [["Haiku", "claude-haiku-5-5"], ["Sonnet", "claude-sonnet-5-6"]]) {
-    const of = (server) => Object.values(runs).find((r) => r.model === model && r.server === server).summary.passed;
-    assert.match(html, new RegExp(`Claude ${name}[^<]*</th><td>${of("0.2.0")}</td><td>${of(EVALUATED)}</td>`));
-  }
-  const repeat = Object.values(JSON.parse(readFileSync(here("../evals/mcp/results/2026-12-29-haiku-repeat.json"), "utf8")).runs);
-  const total = (server) => repeat.filter((r) => r.server === server).reduce((n, r) => n + r.summary.passed, 0);
-  assert.equal(repeat.length, 6);
-  assert.ok(html.includes(`three more runs, 90 answers</th><td>${total("0.2.0")}</td><td>${total("0.2.1")}</td>`));
+  const total = (file, model, server) => {
+    const runs = Object.values(JSON.parse(readFileSync(here(`../evals/mcp/results/${file}.json`), "utf8")).runs)
+      .filter((r) => r.model === model && r.server === server);
+    return [runs.length, runs.reduce((n, r) => n + r.summary.passed, 0)];
+  };
+  const now = `2026-12-30-server-${EVALUATED}`, [haiku, sonnet] = ["claude-haiku-5-5", "claude-sonnet-5-6"];
+  const [[a, before], [b, after]] = [total(now, haiku, "0.2.3"), total(now, haiku, EVALUATED)];
+  assert.deepEqual([a, b], [3, 3]);
+  assert.ok(html.includes(`three runs, 138 answers</th><td>${before}</td><td>${after}</td>`));
+  assert.ok(html.includes(`one run, 30 answers</th><td>${total("2026-12-29-server-0.2.3", sonnet, "0.2.3")[1]}</td>` +
+    "<td>Not tested</td>"));
+  assert.ok(html.includes(`Server ${EVALUATED}${VERSION === EVALUATED ? " (current)" : ""}</th>`));
+  if (VERSION !== EVALUATED) assert.ok(text.includes(`The server now runs version ${VERSION}, which has not been tested on these questions.`));
 });
 
 test("the registry listing gives the server's own version and address", () => {

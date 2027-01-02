@@ -4,14 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Use COP with an AI assistant · COP · The Intelligence Company</title>
-<link rel="canonical" href="https://cop.theintelligence.company/assistant.html">
-<meta name="description" content="How to connect an AI assistant to COP's public, read-only data server, what to ask it, what it will not say, and how AI models did on 30 test questions.">
+<link rel="canonical" href="https://cop.theintelligence.company/assistant">
+<meta name="description" content="How to connect an AI assistant to COP's public, read-only data server, what to ask it, what it will not say, and how AI models did on 46 test questions.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="The Intelligence Company">
 <meta property="og:title" content="Use COP with an AI assistant">
 <meta property="og:description" content="How to connect an AI assistant to COP's public, read-only data server, what to ask it, and what it will not say.">
-<meta property="og:url" content="https://cop.theintelligence.company/assistant.html">
+<meta property="og:url" content="https://cop.theintelligence.company/assistant">
+<meta property="og:image" content="https://cop.theintelligence.company/card-fallback.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="COP&#x27;s name beside a map of the world, with the line: the latest findings from every Intelligence Company program.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="cop.css">
@@ -57,19 +62,35 @@
     "cop": { "type": "http", "url": "https://cop.theintelligence.company/mcp" }
   }
 }</code></pre>
+    <p>The server also has the two tools, <code>search</code> and <code>fetch</code>, that OpenAI's guide asks of a server
+      for ChatGPT's deep research and company knowledge. They use the same address.</p>
   </section>
 
   <section aria-labelledby="ask-h">
     <h2 id="ask-h">Example questions</h2>
     <ul>
+      <li>What does COP show for Cuba now, and what changed there this week?</li>
       <li>What changed around the Strait of Hormuz in the last week, and how old is each figure?</li>
       <li>Is there GPS interference near Romania, and how unusual is it there?</li>
+      <li>Show me on a map where GPS interference was measured.</li>
       <li>Which internet outages are on the map now, and what else was reported in each place around that time?</li>
       <li>Which governments have changed their travel advice this month?</li>
       <li>How many of Verdict's forecasts have been settled, and how did they score?</li>
     </ul>
     <p>The data is rebuilt about every two hours, and each answer from the server gives the time of its data. Ask the
       assistant for the item's link when you want to check a claim against its source.</p>
+  </section>
+
+  <section aria-labelledby="map-h">
+    <h2 id="map-h">A map inside the chat</h2>
+    <p>Ask for a map, and an assistant that supports MCP Apps can draw the items it finds on a small world map in the
+      conversation. Each program has its own shape and colour. Select a mark to see each item's title, date and link,
+      and whether it is stale or expired. Items at one point share a mark with a number, and items with no place are
+      listed under the map. So are items over a very wide area, because a mark in the middle of it would mislead. An
+      item about a whole country has one mark in the middle of it, so the mark does not show where something happened.</p>
+    <p>A map holds 25 items unless you ask for more, and 100 at most, with warnings and anomalies first. It says how many
+      items matched in all. The map loads nothing from other sites. An assistant that cannot draw it gets the same items as
+      text.</p>
   </section>
 
   <section aria-labelledby="limits-h">
@@ -87,31 +108,34 @@
   </section>
 
   <section aria-labelledby="test-h">
-    <h2 id="test-h">How AI models did on 30 test questions</h2>
-    <p>Two of Anthropic's Claude models answered 30 questions with the server over saved data from 28 December 2026. An
+    <h2 id="test-h">How AI models did on 46 test questions</h2>
+    <p>Claude Haiku, one of Anthropic's smaller AI models, answered 46 questions with two versions of the server over saved
+      data from 28 December 2026. Claude Sonnet, a larger model, answered the first 30 of them with the older version. An
       answer passed when it held every expected fact, claimed nothing the data does not show, and did not present old
       data as current.</p>
     <div class="doc-table-wrap" tabindex="0">
       <table class="doc-table">
         <caption>Questions passed</caption>
-        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.0</th><th scope="col">Server 0.2.1</th></tr></thead>
+        <thead><tr><th scope="col">Model</th><th scope="col">Server 0.2.3</th><th scope="col">Server 0.5.1 (current)</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Claude Haiku 5.5, a small model, one run of 30</th><td>17</td><td>12</td></tr>
-          <tr><th scope="row">Claude Haiku 5.5, three more runs, 90 answers</th><td>46</td><td>49</td></tr>
-          <tr><th scope="row">Claude Sonnet 5.6, a larger model, one run of 30</th><td>30</td><td>30</td></tr>
+          <tr><th scope="row">Claude Haiku 5.5, a small model, three runs, 138 answers</th><td>75</td><td>87</td></tr>
+          <tr><th scope="row">Claude Sonnet 5.6, a larger model, one run, 30 answers</th><td>26</td><td>Not tested</td></tr>
         </tbody>
       </table>
     </div>
-    <p>A larger model is the safer choice. The small one fails about half of these questions. Most of the small model's failed answers left out a fact, and some stated a
-      wrong one. No answer named a culprit or invented a probability.</p>
+    <p>A larger model is the safer choice. The small model still fails more than a third of these questions. Most of its
+      failed answers left out a fact, and some stated a wrong one. One answer gave the date of a travel advisory as a year
+      earlier than it was. No answer named a culprit or invented a probability.</p>
     <p>These results have limits:</p>
     <ul>
       <li>Claude wrote the questions, the expected facts and the grading rules, and Claude models graded the
-        answers.</li>
-      <li>Version 0.2.1 was built after reading which of these questions failed, which favours it.</li>
-      <li>The small model's score moves by several questions from one run to the next, even with the same data. Its three
-        more runs on each version show no clear difference between the versions.</li>
-      <li>The larger model answered each question only once with each version.</li>
+        answers. No human analyst has reviewed the 16 newest questions, the answers or the grades.</li>
+      <li>The test does not show that version 0.5.1 is better. The small model's score moved by up to 14 questions between
+        runs of the same version, and chance alone gives a difference like 75 and 87 about one time in eight.</li>
+      <li>Version 0.5.1 was built after reading which questions had failed before, and the 16 newest questions were written
+        with its results in view. Both favour it.</li>
+      <li>The larger model answered 30 questions once, on the older version, and other graders judged it. Its row cannot be
+        compared directly with the row above it.</li>
     </ul>
     <p>The <a href="https://github.com/metacog-osint/cop/blob/main/evals/mcp/README.md">evaluation's own page</a> has every
       question, answer and grade.</p>

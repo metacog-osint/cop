@@ -7,6 +7,7 @@
 // mcp/size.test.js holds each one under BRIEF_MAX.
 
 import { howToRead } from "./rules.js";
+import { briefKit } from "./record.js";
 
 export const BRIEF_MAX = 16000; // characters of JSON, for any call with default arguments
 export const CREDITS_URL = "https://cop.theintelligence.company/data/agent/programs.json";
@@ -26,8 +27,8 @@ export function credits(lines) {
   });
 }
 
-const ROW = ["id", "program", "kind", "tier", "title", "data_as_of", "data_as_of_precision", "level_changed_at", "valid_until", "countries",
-  "near_countries", "subdivisions", "point", "link", "link_is", "us_person_data", "stale", "expired", "distance_km"];
+const ROW = ["id", "program", "kind", "tier", "title", "data_as_of", "data_as_of_precision", "level_changed_at", "change", "changed_at", "valid_until", "countries",
+  "near_countries", "subdivisions", "point", "link", "link_is", "us_person_data", "stale", "expired", "distance_km", "not_drawn"]; // not_drawn: show_map only
 const TAGS = ["pmesii_pt", "ie_aspect", "ascope", "ncf"];
 function row(r, tags = []) {
   const o = lean(pick(r, [...ROW, ...tags]));
@@ -38,6 +39,7 @@ function row(r, tags = []) {
 const ROW_NOTE = "Rows leave out what is empty: no kind means observation, no us_person_data means none, and no stale or expired means neither.";
 
 const SHOWN = 5;
+const NOTABLE_EACH = 3; // country_summary: a program's notable items in the brief form
 const some = (list, n, f = (x) => x) => ((list || []).length > n
   ? { total: list.length, shown: n, items: list.slice(0, n).map(f) }
   : (list || []).map(f));
@@ -51,7 +53,7 @@ export const BRIEF = {
       ...pick(out, ["as_of", "age_hours", "source", "rebuilt_every_hours"]),
       note: "state judges each program's newest data against its own windows: fresh, late or stale. Partly stale means " +
         "the parts in not_current have no current reading though the rest has. page_failed means the program's page " +
-        "failed its last check. program with an id gives that program's sources, schedule and licence in full.",
+        "failed its last check. program with an id gives that program's sources, their usual delay, schedule and licence in full.",
       programs: live.map((p) => lean({
         id: p.id, name: p.name, watches: p.watches, site: p.site, ...pick(p.in_cop, ["state", "not_current", "data_as_of", "items", "anomalies"]),
         from_previous: p.in_cop.from_previous, page_failed: p.page_check ? p.page_check.ok === false : undefined,
@@ -72,6 +74,29 @@ export const BRIEF = {
       how_to_read: howToRead([...items, ...(closest || []), ...(last ? [last] : [])]),
       items: items.map((r) => row(r, tags)), ...(closest ? { closest: closest.map((r) => row(r, tags)) } : {}),
       attribution: credits(attribution) };
+  },
+
+  // The first of each program's notable items, so that all of them show; the outages and the board's layers in a line each.
+  country_summary(out) {
+    const n = {};
+    const notable = out.notable.filter((r) => (n[r.program] = (n[r.program] || 0) + 1) <= NOTABLE_EACH).slice(0, 12);
+    const layer = (L) => lean({ name: L.name, state: L.state, condition: L.condition, text: L.text || (L.usual ?? L.usual_per_week) === undefined ? L.text : `${L.recent} against a usual ${L.usual ?? L.usual_per_week}`, coverage: L.coverage });
+    const t = out.outage_triage;
+    const newest = out.programs.map((p) => p.newest).filter(Boolean);
+    return { ...pick(out, ["as_of", "age_hours", "source", "country", "name"]), note: `${out.note} ${ROW_NOTE}`,
+      how_to_read: howToRead([...notable, ...newest]),
+      programs: out.programs.map((p) => ({ ...pick(p, ["program", "state", "data_as_of", "items"]),
+        ...lean({ warnings: p.warnings || null, anomalies: p.anomalies || null, near: p.near || null, expired_left_out: p.expired_left_out || null, last_good_copies: p.last_good_copies || null }),
+        ...(p.newest ? { newest: pick(row(p.newest), ["id", "title", "data_as_of", "data_as_of_precision", "link", "stale"]) } : {}) })),
+      no_item: out.no_item.map((x) => (x.expired ? `${x.program} (${x.expired} expired)` : x.program)),
+      no_current_data: out.no_current_data,
+      notable_total: out.notable_total, notable_per_program: NOTABLE_EACH, order: out.order, notable: notable.map((r) => ({ ...row(r), ...(r.changed_recently ? { changed_recently: true } : {}) })),
+      direction: { ...out.direction, places: out.direction.places.map((x) => ({ ...pick(x, ["area", "name", "word", "reading", "word_note", "since", "was"]), layers: (x.layers || []).map(layer) })) },
+      outage_triage: t.records && t.records.length
+        ? { count: t.count, note: "A reading sorts public reports. It is not a finding of cause. outage_triage gives each layer and the caveats.",
+          records: t.records.slice(0, SHOWN).map((x) => lean({ id: (x.outage || {}).id, title: (x.outage || {}).title, started_at: (x.outage || {}).started_at, reading: x.reading, base_rate: x.base_rate ? x.base_rate.text : null })) }
+        : pick(t, ["count", "none"]),
+      more: out.more, attribution: credits(out.attribution) };
   },
 
   get_item(out) {
@@ -180,6 +205,8 @@ export const BRIEF = {
     return { ...out, forecasts: out.forecasts.map((f) => (f.status === "open" ? open(f) : pick(f, [...keep, "evidence"]))) };
   },
 
+  check_forecasts: briefKit,
+
   upcoming_events(out, a) {
     const limit = a.limit ?? 20;
     const notes = {};
@@ -243,4 +270,5 @@ export const BRIEF = {
       attribution: credits(out.attribution) };
   },
 };
+BRIEF.show_map = BRIEF.search_items; // the page draws from the same rows
 BRIEF.named_join = (out, a) => (a.id === "three-signal" ? BRIEF.three_signal : BRIEF.outage_triage)(out, a);

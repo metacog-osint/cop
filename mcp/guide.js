@@ -53,6 +53,9 @@ export const GLOSSARY = `# COP glossary
   window; stale is past the stale window or not read at all, and its items are a last good copy.
 - **Partly stale** (suite_status): the program's newest items are current, but the parts named in not_current are not:
   every item in them is out of date. A figure from such a part needs its date.
+- **Usual delay** (suite_status with program, get_item): the hours from an item's own date to the first COP build that
+  carried it, as a median and as the time nine items in ten were within, measured from COP's ledger. No figure is given
+  under 20 items, or where the item's date is only the time its program read it.
 - **Expired**: an item past its own valid_until. Its program still lists it, but what it reports no longer holds.
 - **Pick**: each program's strongest placed anomaly by its own rules, at most five a day, one program at a time.
   Picks are never compared across programs.
@@ -87,6 +90,7 @@ const FILE_LABELS = {
   threeSignal: "The four-signal join (three-signal.json)",
   direction: "Direction of concern (direction.json)",
   lanes: "Lane records (lanes.json)",
+  delays: "Each source's usual delay (history/delays.json)",
   events: "The programs' dated events (events.json)",
   history: "The history set (history/manifest.json)",
 };
@@ -217,7 +221,8 @@ export const PROMPTS = [
       return say(
         `Brief ${key} from COP.\n` +
           (isCountry
-            ? `1. search_items with country "${key}": current items, warnings and anomalies first.\n`
+            ? `1. country_summary with country "${key}": every program's count, what changed, and what could not be read. ` +
+              "search_items with the same country lists the routine items it only counts.\n"
             : `1. direction with area "${key}": the word and each layer's movement.\n`) +
           `2. history with place "${key}" and days 7: each layer's week and what was new, changed or ended.\n` +
           "3. get_item for each anomaly you cite: its sources, measurements and baseline.\n" +

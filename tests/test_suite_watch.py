@@ -201,7 +201,7 @@ class Watch(unittest.TestCase):
         good, problems = watch.load_accepted(doc)
         self.assertEqual(problems, [])
         self.assertEqual([(e["program"], e["source"]) for e in good if "problem" not in e], [("vigil", "threatcluster")])
-        self.assertEqual([e["problem"] for e in good if "problem" in e], ["unread:headwind:dgtresor-gels"])
+        self.assertEqual([e["problem"] for e in good if "problem" in e], ["unread:headwind:dgtresor-gels", "fault:launch:read:A1694/26-NTTT"])
 
     def test_a_health_file_of_the_wrong_shape_is_a_problem_not_quiet(self):
         for bad in ({}, {"programs": []}, {"programs": {"vis": {}}}, [], "x"):
@@ -675,6 +675,30 @@ class MoreChecks(unittest.TestCase):
     def test_a_server_that_does_not_answer_is_a_waiting_problem(self):
         [p] = watch.check_mcp("http://127.0.0.1:1/mcp")
         self.assertEqual((p.id, p.waits), ("mcp-down", True))
+
+    def test_the_registry_listing_is_compared_with_the_server_and_the_repository(self):
+        listing = {"server": {"name": "io.github.metacog-osint/cop", "version": "0.2.3"}}
+        ids = lambda *a: [p.id for p in watch.check_registry(*a)]  # noqa: E731
+        self.assertEqual(ids(listing, "0.2.3", "0.2.3"), [])
+        self.assertEqual(ids(listing, None, "0.2.3"), [], "a server that did not answer is mcp-down, not this")
+        self.assertEqual(ids(listing, "0.3.0", "0.3.0"), ["registry-behind"])
+        self.assertEqual(ids(listing, "0.2.3", "0.3.0"), ["registry-behind"])
+        [p] = watch.check_registry(listing, "0.3.0", None)
+        self.assertIn("lists version 0.2.3; the live server is 0.3.0 and server.json is not known", p)
+        for bad in ({}, {"server": {}}, []):
+            self.assertEqual(ids(bad, "0.2.3", "0.2.3"), ["registry-unreadable"])
+
+    def test_a_listing_behind_is_held_a_day_then_fails_one_run(self):
+        self.assertEqual(watch.hold_hours("registry-behind"), watch.REGISTRY_HOURS)
+        self.assertEqual(watch.hold_hours("registry-unreadable"), watch.REGISTRY_HOURS)
+
+    def test_the_live_version_is_read_from_initialize(self):
+        from unittest import mock
+        good = '{"result": {"serverInfo": {"name": "cop", "version": "0.3.0"}}}'
+        with mock.patch.object(watch, "ask_mcp", return_value=good):
+            self.assertEqual(watch.live_version("u"), "0.3.0")
+        with mock.patch.object(watch, "ask_mcp", side_effect=OSError("down")):
+            self.assertIsNone(watch.live_version("u"))
 
     def test_the_new_files_are_read_when_named(self):
         import tempfile

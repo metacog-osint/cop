@@ -42,7 +42,7 @@ test("every tool named in the instructions exists, and no description is cut", a
   }
   for (const t of tools) {
     assert.ok(t.description.length <= 2048, `${t.name}: ${t.description.length}`);
-    assert.ok(t.inputSchema.properties.detail || t.name === "forecast_record", `${t.name} takes detail`);
+    assert.ok(t.inputSchema.properties.detail || ["forecast_record", "search", "fetch"].includes(t.name), `${t.name} takes detail`);
   }
   await c.close();
 });
@@ -52,7 +52,7 @@ test("a default call answers within the budget, and detail full gives everything
   const id = JSON.parse(text(await c.callTool({ name: "search_items", arguments: { limit: 1 } }))).items[0].id;
   const calls = [["suite_status"], ["search_items"], ["search_items", { country: "US" }], ["get_item", { id }], ["top_picks"],
     ["outage_triage"], ["list_forecasts"], ["forecast_record"], ["upcoming_events"], ["three_signal"], ["direction"],
-    ["lane_record"], ["named_join", { id: "outage-triage" }]];
+    ["lane_record"], ["claim_evidence", { claim: "Ships were attacked near Iran" }], ["check_forecasts"], ["show_map"], ["show_map", { country: "US" }], ["named_join", { id: "outage-triage" }], ["country_summary", { country: "US" }], ["country_summary", { country: "UA" }]];
   for (const [name, args = {}] of calls) {
     const brief = text(await c.callTool({ name, arguments: args }));
     assert.ok(brief.length <= BRIEF_MAX, `${name} ${JSON.stringify(args)}: ${brief.length} characters`);

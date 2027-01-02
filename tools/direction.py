@@ -17,6 +17,8 @@ The area's word is a count of layers moving, stated with its rule:
     Steady        layers read, none moved
     Building      fewer than two layers have enough history to read
 
+A GPS layer over countries where Noisefloor hears too few aircraft is "blind". It is not read, so it does not count.
+
 Ship transits are a condition, listed beside the reading and not counted, since PortWatch lags by up to 16 days.
 
 The voice rule holds. This says which measurements moved against their own recent normal. It is not a warning, a
@@ -39,10 +41,11 @@ import three_signal as ts  # noqa: E402
 from country_names import country_name  # noqa: E402
 import triage as tri  # noqa: E402
 
-JOIN = {"id": "direction", "version": "0.2", "published": True,
+JOIN = {"id": "direction", "version": "0.3", "published": True,
         "inputs": ["noisefloor", "cordon", "blackout", "wake", "watchfloor", "verdict"]}
 PUBLIC_NAME = "direction.json"
 
+RULE = "2"               # the rule the words are read by; a change to any threshold or layer starts a new count
 RECENT_DAYS = 7          # the window read
 PRIOR_DAYS = 14          # the days before it, the area's own recent normal
 MIN_RECENT = 5           # days the layer must have been read in the window ...
@@ -59,6 +62,7 @@ WIDE_SHARE = 1 / 3       # a many-country item counts for an area only if this s
 ITEMS_SHOWN = 4          # items listed under a layer of a warning problem
 NEAR_KM = 150            # a Noisefloor event's point is a grid cell's centre: within this of a country counts for it
 FEED_HISTORY_DAYS = {"attacks": 30}   # Wake's feed carries UKMTO's reports for 30 days, so its history predates Wake
+UNREADABLE = ("thin", "blind")   # states of a layer that was not read, so it is no part of the word
 CONDITIONS = ("traffic",)  # shown beside the reading, never counted: PortWatch lags up to 16 days (Gulf charter, 4)
 COUNTRIES = ROOT / "doctrine" / "kit" / "geo" / "countries.json"
 
@@ -243,7 +247,12 @@ def _read_days(mem, program, days):
 
 
 def _same(k, r):
-    """One report under two ids (Cordon's embassy alerts reach it by two routes) is one report."""
+    """One report under two ids (Cordon's embassy alerts reach it by two routes) is one report. UKMTO has given one
+    number to different reports, and Wake gives each its own id, so there the id says which report it is."""
+    return (mem_tool.family(k), k) if k.startswith("wake:ukmto:") else _same_title(k, r)
+
+
+def _same_title(k, r):
     return (mem_tool.family(k), tuple(sorted(r.get("c") or [])), " ".join(str(r.get("t") or "").lower().split()))
 
 
@@ -289,6 +298,7 @@ def read_interference(mem, area, today, index, detail, shapes):
                   "test": {"kind": "count", "a": a, "b": b, "ra": len(got_r), "rb": len(got_p), "through": days[-1]},
                   "text": f"{a} Major or Notable in the last 7 days, against about {usual:.1f} a week in the 14 days "
                           "before."}
+    seen = gps_coverage(mem, area, recent + prior)
     if a == 0 and b == 0:
         out |= {"state": "quiet", "text": "None in the last 21 days."}
     else:
@@ -298,16 +308,7 @@ def read_interference(mem, area, today, index, detail, shapes):
         listed = _listed(mem, area, "interference", today, recent, index)
         if listed:
             out["items"] = listed
-    return out
-
-
-def coverage_of(snapshot):
-    """Noisefloor's coverage of its newest day, from its daily summary: {day, not_covered_countries, thin_countries}, or
-    None when the snapshot holds none."""
-    found = [p["coverage"] for p in (f.get("properties") or {} for f in snapshot.get("features") or [])
-             if str(p.get("id")).startswith("noisefloor-summary-") and isinstance(p.get("coverage"), dict)
-             and p["coverage"].get("day")]
-    return max(found, key=lambda c: c["day"]) if found else None
+    return mark_coverage(out, seen, area.get("countries") or [])
 
 
 def _listing(codes):
@@ -315,54 +316,82 @@ def _listing(codes):
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def mark_coverage(doc, coverage, config):
-    """Say where the GPS layer cannot see. Noisefloor measures interference from the aircraft it hears, so no event over a
-    country with no aircraft data is not a reading of none. A place with no event reads "blind" when Noisefloor had no
-    aircraft data over any of its countries, and "partly_blind" when it had none, or few aircraft, over some. A place with
-    events keeps its reading and names the gap in `coverage`. The place's word is not changed: it counts layers that
-    moved, and a layer that saw nothing never moved."""
-    if not coverage:
-        return
-    none, few = set(coverage.get("not_covered_countries") or []), set(coverage.get("thin_countries") or [])
-    countries = {a["area"]: a.get("countries") or [] for a in config["problems"] + config["areas"]}
-    day = _when(coverage["day"])
-    for x in doc["problems"] + doc["areas"]:
-        here = countries.get(x["area"]) or []
-        dark, thin = [c for c in here if c in none], [c for c in here if c in few]
-        if not dark and not thin:
-            continue
-        said = " ".join(([f"Noisefloor had no aircraft data over {_listing(dark)} on {day}."] if dark else [])
-                        + ([f"It heard few aircraft over {_listing(thin)} on {day}." if dark else
-                            f"Noisefloor heard few aircraft over {_listing(thin)} on {day}."] if thin else []))
-        for l in x["layers"]:
-            if l["layer"] != "interference" or l["state"] == "thin":
-                continue
-            if l["state"] != "quiet":
-                l["coverage"] = f"{said} Interference there could go unseen."
-            elif len(dark) == len(here):
-                l |= {"state": "blind", "text": f"Not visible. {said} Interference there would not be seen, so this is "
-                                                "no finding that there was none."}
-            else:
-                l |= {"state": "partly_blind", "text": f"No event seen in the last 21 days. {said} Interference there "
-                                                       "could go unseen."}
+def gps_coverage(mem, area, days):
+    """What Noisefloor could see over the area's countries on these days, from the coverage classes in the memory.
+
+    dark: countries it could not read on any day. partial: countries it read only in part, or not on every day.
+    unread: countries with a day whose class COP does not hold, which is never taken as covered."""
+    held = (mem.get("coverage") or {}).get("noisefloor") or {}
+    out = {"dark": [], "partial": [], "unread": []}
+    for cc in area.get("countries") or []:
+        got = [(held.get(cc) or {}).get(d) for d in days]
+        known = [c for c in got if c]
+        if len(known) < len(got):
+            out["unread"].append(cc)
+        if known and all(c == "not_covered" for c in known):
+            out["dark"].append(cc)
+        elif any(c != "covered" for c in known):
+            out["partial"].append(cc)
+    return out
 
 
-def dated_events(mem, area, layer, wanted):
-    """One (report, day) pair per report on each wanted day, so one report under two ids counts once."""
+def mark_coverage(layer, seen, countries):
+    """Say where the GPS layer cannot see. Noisefloor measures interference from the aircraft it hears, so no event where
+    it hears too few is not a reading of none. A place none of whose countries it could read is "blind", and is left
+    out of the word. "None" is said only where every country was covered on every day."""
+    if layer["state"] == "thin" or not countries:
+        return layer
+    dark, partial, unread = seen["dark"], seen["partial"], seen["unread"]
+    said = []
+    if dark:
+        said.append(f"Noisefloor heard too few aircraft over {_listing(dark)} to read any of the last 21 days.")
+    if partial:
+        said.append(f"{'It' if dark else 'Noisefloor'} read only part of {_listing(partial)}, or not on every day.")
+    if unread:
+        said.append(f"COP could not read Noisefloor's coverage of {_listing(unread)} for every day.")
+    if not said:
+        return layer
+    said = " ".join(said)
+    if len(dark) == len(countries):
+        near = layer["recent"] + layer["test"]["b"]
+        out = {k: v for k, v in layer.items() if k in ("layer", "name", "program")}
+        return out | {"state": "blind", "text": f"Not covered. {said} This is no finding that there was no interference."
+                      + (f" {near} event{'s' if near != 1 else ''} within {NEAR_KM} km of the border "
+                         f"{'are' if near != 1 else 'is'} left out." if near else "")}
+    if layer["state"] != "quiet":
+        return layer | {"coverage": f"{'Partly covered. ' if dark or partial else ''}{said} Interference there could go unseen."}
+    if dark or partial:
+        return layer | {"state": "partly_blind", "text": f"Partly covered. No event seen in the last 21 days. {said} "
+                                                         "Interference there could go unseen."}
+    return layer | {"state": "thin", "text": f"No event seen in the last 21 days, but {said} This is not a reading of none."}
+
+
+def dated_events(mem, area, layer, wanted, rule=RULE):
+    """One (report, day) pair per report on each wanted day, so one report under two ids counts once. Rule 1, kept for
+    the calls locked under it, merged reports by title and counted an alert subject on its first date only."""
+    same_of = _same_title if rule == "1" else _same
     program, dated, alerts = LAYER_PROGRAM[layer], set(), {}
     for k, r in mem["subjects"].items():
         if r["p"] != program or not in_family(k, r, layer) or not in_area(k, r, area, layer):
             continue
         if k.startswith("cordon:alert:"):
+            issues = r.get("issues") if rule != "1" else None
+            if issues:
+                # The date in the title tells one alert from the next, and an edit keeps it (104 alerts, Oct-Dec 2026).
+                text = mem_tool.undated(r.get("t"))
+                for titled, (first, _) in issues.items():
+                    same = ("cordon:alert", tuple(sorted(r.get("c") or [])), text, titled)
+                    alerts[same] = min(first, alerts.get(same, first))
+                continue
             # An embassy alert re-dated on a later day is the same alert: it counts on its first date only, as
             # triage counts it (alert_first_dated). memory.fold keeps every date it has carried, and min() here is
             # the first date only while memory never drops one from "at" (fold and merge both only add; a test in
             # tests/test_direction.py holds memory to that).
-            same, first = _same(k, r), min(r["at"], default=None)
+            same, first = same_of(k, r), min(r["at"], default=None)
             if first and (same not in alerts or first < alerts[same]):
                 alerts[same] = first
             continue
-        dated |= {(_same(k, r), d) for d in r["at"] if d in wanted}
+        dated |= {(same_of(k, r), d) for d in r["at"] if d in wanted}
     return dated | {(same, d) for same, d in alerts.items() if d in wanted}
 
 
@@ -461,7 +490,7 @@ def read_traffic(snapshot, area):
 
 def word_for(layers):
     moved = [x["state"] for x in layers if x["layer"] not in CONDITIONS]
-    readable = [s for s in moved if s != "thin"]
+    readable = [s for s in moved if s not in UNREADABLE]
     up, down = moved.count("up"), moved.count("down")
     if len(readable) < 2:
         if up:
@@ -546,7 +575,7 @@ def summary(board):
         if "press" in [l["layer"] for l in x["layers"] if l["state"] in ("up", "down")] and zone:
             zones.add(zone)
         if x["direction"] in ("rising", "edging_up", "mixed", "easing", "edging_down"):
-            groups.setdefault(x["direction"], []).append(f"{x['name']} ({', '.join(moved)})")
+            groups.setdefault(x["direction"], []).append(f"{x['name']} ({', '.join(moved) or 'steady today'})")
     parts = [f"{WORDS[w]}: {'; '.join(groups[w])}." for w in ("rising", "edging_up", "mixed", "easing", "edging_down")
              if groups.get(w)]
     steady = sum(1 for x in board if x["direction"] == "steady")
@@ -664,13 +693,14 @@ def main(argv=None) -> int:
     verdict = None
     if a.verdict and Path(a.verdict).exists():
         verdict = json.loads(Path(a.verdict).read_text(encoding="utf-8"))
+    if a.archive and not mem.get("issues_backfilled"):
+        mem_tool.backfill_issues(mem, a.archive)
     if a.archive and "directions" not in mem:
         backfill(mem, a.archive, config)
     doc = build(mem, snapshot, config, verdict)
     if a.picks and Path(a.picks).exists():
         doc["picks"] = pick_places(doc, snapshot, json.loads(Path(a.picks).read_text(encoding="utf-8")), config)
     log_directions(mem, doc)
-    mark_coverage(doc, coverage_of(snapshot), config)
     mem_tool.save(a.memory, mem)
     gate.write(JOIN, doc, a.publish, [PUBLIC_NAME])
     print(f"direction: rising {doc['rising'] or 'none'}; easing {doc['easing'] or 'none'}")

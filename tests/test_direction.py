@@ -130,52 +130,53 @@ class Direction(unittest.TestCase):
 
 
 class BlindGps(unittest.TestCase):
-    """No GPS event over a country with no aircraft data is not a reading of none."""
-    CFG = {"problems": [{"area": "gulf", "countries": ["IR", "AE"]}, {"area": "shutdowns", "worldwide": True}],
-           "areas": [{"area": "sudan", "countries": ["SD"]}, {"area": "india-pakistan", "countries": ["IN", "PK"]},
-                     {"area": "ukraine", "countries": ["UA"]}, {"area": "cuba", "countries": ["CU"]},
-                     {"area": "yemen", "countries": ["YE"]}]}
-    COVERAGE = {"day": "2026-12-27", "not_covered_countries": ["SD", "PK", "YE"], "thin_countries": ["UA", "IR"]}
+    """No GPS event over a country Noisefloor could not read is not a reading of none."""
+    DAYS = [f"2026-12-{n:02d}" for n in range(9, 30)]
+    TODAY = "2026-12-30"
 
-    def board(self, coverage):
-        gps = lambda state, text: {"layer": "interference", "state": state, "text": text}
-        none = lambda: gps("quiet", "None in the last 21 days.")
-        place = lambda a, x: {"area": a, "direction": "steady", "word": "Steady", "layers": [x, l("quiet")]}
-        doc = {"problems": [place("gulf", gps("steady", "25 in the last 7 days.")), place("shutdowns", l("steady"))],
-               "areas": [place("sudan", none()), place("india-pakistan", none()), place("ukraine", none()), place("cuba", none()),
-                         place("yemen", gps("thin", "No current data."))]}
-        d.mark_coverage(doc, coverage, self.CFG)
-        return {x["area"]: x for x in doc["problems"] + doc["areas"]}
+    def read(self, classes, events=()):
+        """The GPS layer for an area whose countries have these classes: one for every day, or a list of 21."""
+        held = {cc: dict(zip(self.DAYS, c if isinstance(c, list) else [c] * 21)) for cc, c in classes.items() if c}
+        mem = {"subjects": {}, "days": {}, "coverage": {"noisefloor": held},
+               "events": {"noisefloor": {x: [[15.0, 30.0, 1]] if x in events else [] for x in self.DAYS}}}
+        area = {"area": "a", "countries": list(classes), "center": [30.0, 15.0], "radius_km": 100}
+        return d.read_interference(mem, area, self.TODAY, {}, False, {})
 
-    def test_a_place_with_no_aircraft_data_reads_blind_never_none(self):
-        got = self.board(self.COVERAGE)
-        sudan = got["sudan"]["layers"][0]
-        self.assertEqual(sudan["state"], "blind")
-        self.assertIn("no aircraft data over Sudan on 27 Dec", sudan["text"])
-        self.assertIn("no finding that there was none", sudan["text"])
-        self.assertFalse(sudan["text"].startswith("None"))
-        for area, name in (("india-pakistan", "no aircraft data over Pakistan"), ("ukraine", "few aircraft over Ukraine")):
-            self.assertEqual(got[area]["layers"][0]["state"], "partly_blind")
-            self.assertIn(name, got[area]["layers"][0]["text"])
-            self.assertFalse(got[area]["layers"][0]["text"].startswith("None"))
+    def test_none_is_said_only_where_every_country_was_covered_on_every_day(self):
+        self.assertEqual(self.read({"IL": "covered", "LB": "covered"})["text"], "None in the last 21 days.")
+        one_day = ["covered"] * 20 + ["not_covered"]
+        for classes in ({"SD": "not_covered"}, {"UA": "partly"}, {"CU": one_day}, {"IL": "covered", "SD": "not_covered"},
+                        {"IL": None}, {"IL": "covered", "LB": None}, {"IL": ["covered"] * 20}):
+            got = self.read(classes)
+            self.assertNotIn(got["state"], ("quiet", "steady"), classes)
+            self.assertFalse(got["text"].startswith("None"), classes)
 
-    def test_only_the_gps_layer_changes_and_never_the_word(self):
-        got = self.board(self.COVERAGE)
-        self.assertEqual({x["word"] for x in got.values()}, {"Steady"})
-        self.assertEqual({x["layers"][1]["state"] for x in got.values()}, {"quiet"})
-        self.assertEqual(got["cuba"]["layers"][0]["text"], "None in the last 21 days.", "a covered place keeps its reading")
-        self.assertEqual(got["yemen"]["layers"][0]["text"], "No current data.", "a layer with no data already says so")
+    def test_a_place_noisefloor_could_not_read_is_not_covered_and_leaves_the_word(self):
+        got = self.read({"SD": "not_covered"})
+        self.assertEqual(got["state"], "blind")
+        self.assertTrue(got["text"].startswith("Not covered. "))
+        self.assertIn("too few aircraft over Sudan", got["text"])
+        self.assertEqual(d.word_for([l("blind"), l("quiet")]), "building", "a blind layer is not one of the layers read")
+        near = self.read({"SD": "not_covered"}, events=self.DAYS[-6:])
+        self.assertEqual(near["state"], "blind", "events near the border are no reading of the country")
+        self.assertIn("6 events within", near["text"])
+        self.assertNotIn("test", near)
 
-    def test_a_place_with_events_keeps_its_reading_and_names_the_gap(self):
-        gulf = self.board(self.COVERAGE)["gulf"]["layers"][0]
-        self.assertEqual((gulf["state"], gulf["text"]), ("steady", "25 in the last 7 days."))
-        self.assertIn("few aircraft over Iran on 27 Dec", gulf["coverage"])
+    def test_a_partly_covered_place_says_so_with_or_without_events(self):
+        got = self.read({"IN": "covered", "PK": "not_covered"})
+        self.assertEqual(got["state"], "partly_blind")
+        self.assertTrue(got["text"].startswith("Partly covered. "))
+        self.assertIn("Pakistan", got["text"])
+        self.assertNotIn("India", got["text"])
+        seen = self.read({"UA": "partly"}, events=self.DAYS[-6:])
+        self.assertEqual((seen["state"], seen["recent"]), ("up", 6))
+        self.assertTrue(seen["coverage"].startswith("Partly covered. "))
 
-    def test_the_newest_summary_is_read_and_a_missing_one_changes_nothing(self):
-        f = lambda day: {"properties": {"id": f"noisefloor-summary-{day}", "coverage": {"day": day}}}
-        self.assertEqual(d.coverage_of({"features": [f("2026-12-27"), f("2026-12-26"), {"properties": {"id": "x"}}]})["day"], "2026-12-27")
-        self.assertIsNone(d.coverage_of({"features": []}))
-        self.assertEqual(self.board(None)["sudan"]["layers"][0]["state"], "quiet")
+    def test_coverage_that_was_not_read_is_named_and_never_none(self):
+        got = self.read({"IL": None})
+        self.assertEqual(got["state"], "thin")
+        self.assertIn("could not read Noisefloor's coverage of Israel", got["text"])
+        self.assertIn("coverage of Israel", self.read({"IL": None}, events=self.DAYS[-6:])["coverage"])
 
 
 class RedatedAlerts(unittest.TestCase):
@@ -233,6 +234,61 @@ class RedatedAlerts(unittest.TestCase):
             memory.fold(mem, snapshot)
             self.assertEqual(mem["subjects"]["cordon:alert:QA:1"]["at"][0], "2026-11-20")
         self.assertEqual(mem["subjects"]["cordon:alert:QA:1"]["at"], ["2026-11-20", "2026-11-26", "2026-12-02"])
+
+
+class AlertsAndReports(unittest.TestCase):
+    """Rule 2: one alert is one dated title, and one UKMTO report is one id."""
+    DAYS = {f"2026-12-{n:02d}" for n in range(9, 30)}
+
+    def alert(self, item, title, day, earlier=()):
+        return {"type": "Feature", "geometry": None, "properties": {
+            "id": f"cordon:alert:LB:{item}", "subject_id": "cordon:alert:LB:same", "cop_program": "cordon",
+            "title": f"US embassy (LB): {title}", "countries": ["LB"], "event_start": f"{day}T08:00:00Z",
+            "data_as_of": f"{day}T08:00:00Z",
+            "measures": {"earlier": [{"title": t, "published_at": f"{x}T08:00:00Z"} for t, x in earlier]}}}
+
+    def memory(self):
+        import memory
+        mem, title = memory.empty(), "Security Alert: U.S. Embassy Beirut – December {}, 2026"
+        for day, item, n, earlier in (("2026-12-11", "a", 11, ()), ("2026-12-22", "b", 22, ()),
+                                      ("2026-12-24", "b", 22, ()), ("2026-12-27", "c", 27, ((title.format(22), "2026-12-22"),))):
+            memory.fold(mem, {"generated_at": f"{day}T12:00:00Z", "cop_programs": {"cordon": {"state": "fresh"}},
+                              "features": [self.alert(item, title.format(n), day, earlier)]})
+        return mem
+
+    def test_separate_alerts_under_one_subject_each_count_and_an_edit_does_not(self):
+        area, mem = {"countries": ["LB"]}, self.memory()
+        got = d.dated_events(mem, area, "notices", self.DAYS)
+        self.assertEqual(sorted(day for _, day in got), ["2026-12-11", "2026-12-22", "2026-12-27"])
+        self.assertEqual(len(d.dated_events(mem, area, "notices", self.DAYS, rule="1")), 1, "rule 1 calls keep rule 1")
+
+    def test_an_alert_is_described_from_its_own_first_day(self):
+        import memory
+        mem = self.memory()
+        line = memory.compare(mem, {"id": "cordon:alert:LB:c", "subject_id": "cordon:alert:LB:same", "countries": ["LB"],
+                                    "event_day": "2026-12-27"}, "2026-12-28")["line"]
+        self.assertIn("On the picture 2 days running", line)
+        self.assertIn("22 Dec, 5 days earlier", line)
+
+    def test_the_date_in_a_title_is_read_in_each_form(self):
+        import memory
+        for title, want in (("Security Alert: U.S. Embassy Doha – December 22, 2026 - https://qa.usembassy.gov/", "2026-12-22"),
+                            ("Maximum Telework at U.S. Embassy Kyiv, Ukraine [11 December 2026]", "2026-12-11"),
+                            ("Istanbul (Release Date: December 29, 2026)", "2026-12-29"),
+                            ("U.S. Embassy Kampala, Uganda(December 7, 2026)", "2026-12-07"),
+                            ("Traffic Disruptions on Friday, October 30", None), ("Bad date February 31, 2026", None)):
+            self.assertEqual(memory.titled_date(title), want, title)
+
+    def test_two_reports_with_one_number_are_two(self):
+        report = {"p": "wake", "t": "UKMTO report 267: Attack, Gulf of Oman, 24 Dec 2026", "at": ["2026-12-24"], "xy": [56.5, 24.8]}
+        mem = {"subjects": {"wake:ukmto:ukmto-267": report, "wake:ukmto:ukmto-267-20261224t095638": dict(report)}}
+        self.assertEqual(len(d.dated_events(mem, {"worldwide": True}, "attacks", self.DAYS)), 2)
+        self.assertEqual(len(d.dated_events(mem, {"worldwide": True}, "attacks", self.DAYS, rule="1")), 1)
+
+    def test_the_summary_never_prints_empty_brackets(self):
+        got = d.summary([{"name": "Cuba", "direction": "edging_up", "layers": [l("steady", "press")]}])
+        self.assertNotIn("()", got)
+        self.assertIn("Cuba (steady today)", got)
 
 
 class ChanceAndHold(unittest.TestCase):

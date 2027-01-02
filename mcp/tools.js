@@ -5,7 +5,7 @@
 // Every result carries `as_of` (when the data it rests on was built), `stale` where a part is a last good copy, and
 // the attribution lines of the programs it draws on, so an agent can cite and date every answer.
 
-import { NOTICES_NAME, NOTICES_NOTE, WATCHES, ruleFor } from "./rules.js";
+import { NOTICES_NAME, NOTICES_NOTE, WATCHES, kindWords, ruleFor } from "./rules.js";
 
 export const LIMIT_DEFAULT = 20;
 export const LIMIT_MAX = 50;
@@ -15,7 +15,7 @@ const TIER_RANK = { warning: 0, anomaly: 1, routine: 2 };
 // An item's prominence (Orbit, from orbit-2.89) orders items of one tier for reading; it is not a tier. An item with
 // none counts as standard. Tier decides first, prominence second, then the caller's own tie-breaks.
 const PROMINENCE_RANK = { lead: 0, standard: 1, background: 2 };
-const rankOf = (tier, prominence) => (TIER_RANK[tier] ?? 9) * 10 + (PROMINENCE_RANK[prominence] ?? PROMINENCE_RANK.standard);
+export const rankOf = (tier, prominence) => (TIER_RANK[tier] ?? 9) * 10 + (PROMINENCE_RANK[prominence] ?? PROMINENCE_RANK.standard);
 const HOUR = 3600 * 1000;
 
 const MEASURED_NOTE =
@@ -44,7 +44,7 @@ const SAME_TOPIC_NOTE =
 // data_as_of_precision, 16 Nov 2026) hold a number into
 // codes[column], so filters compare numbers and only returned rows are decoded. An index without `codes` reads as is.
 const columnsCache = new WeakMap();
-function cols(index) {
+export function cols(index) {
   let c = columnsCache.get(index);
   if (!c) {
     c = Object.fromEntries(index.fields.map((k, i) => [k, i]));
@@ -54,7 +54,7 @@ function cols(index) {
 }
 
 const decodersCache = new WeakMap();
-function decoders(index) {
+export function decoders(index) {
   let d = decodersCache.get(index);
   if (!d) {
     const codes = index.codes || {};
@@ -90,9 +90,10 @@ function ageHours(iso, now) {
   return Number.isFinite(t) ? Math.round(((now - t) / HOUR) * 10) / 10 : null;
 }
 
-export const COP_CREDIT = "COP, The Intelligence Company (https://cop.theintelligence.company)";
+export const SITE_URL = "https://cop.theintelligence.company";
+export const COP_CREDIT = `COP, The Intelligence Company (${SITE_URL})`;
 
-function attributionFor(index, programIds) {
+export function attributionFor(index, programIds) {
   const out = [COP_CREDIT];
   for (const id of [...new Set(programIds)].sort()) {
     const p = index.programs[id];
@@ -110,17 +111,18 @@ export function isExpired(validUntil, now) {
 
 // site: the program's own site, given in `link`'s place for an item with no page of its own (28 Dec 2026: 302 items),
 // so every row can be cited by an id and an address.
-function publicRow(r, now, site = null) {
+export function publicRow(r, now, site = null) {
   const { shard, near_countries: near, ...rest } = r; // shard is the server's business
   if (near && near.length) rest.near_countries = near;
   if (!rest.link && site) Object.assign(rest, { link: site, link_is: "the program's site; this item has no page of its own" });
   if (rest.data_as_of_precision == null) delete rest.data_as_of_precision; // said only for a date-only item
   if (rest.level_changed_at == null) delete rest.level_changed_at; // said only for a volcano alert (rules.js)
+  if (rest.change == null) { delete rest.change; delete rest.changed_at; } // said only for a notice that changed
   if (now !== undefined) rest.expired = isExpired(rest.valid_until, now);
   return rest;
 }
 
-function busEnvelope(index, now) {
+export function busEnvelope(index, now) {
   return {
     as_of: index.bus_generated_at,
     age_hours: ageHours(index.bus_generated_at, now),
@@ -330,13 +332,51 @@ export function suiteStatus(programs, now, index = null) {
   };
 }
 
+// --- how late a source usually is ------------------------------------------------------------------------------------
+
+// tools/delays.py measures it from COP's ledger, by the kind of item and its first source. kindOf mirrors kind_of there.
+export function kindOf(id) {
+  const s = String(id || "");
+  if (!s.includes(":")) return s.split("-").slice(0, 2).join("-");
+  const [head, ...rest] = s.split(":");
+  const word = rest.slice(0, -1).find((x) => /^[A-Za-z][A-Za-z0-9-]*$/.test(x));
+  return word ? `${head}:${word}` : head;
+}
+const hasFigure = (s) => ["event", "dated"].some((b) => s[b] && s[b].median_hours !== undefined);
+const delayRow = ({ program, source, ...rest }) => rest; // eslint-disable-line no-unused-vars
+
+// One program's sources: those with a figure, and the rest by name with the reason they have none.
+export function usualDelay(delays, id) {
+  if (!delays) return null;
+  const mine = (delays.sources || []).filter((s) => s.program === id);
+  const why = (s) => {
+    const sum = (k) => Math.max((s.event || {})[k] || 0, (s.dated || {})[k] || 0);
+    if (sum("found_late") >= s.rows / 2) return `${sum("found_late")} of ${s.rows} items were there before COP began to read the source on ${s.from_day}`;
+    if (sum("ahead") >= s.rows / 2) return `${sum("ahead")} of ${s.rows} items are dated ahead of the day they were seen`;
+    if (s.build_time_only) return "the item's date is only the time the program read it";
+    return `${s.rows} items, under the ${delays.min_rows} it takes`;
+  };
+  return { window: delays.window, note: delays.note, sources: mine.filter(hasFigure).map(delayRow),
+    no_figure: mine.filter((s) => !hasFigure(s)).map((s) => `${s.kind} (${s.publisher || s.source || "no source named"}): ${why(s)}`) };
+}
+
+function itemDelay(delays, program, id, sources) {
+  const src = ((sources || [])[0] || {}).id ?? null;
+  const s = delays && (delays.sources || []).find((x) => x.program === program && x.kind === kindOf(id) && x.source === src);
+  if (!s || !hasFigure(s)) return null;
+  const at = (b, from) => (s[b] && s[b].median_hours !== undefined
+    ? `${s[b].median_hours} hours after ${from} (nine in ten within ${s[b].slow_hours}${s[b].day_precision ? "; the dates give only the day, so this can be up to 24 hours too long" : ""})` : null);
+  return `Items of this kind from ${s.publisher || s.source} usually reach COP ${[at("event", "what they describe began"), at("dated", "the date on them")].filter(Boolean).join(", and ")}, ` +
+    `measured from ${delays.window.from} to ${delays.window.to}. It describes the past, not this item.`;
+}
+
 // suite_status for one program: its whole entry, with nothing left out.
-export function oneProgram(status, id) {
+export function oneProgram(status, id, delays = null) {
   if (!id) return status;
   const programs = status.programs.filter((p) => p.id === id);
   if (!programs.length) throw new ToolError(`No program "${id}". Programs: ${status.programs.map((p) => p.id).join(", ")}.`);
   const { as_of, age_hours, source, rebuilt_every_hours, note } = status;
-  return { as_of, age_hours, source, rebuilt_every_hours, note, one_program: id, programs };
+  return { as_of, age_hours, source, rebuilt_every_hours, note, one_program: id, programs, usual_delay: usualDelay(delays, id) };
 }
 
 // --- search_items ---------------------------------------------------------------------------------------------------
@@ -357,21 +397,44 @@ export function searchWords(text) {
 }
 // A plural finds its singular ("attacks", "Attack"). A word of up to three letters must start a word ("war" is not in
 // "Delaware"); a longer one may sit inside one, as before.
-function hasWord(folded, w) {
+export function hasWord(folded, w) {
   const find = (x) => (x.length > 3 ? folded.includes(x) : ` ${folded}`.includes(` ${x}`));
   return find(w) || (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") && find(w.slice(0, -1)));
 }
 const foldedCache = new WeakMap();
-function foldedRows(index) {
+export function foldedRows(index) {
   let f = foldedCache.get(index);
   if (!f) {
     const C = cols(index);
-    f = new Map(index.rows.map((r) => [r, fold(`${r[C.title] || ""} ${r[C.id] || ""}`)]));
+    f = new Map(index.rows.map((r) => [r, fold(`${r[C.title] || ""} ${r[C.id] || ""} ${kindWords(r[C.id])}`)]));
     foldedCache.set(index, f);
   }
   return f;
 }
 const CLOSEST_MAX = 5;
+
+// A search for GPS interference in a place that finds none (29 Dec 2026): the result said nothing of why that proves
+// little, and direction.json, which does, covers only COP's own areas. The rows Noisefloor files there can be of another
+// kind (a count of military aircraft), so the note rests on the interference items alone.
+const GPS_WORD = /^(gps|gnss|jam\w*|spoof\w*)$/;
+const NOT_INTERFERENCE = /^noisefloor-(milair|roti|limb|swx|summary)/;
+export const isInterference = (id) => /^noisefloor-/.test(id) && !NOT_INTERFERENCE.test(id);
+let regionNames = null; // made once: making one for each name took most of the first call's time
+export function countryName(code) {
+  try { return (regionNames ||= new Intl.DisplayNames(["en"], { type: "region" })).of(code) || code; } catch { return code; }
+}
+function gpsNote(index, { programs, words, country, placed, hits }) {
+  if (programs && !programs.includes("noisefloor")) return {};
+  const gps = words.some((w) => GPS_WORD.test(w) || (programs && w === "interference"));
+  if (!gps && (words.length || !programs)) return {}; // the search is not about GPS
+  if (!placed && hits.length) return {};
+  if (hits.some((h) => isInterference(h[3]))) return {};
+  const c = index.gps_coverage;
+  const on = c && country && (c.not_covered.includes(country) ? "had no aircraft data" : c.thin.includes(country) ? "heard few aircraft" : null);
+  return { gps_note: "No GPS interference item matches. That is no finding that GPS worked normally: Noisefloor sees " +
+    "interference only through the aircraft it hears, so where few aircraft are heard, interference can go unseen." +
+    (on ? ` It ${on} over ${countryName(country)} on ${c.day}.` : "") };
+}
 
 function toRad(d) {
   return (d * Math.PI) / 180;
@@ -396,7 +459,8 @@ export function distanceKm(row, lat, lon) {
   return null;
 }
 
-export function searchItems(index, args, now) {
+// opts is for show_map (mcp/map.js), which may list more and counts the matches that have a point.
+export function searchItems(index, args, now, opts = {}) {
   const a = args || {};
   const known = Object.keys(index.programs);
   const programs = a.program == null ? null : [].concat(a.program);
@@ -411,7 +475,7 @@ export function searchItems(index, args, now) {
   const since = a.since ? Date.parse(a.since) : null;
   if (a.since && !Number.isFinite(since)) throw new ToolError(`since must be an ISO 8601 time, got "${a.since}".`);
   const near = a.near || null;
-  const limit = Math.min(Math.max(1, a.limit ?? LIMIT_DEFAULT), LIMIT_MAX);
+  const limit = Math.min(Math.max(1, a.limit ?? opts.limit ?? LIMIT_DEFAULT), opts.max ?? LIMIT_MAX);
   const offset = Math.max(0, Math.floor(a.offset ?? 0));
   const includeExpired = Boolean(a.include_expired);
   const tagWants = tagFilters(index, a);
@@ -498,6 +562,7 @@ export function searchItems(index, args, now) {
   return {
     ...busEnvelope(index, now),
     matched: hits.length,
+    ...(opts.countPlaced ? { matched_with_place: hits.filter((h) => h[4][C.point]).length } : {}),
     returned: page.length,
     ...(expiredOut
       ? { expired_left_out: expiredOut, expired_note: `${expiredOut} matching ${expiredOut === 1 ? "item is" : "items are"} past valid_until and left out; pass include_expired true to list ${expiredOut === 1 ? "it" : "them"} (each row says expired).` }
@@ -517,6 +582,7 @@ export function searchItems(index, args, now) {
       ? { no_country_left_out: noPlace, no_country_note: `${noPlace} more items fit the other filters but name no country and have no place ` +
           "near one, so this search cannot say whether they concern it; search without country to see them." }
       : {}),
+    ...gpsNote(index, { programs, words, country, placed: Boolean(country || state || near), hits }),
     ...(words.length && !hits.length ? noMatch(words, found, partial, expiredOut) : {}),
     ...(offset ? { offset } : {}),
     ...(hits.length > offset + page.length
@@ -550,9 +616,9 @@ export function searchItems(index, args, now) {
     return {
       words_found: counts,
       no_match_note:
-        "No current item carries every word of text in its title or id" +
+        "No current item carries every word of text in its title, its id or the name of its kind" +
         (expired ? `, though ${expired} expired ones do (include_expired true lists them)` : "") +
-        ". words_found counts the items that carry each word. This is a search of titles, so it is no finding that " +
+        ". words_found counts the items that carry each word. This is a search of titles and kinds, so it is no finding that " +
         "nothing happened: try fewer or other words, or country, near or program.",
       // One word in common is chance ("day"); two or more make a near miss worth listing.
       ...(top.length && best > 1 && best < ws.length
@@ -566,7 +632,7 @@ export function searchItems(index, args, now) {
   }
 }
 
-function siteOf(index, program) {
+export function siteOf(index, program) {
   return ((index.programs || {})[program] || {}).site ?? null;
 }
 
@@ -720,7 +786,7 @@ export function laneRecord(lanes, args, now) {
   };
 }
 
-export function getItem(index, shardDoc, id, now, lanes = null) {
+export function getItem(index, shardDoc, id, now, lanes = null, delays = null) {
   const row = findRow(index, id);
   const feature = row && shardDoc && shardDoc.items ? shardDoc.items[id] : null;
   if (!feature) {
@@ -752,6 +818,7 @@ export function getItem(index, shardDoc, id, now, lanes = null) {
     item: feature,
     space_weather_in_its_hours: swx && typeof swx === "object" ? swx : null,
     lane_record: laneLine(lanes, row.program, id),
+    usual_delay: itemDelay(delays, row.program, id, p.sources),
     same_topic_in_other_layers: sameTopic(index, row, now),
     attribution: attributionFor(index, [row.program]),
     data_gaps: partOf(id) ? partGaps(index, now, null, [partOf(id)]) : [],

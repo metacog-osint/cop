@@ -30,28 +30,54 @@ give.
 
 The server is at https://cop.theintelligence.company/mcp. It is read-only, it calls no AI model, and it works with
 clients of MCP protocol 2026-07-28 and of the 2025 versions. Results are brief by default, and `detail: "full"` gives
-every field.
+every field. Every tool publishes the shape of its result as an `outputSchema`.
 
 | Tool | What it gives |
 |---|---|
 | `search_items`, `get_item` | Items by word, country, program or date, and one item in full with its sources |
+| `show_map` | The same search drawn on a world map inside the chat, in assistants that support MCP Apps |
+| `country_summary` | One country in one call: how many items each program has, what changed first, and what could not be read |
+| `search`, `fetch` | The same items as documents to cite, in the shape that OpenAI's guide asks of a server for ChatGPT |
 | `top_picks` | The day's strongest measured anomalies, at most five |
-| `suite_status` | How fresh each program's data is, and which parts are old |
+| `suite_status` | How fresh each program's data is, which parts are old and, for one program, how late each source usually is |
 | `direction` | Where each layer moved in the last 7 days against the 14 before |
 | `outage_triage` | What hazards, notices and press attention show around each internet outage |
 | `three_signal` | GPS interference, notices, outages and press reports side by side for the Gulf |
 | `named_join` | Any of COP's published joins, by its id in `config/joins.json` |
 | `history` | What every layer showed for one place over a range of days |
+| `claim_evidence` | The items that bear on a claim, and what each layer could see, with no verdict |
 | `list_forecasts`, `forecast_record` | Verdict's public forecasts and their scores |
+| `check_forecasts` | Every settled forecast, the score worked out again, and your score if you disagree |
 | `upcoming_events` | Dated events ahead, such as launches, predicted reentries and rule dates |
 | `lane_record` | How each kind of item has behaved since its logging began |
 
 There are also four prompts (`weekly_gulf_call`, `outage_check`, `place_brief` and `what_changed_today`) and four
-resources (the voice rule, a glossary, the rules for each program's items, and live source health).
+resources (the voice rule, a glossary, the rules for each program's items, and live source health). A fifth resource,
+`ui://cop/map.html`, is the page that `show_map` draws. It holds its own script, style and land outline and loads nothing
+from outside. Its source is [`mcp/map-view.html`](mcp/map-view.html), and `python tools/map_view.py --write` builds it.
 
 [`mcp/CHANGELOG.md`](mcp/CHANGELOG.md) lists what changed in each version. [`evals/mcp`](evals/mcp/README.md) holds
 the questions the server is tested on, the grading rubric and the results, failures included. The JSON files are
 described in OpenAPI 3.1 at https://cop.theintelligence.company/openapi.json.
+
+## How the findings are checked
+
+- **Outage check.** COP replayed its outage check on internet shutdowns that Access Now documented in 2025. In the run
+  with all three layers, 25 of 157 shutdowns (15.9%) read "natural", against 5.8% of ordinary days in the same countries.
+  India has 23 of those 25. Without India the figures are 2.1% and 1.7%. Most shutdowns read "open", so the check does
+  not detect shutdowns. [Method and full table](https://cop.theintelligence.company/scoring#triage).
+- **GPS interference.** These items come from Noisefloor, which compares itself with [GPSJam](https://gpsjam.org/), a map
+  made from other receiver networks. From 1 October 2025 to 27 December 2026 it found 72% of the area-days that GPSJam
+  shows at jamming scale, where it had enough aircraft to judge. Its hit rate has been under its 70% pass mark in every
+  month since August 2026. GPSJam did not show 16.5% of the area-days that Noisefloor reported. These figures were read
+  on 29 December 2026. [Latest figures](https://noisefloor.theintelligence.company/validation#agreement).
+- **Direction of concern.** [Verdict](https://verdict.theintelligence.company/) scores the words that say an area moved,
+  and COP repeats its counts on the [scoring page](https://cop.theintelligence.company/scoring#lanes).
+- **Faults and corrections.** The [status page](https://theintelligence.company/status/) shows how fresh each program is,
+  and the [corrections page](https://theintelligence.company/corrections/) lists published statements that were wrong.
+
+The `freshness alarm` workflow fails when data anywhere in the suite is late or missing. Its red runs are alerts about
+data, and the `tests` workflow reports on the code.
 
 ## Run your own copy
 

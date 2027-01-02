@@ -149,6 +149,11 @@ HEAD = """<!doctype html>
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}">
+<meta property="og:image" content="https://cop.theintelligence.company/card-fallback.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="COP&#x27;s name beside a map of the world, with the line: the latest findings from every Intelligence Company program.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142235'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e3a83b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e3a83b'/%3E%3C/svg%3E">
 <link rel="preload" href="../fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shared/tic-time.css">
@@ -188,6 +193,7 @@ FOOT = """  <p class="credits">From the direction log (<a href="../data/directio
 </main>
 <script src="../shared/tic-time.js"></script>
 <script src="../brief.js"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "b57ed2949a6842e5a45837b0b6f8aef2", "spa": false}'></script>
 </body>
 </html>
 """
@@ -271,7 +277,7 @@ def month_page(mo, newer, older):
     if newer:
         nav.append(f'<a href="{_esc(newer)}.html">Later: {_esc(month_name(newer))}</a>')
     body = month_body(mo) + (f'  <p class="note">{" · ".join(nav)}</p>\n' if nav else "")
-    return page(f"Direction of concern, {mo['name']}", f"{SITE}/direction/{mo['month']}.html",
+    return page(f"Direction of concern, {mo['name']}", f"{SITE}/direction/{mo['month']}",
                 f"Which places' concern rose or fell in {mo['name']}: {summary(mo)}.", body)
 
 

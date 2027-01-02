@@ -66,6 +66,10 @@ It checks these things the picture cannot say about itself:
      "none": the file could not be read, is over its age limit or names another contract. It is most often a late
      run at Noisefloor, so like a source not read it is held, and fails a run only once it has lasted SWX_HOURS, 6 h
      (since 26 Dec 2026). A health.json with no `swx` block is not checked, and neither is an offline build's.
+  21. The official MCP registry's latest listing of COP's server (--registry) names an older or different version than
+     the live server gives at initialize, or than server.json in this repository (since 29 Dec 2026). A release is
+     listed by hand, so it is held, and fails a run only once it has lasted REGISTRY_HOURS, 24 h. A registry that
+     cannot be read is held the same way. Read only when the snapshot is an address, or when --registry names a file.
 
 Each problem has a stable id made where it is found (the check, the program, the source where there is one:
 `state:vigil`, `dropped:elements`, `unread:blackout:ioda-gatech`, `lint:launch`, `empty:orbit`,
@@ -134,6 +138,9 @@ TRIAGE_LOG = "https://api.github.com/repos/metacog-osint/cop/releases/tags/triag
 BRIEFS = "https://cop.theintelligence.company/brief/briefs.json"
 BRIEF_HOUR = 14         # UTC; the day's brief is written by the first build after 12:00 UTC
 MCP = "https://cop.theintelligence.company/mcp"
+REGISTRY = ("https://registry.modelcontextprotocol.io/v0.1/servers/"
+            "io.github.metacog-osint%2Fcop/versions/latest")
+SERVER_JSON = Path(__file__).resolve().parents[1] / "server.json"
 JOIN_FILES = ("three-signal", "direction", "lanes", "hormuz-stream")  # site/data/<name>.json
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "programs.json"
 SAME_BUILD = ("state:", "empty:", "missing:", "picks-empty", "lint:")  # problems of one build: only a newer build confirms them
@@ -145,7 +152,8 @@ PUBLISHER_HOURS = 24.0  # a source not read fails a run only once it has lasted 
 RETURN_HOURS = 24.0     # a QUIET_RETURN problem back within this long of clearing is the same problem
 PUBLISHER = ("unread:",)
 SWX_HOURS = 6.0         # no current space weather reading fails a run only once it has lasted this long
-HOLD_HOURS = {"unread:": PUBLISHER_HOURS, "swx-none": SWX_HOURS}  # id prefix: hours a confirmed problem is held
+REGISTRY_HOURS = 24.0   # a release is listed by hand, so a listing behind it fails a run only after this long
+HOLD_HOURS = {"unread:": PUBLISHER_HOURS, "swx-none": SWX_HOURS, "registry-": REGISTRY_HOURS}  # id prefix: hours a confirmed problem is held
 QUIET_RETURN = ("unread:", "lint:")
 NOT_LOOKED = {          # the problem that says a document was not read: the ids of the problems found in it
     "snapshot-unreadable": ("state:", "missing:", "future:", "snapshot-age", "snapshot-no-"),
@@ -154,7 +162,8 @@ NOT_LOOKED = {          # the problem that says a document was not read: the ids
     "sitecheck-unreadable": ("sitecheck-",), "sitecheck-shape": ("sitecheck-",), "sitecheck-no-pages": ("sitecheck-",),
     "verdict-unreadable": ("verdict-no-time",), "verdict-sync-unreadable": ("verdict-sync-",),
     "triage-unreadable": ("triage-stale", "triage-no-time"), "ledger-unreadable": ("ledger-",),
-    "triage-log-unreadable": ("triage-log-",), "brief-unreadable": ("brief-late",), "mcp-down": ("mcp-tools",)}
+    "triage-log-unreadable": ("triage-log-",), "brief-unreadable": ("brief-late",), "mcp-down": ("mcp-tools",),
+    "registry-unreadable": ("registry-behind",)}
 FAULT_FILES = {"launch": "https://launch.theintelligence.company/data/faults.json"}  # program: its faults file
 FAULT_HOURS = 24.0      # a faults file not rewritten for this long no longer says what is open
 NOT_LOOKED.update({f"faults-{why}:{prog}": (f"fault:{prog}:", f"faults-no-time:{prog}", f"faults-age:{prog}",
@@ -543,6 +552,31 @@ def check_mcp(url):
     return []
 
 
+def live_version(url):
+    """The version COP's MCP server gives at initialize, or None (check_mcp reports a server that does not answer)."""
+    try:
+        text = ask_mcp(url, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                           "clientInfo": {"name": "suite-watch", "version": "1"}})
+    except Exception:
+        return None
+    info = (mcp_result(text) or {}).get("serverInfo")
+    return info.get("version") if isinstance(info, dict) else None
+
+
+def check_registry(doc, live, ours):
+    """The registry's latest listing against the live server's version and server.json's. A version not known (None)
+    is not compared, and the text says so."""
+    server = doc.get("server") if isinstance(doc, dict) else None
+    listed = server.get("version") if isinstance(server, dict) else None
+    if not listed:
+        return [Problem("COP: the MCP registry's answer names no version, so the listing was not checked",
+                        "registry-unreadable", waits=True)]
+    if all(v in (None, listed) for v in (live, ours)):
+        return []
+    return [Problem(f"COP: the MCP registry lists version {listed}; the live server is {live or 'not known'} and "
+                    f"server.json is {ours or 'not known'}. Publish the listing", "registry-behind")]
+
+
 def beside(snapshot, name):
     """A file that sits beside today.geojson, on the site and in a local build."""
     if snapshot.startswith("http"):
@@ -737,6 +771,8 @@ def main(argv=None):
                                      "snapshot is an address)")
     ap.add_argument("--brief-hour", type=int, default=BRIEF_HOUR)
     ap.add_argument("--mcp", help=f"COP's MCP server (default {MCP}, asked only when the snapshot is an address)")
+    ap.add_argument("--registry", help="the MCP registry's latest listing of COP's server, file or address (default "
+                                       f"{REGISTRY}, read only when the snapshot is an address)".replace("%", "%%"))
     ap.add_argument("--programs", help="the programs the snapshot must hold (default config/programs.json, checked "
                                        "only when the snapshot is an address)")
     ap.add_argument("--joins", help="the folder or address holding the join files and picks.json (default: beside "
@@ -844,6 +880,14 @@ def main(argv=None):
     mcp = a.mcp or (MCP if live else None)
     if mcp:
         problems += check_mcp(mcp)
+    registry = a.registry or (REGISTRY if live else None)
+    if registry:
+        try:
+            listing, ours = read_json(registry), read_json(str(SERVER_JSON)).get("version")
+            problems += check_registry(listing, live_version(mcp) if mcp else None, ours)
+        except Exception as e:
+            problems.append(Problem(f"COP: the MCP registry could not be read ({type(e).__name__}: {e}), so the "
+                                    "listing was not checked", "registry-unreadable", waits=True))
     faults = dict(FAULT_FILES) if live else {}
     faults.update(f.split("=", 1) for f in a.faults if "=" in f)
     for program, where in sorted(faults.items()):

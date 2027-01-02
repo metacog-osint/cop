@@ -89,7 +89,8 @@ class LaneLog(unittest.TestCase):
         # The split is triage's reading when logged, never a scored outcome: "unconfirmed" is a scored outcome's word
         # on the scoring page, so triage's single-source dip is called a dip here.
         self.assertEqual(row["text"], "This lane: 2 flagged since 2026-11-25; triage read 1 as open, 1 as a single-source "
-                                      "dip (readings when logged, not outcomes); none scored yet.")
+                                      "dip (readings when logged, not outcomes); Verdict's counts were "
+                                      "not read on this build.")
         self.assertNotIn("unconfirmed", row["text"])
         self.assertEqual(row["by_reading"], {"open": 1, "unconfirmed": 1}, "the data keeps triage's own reading names")
         self.assertTrue(row["replay"]["text"].startswith("Replay, not live"))
@@ -98,6 +99,7 @@ class LaneLog(unittest.TestCase):
         for x in doc["lanes"]:
             self.assertFalse(x["rate_shown"])
             self.assertEqual(x["scored"], 0)
+            self.assertIsNone(x["scores"])
             for word in ("likely", "warning sign", "probability"):
                 self.assertNotIn(word, x["text"].lower())
         quiet = next(x for x in doc["lanes"] if x["id"] == "elements")
@@ -119,7 +121,59 @@ class LaneLog(unittest.TestCase):
         row = next(x for x in doc["lanes"] if x["id"] == "cop-direction")
         self.assertEqual(row["flagged"], 3, "an unscored place is not counted")
         self.assertEqual(row["text"], "This lane: 3 place calls locked over 1 week since 2026-11-23 (2 steady, 1 rising); "
-                                      "none scored yet.")
+                                      "Verdict's counts were not read on this build.")
+        self.assertIsNone(row["scores"], "an unread record is told apart from a count of none")
+
+    def verdict(self, *segments, lane="cop-direction", schema="tic-lane-record/1"):
+        blank = dict.fromkeys(("withdrawn", "not_checked", "void"))
+        return {"schema": schema, "as_of": "2026-12-29T12:41:16Z",
+                "lanes": [{"id": lane, "segments": [blank | s for s in segments]}]}
+
+    RULE_1 = {"method_version": "direction rule 1", "since": "2026-11-23", "flagged": 25, "confirmed": 9.0,
+              "unconfirmed": 7.0, "void": 2, "waiting": 7, "scored": 16.0, "scored_independent": 16.0}
+
+    def direction(self, rules, verdict):
+        calls = [{"type": "call", "rule": r, "week": "2026-11-23", "word": "steady", "scored": True} for r in rules]
+        doc = L.records(self.cfg, [], calls, None, at("2026-12-30T04:30:00"), verdict=verdict)
+        return next(x for x in doc["lanes"] if x["id"] == "cop-direction")
+
+    def test_the_direction_lane_repeats_verdicts_counts(self):
+        row = self.direction("1", self.verdict(self.RULE_1))
+        self.assertEqual(row["scored"], 16)
+        self.assertEqual({k: row["scores"]["segments"][0][k] for k in ("confirmed", "unconfirmed", "void", "waiting")},
+                         {"confirmed": 9, "unconfirmed": 7, "void": 2, "waiting": 7})
+        self.assertEqual(row["text"], "This lane: 1 place calls locked over 1 week since 2026-11-23 (1 steady). Verdict "
+                                      "scores only the calls whose word says that concern moved. Its count on "
+                                      "2026-12-29 covers 25 of them: 9 confirmed, 7 unconfirmed, 2 void, 7 waiting for an outcome.")
+        self.assertNotIn("%", row["text"], "counts only below 30 scored items")
+        self.assertFalse(row["rate_shown"])
+
+    def test_an_older_rule_keeps_its_own_counts(self):
+        row = self.direction("12", self.verdict(self.RULE_1))
+        self.assertEqual((row["method_version"], row["scored"]), ("direction rule 2", 0))
+        self.assertIn("(1 steady); none scored yet. Under direction rule 1, an earlier method counted apart: "
+                      "9 confirmed, 7 unconfirmed,", row["text"])
+
+    def test_an_unreadable_verdict_record_is_never_a_zero(self):
+        for bad in (None, {}, [], self.verdict(self.RULE_1, schema="other/1"), self.verdict(self.RULE_1, lane="vis")):
+            row = self.direction("1", bad)
+            self.assertIsNone(row["scores"])
+            self.assertIn("Verdict's counts were not read", row["text"])
+            self.assertNotIn("none scored yet", row["text"])
+        odd = self.direction("1", self.verdict(self.RULE_1 | {"scored": "16"}))
+        self.assertEqual(odd["scores"]["segments"], [], "a count that is not a number is left out")
+
+    def test_the_outage_lane_repeats_verdicts_counts(self):
+        L.update(self.path, self.cfg, {"triage": triage()}, at("2026-11-25T04:20:00"))
+        seg = {"method_version": self.lines()[0]["method_version"], "since": "2026-11-25", "flagged": 2, "confirmed": 0,
+               "unconfirmed": 0, "withdrawn": 0, "waiting": 1, "not_checked": 1, "scored": 0, "scored_independent": 0}
+        for scored, text in ((seg, "none scored yet."), (seg | {"confirmed": 1, "scored": 1, "waiting": 0},
+                             "Verdict's count on 2026-12-29: 1 confirmed, 1 not checked.")):
+            doc = L.records(self.cfg, self.lines(), [], None, at("2026-12-30T04:30:00"),
+                            verdict=self.verdict(scored, lane="blackout-outage-triage"))
+            row = next(x for x in doc["lanes"] if x["id"] == "blackout-outage-triage")
+            self.assertTrue(row["text"].endswith("(readings when logged, not outcomes); " + text), row["text"])
+            self.assertEqual(row["scored"], scored["scored"])
 
     def test_every_program_has_a_lane_and_prefix_lanes_come_first(self):
         progs = {p["id"] for p in json.loads((ROOT / "config" / "programs.json").read_text(encoding="utf-8"))["programs"]}

@@ -110,14 +110,22 @@ class DirectionLog(unittest.TestCase):
         log.update(self.path, reading("2026-11-27T00:21:00Z"), memory(), CONFIG, at("2026-11-27T00:30:00"), fix)
         self.assertEqual([r["type"] for r in self.rows()], ["call"])
 
-    def test_a_layer_that_could_not_see_is_logged_as_quiet_under_rule_1(self):
+    def test_a_layer_that_could_not_see_is_logged_as_such_under_rule_2(self):
         doc = reading("2026-11-23T00:30:00Z")
         for state in ("blind", "partly_blind", "quiet"):
             doc["areas"][0]["layers"][1] = {"layer": "interference", "program": "noisefloor", "state": state}
             [call] = log.call_records(doc, "2026-11-23")
-            self.assertEqual(call["layers"][1], {"layer": "interference", "program": "noisefloor", "state": "quiet"})
-            self.assertEqual((log.RULE, call["rule"]), ("1", "1"))
-            self.assertEqual(doc["areas"][0]["layers"][1]["state"], state, "the published reading keeps its state")
+            self.assertEqual(call["layers"][1], {"layer": "interference", "program": "noisefloor", "state": state})
+            self.assertEqual((log.RULE, call["rule"]), ("2", "2"))
+
+    def test_a_followup_counts_by_the_rule_of_its_call(self):
+        alert = {"p": "cordon", "c": ["IR"], "t": "US embassy (IR): Security Alert: Tehran – November 26, 2026",
+                 "at": ["2026-11-10", "2026-11-26"],
+                 "issues": {"2026-11-10": ["2026-11-10", "2026-11-10"], "2026-11-26": ["2026-11-26", "2026-11-26"]}}
+        mem = {"days": {f"2026-11-{n}": ["cordon"] for n in range(23, 30)}, "subjects": {"cordon:alert:IR:1": alert}}
+        call = {"area": "gulf", "layers": [{"layer": "notices", "test": {"kind": "count"}}]}
+        got = {rule: log.followup_records(mem, CONFIG, [call | {"rule": rule}], "2026-11-23", "x")[0] for rule in ("1", "2")}
+        self.assertEqual({r: (x["rule"], x["layers"][0]["a"]) for r, x in got.items()}, {"1": ("1", 0), "2": ("2", 1)})
 
     def test_the_log_holds_no_memory(self):
         log.update(self.path, reading("2026-11-23T00:21:00Z"), memory(), CONFIG, at("2026-11-23T00:30:00"))

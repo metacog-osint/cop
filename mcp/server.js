@@ -1,5 +1,5 @@
-// COP's MCP server: thirteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
-// prompts and four resources (mcp/guide.js), served by
+// COP's MCP server: nineteen read-only tools over COP's merged snapshot (the bus) and Verdict's ledger, four research
+// prompts, four resources (mcp/guide.js) and the page show_map draws (mcp/map.js), served by
 // functions/mcp.js at https://cop.theintelligence.company/mcp.
 //
 // Built on the official MCP TypeScript SDK v2 (@modelcontextprotocol/server). Its createMcpHandler serves
@@ -12,8 +12,14 @@ import * as T from "./tools.js";
 import { makeData } from "./data.js";
 import { PROMPTS, RESOURCES, dataGaps } from "./guide.js";
 import { BRIEF } from "./brief.js";
+import { OUTPUT } from "./schemas.js";
+import { countrySummary } from "./summary.js";
+import { claimEvidence, withPublishers } from "./claim.js";
+import { recordKit } from "./record.js";
+import { MAP_LIMIT, MAP_MAX, MAP_TOOL_META, MAP_URI, mapResource, showMap } from "./map.js";
+import { STATUS_ID, countryDocument, countryOf, itemDoc, searchDocs, statusDocument } from "./docs.js";
 
-export const VERSION = "0.2.2"; // each version's changes are in mcp/CHANGELOG.md
+export const VERSION = "0.5.1"; // each version's changes are in mcp/CHANGELOG.md
 export const SITE = "https://cop.theintelligence.company";
 export const ICONS = [ // the same two files as in server.json
   { src: `${SITE}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
@@ -28,11 +34,15 @@ export const INSTRUCTIONS_MAX = 4096;
 export const INSTRUCTIONS = `COP is The Intelligence Company's common operational picture: the latest public findings of its monitoring programs in one snapshot, rebuilt about every two hours. It covers conflict attention and press framing, GPS interference, natural hazards, official notices and travel advisories, internet outages and censorship, vulnerabilities and ransomware claims, currencies, prices and sanctions, space launches and reentries, influence operations, shipping and maritime incidents, humanitarian emergencies, and weather in conflict zones. Verdict is its public forecast ledger. Access is keyless and read-only. Site: ${SITE}
 
 Which tool:
+- One country, every layer at once: country_summary.
 - Anything about a topic or a place: search_items (country, near, program or text), then get_item for the sources.
+- When the person asks for a map: show_map, with search_items's filters.
+- A claim to check: claim_evidence, which gives what bears on it and never a verdict.
 - What is changing in a place: direction, then history for the days before.
 - An internet or US power outage: outage_triage. The Strait of Hormuz: three_signal, and search_items for UKMTO's reports.
-- Forecasts and their record: list_forecasts, forecast_record. Dated events ahead: upcoming_events.
-- What each program covers and how fresh it is: suite_status.
+- Forecasts and their record: list_forecasts, forecast_record, check_forecasts. Dated events ahead: upcoming_events.
+- What each program covers and how fresh it is: suite_status, which with program also gives how late each source usually is.
+- search and fetch give the same items in the plain shape some assistants need. Prefer the tools above when you have them.
 Results are brief. detail "full" adds what was left out.
 
 How to report what you find:
@@ -63,7 +73,7 @@ const Detail = z.enum(["brief", "full"]).optional()
 const NoInput = z.object({ detail: Detail });
 const StatusInput = z.object({
   program: z.string().regex(/^[a-z][a-z-]{1,30}$/).optional()
-    .describe("One program's id (wake): its sources, schedule, licence and credits in full. Default: every program in brief."),
+    .describe("One program's id (wake): its sources and their usual delay, schedule, licence and credits in full. Default: every program in brief."),
   detail: Detail,
 });
 
@@ -87,7 +97,7 @@ const SearchInput = z.object({
       "state (so far Cordon's FAA items and Elements' US hazards); an item for the whole country does not match."),
   kind: z.enum(T.KINDS).optional().describe("observation, assessment or forecast."),
   tier: z.enum(T.TIERS).optional().describe("routine or anomaly (measured), warning (judged)."),
-  text: z.string().min(2).max(100).optional().describe("Words to find in the item's title or id. Every word must be there, in any order; case, accents and plurals don't matter. " +
+  text: z.string().min(2).max(100).optional().describe("Words to find in the item's title, its id or the name of its kind (\"travel advice\", \"earthquake\"). Every word must be there, in any order; case, accents and plurals don't matter. " +
     "When nothing has them all, the result says which words were found and lists the closest items."),
   since: z.string().optional().describe("ISO 8601 UTC time; only items whose data is this new or newer."),
   near: z
@@ -141,7 +151,19 @@ const SearchInput = z.object({
   detail: Detail,
 });
 
+const { group_by: _groupBy, ...MapFilters } = SearchInput.shape;
+const MapInput = z.object({ ...MapFilters,
+  limit: z.number().int().min(1).max(MAP_MAX).optional().describe(`Items to put on the map or list under it, default ${MAP_LIMIT}.`) });
+
 const GetItemInput = z.object({ id: z.string().min(1).max(200).describe("An item id from search_items or top_picks."), detail: Detail });
+
+const CountryInput = z.object({
+  country: z.string().regex(/^[A-Za-z]{2}$/).describe("ISO 3166-1 alpha-2 country code, e.g. \"SD\" for Sudan."),
+  detail: Detail,
+});
+
+const SearchDocsInput = z.object({ query: z.string().min(2).max(300).describe("What to look for, in plain words: a topic, a place or both (\"GPS interference Finland\").") });
+const FetchInput = z.object({ id: z.string().min(1).max(200).describe("An id from search's results.") });
 
 const TriageInput = z.object({
   country: z
@@ -198,6 +220,21 @@ const ForecastInput = z.object({
   detail: Detail,
 });
 
+const CheckInput = z.object({
+  outcomes: z.record(z.string().max(200), z.union([z.literal(0), z.literal(1), z.literal("void")])).optional()
+    .describe("Your own reading of settled questions, by forecast id: 1 yes, 0 no, \"void\" to leave it out. Gives your score beside Verdict's."),
+  detail: Detail,
+});
+
+const day = z.string().max(40).optional();
+const ClaimInput = z.object({
+  claim: z.string().min(4).max(500).describe("The claim as a sentence (\"GPS was jammed near Finland\")."),
+  country: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("ISO 3166-1 alpha-2 country code, used in place of any country the claim names."),
+  since: day.describe("First day or ISO 8601 UTC time the claim is about. Dates in the claim's words are not read."),
+  until: day.describe("Last day or time."),
+  detail: Detail,
+});
+
 const EventsInput = z.object({
   days: z.number().int().min(1).max(366).optional().describe("How many days ahead to look, default 30."),
   origin: z.enum(T.EVENT_ORIGINS).optional().describe("Only events found by this program."),
@@ -216,13 +253,19 @@ const JOIN_NEEDS = {
   "outage-triage": () => ({ programs: T.TRIAGE_PROGRAMS, files: ["triage"] }),
 };
 export const NEEDS = {
-  suite_status: () => ({ programs: null, spaceWeather: true, parts: true }),
+  suite_status: (a) => ({ programs: null, spaceWeather: true, parts: true, files: a.program ? ["delays"] : [] }),
   search_items: (a) => ({ programs: a.program ? [].concat(a.program) : null }),
   get_item: () => ({ programs: null }),
+  country_summary: () => ({ programs: null, files: ["direction", "triage"] }),
+  search: () => ({ programs: null }),
+  fetch: () => ({ programs: null }),
   top_picks: () => ({ programs: null, files: ["direction"] }),
   outage_triage: JOIN_NEEDS["outage-triage"],
   list_forecasts: () => ({ verdict: ["forecasts"] }),
   forecast_record: () => ({ verdict: ["forecasts", "scores"] }),
+  check_forecasts: () => ({ verdict: ["forecasts", "scores"] }),
+  claim_evidence: () => ({ programs: null }),
+  show_map: (a) => NEEDS.search_items(a),
   upcoming_events: (a) => ({ programs: a.origin ? [a.origin] : ["orbit", "launch"], files: ["events"],
     verdict: ["calendar"] }),
   three_signal: JOIN_NEEDS["three-signal"],
@@ -232,6 +275,11 @@ export const NEEDS = {
   named_join: (a) => (JOIN_NEEDS[a.id] ? JOIN_NEEDS[a.id]() : {}),
 };
 
+// OpenAI's guide fixes the keys of these two results, so nothing is added to them.
+const EXACT = new Set(["search", "fetch"]);
+
+// Test doubles of `data` made before 0.3.0 have no delays().
+const delaysOf = (data) => (typeof data.delays === "function" ? data.delays() : Promise.resolve(null));
 const lanesOf = (data) => (typeof data.lanes === "function" ? data.lanes() : Promise.resolve(null));
 
 export function buildServer(data, clock = Date.now) {
@@ -249,15 +297,16 @@ export function buildServer(data, clock = Date.now) {
     },
   );
 
-  const tool = (name, title, description, inputSchema, run) =>
+  const tool = (name, title, description, inputSchema, run, meta) =>
     server.registerTool(
       name,
-      { title, description, inputSchema, annotations: { title, ...READ_ONLY } },
+      { title, description, inputSchema, outputSchema: OUTPUT[name], annotations: { title, ...READ_ONLY }, ...(meta ? { _meta: meta } : {}) },
       async (args) => {
         try {
           const a = args || {};
           const now = clock();
           const out = await run(a, now);
+          if (EXACT.has(name)) return ok(out); // a shape with no room for data_gaps: docs.js puts them in the documents
           // A tool may name gaps of its own (a part of a program behind the items it left out); the rest are read here.
           const gaps = [...(out.data_gaps || []), ...(await dataGaps(data, NEEDS[name](a), now))];
           const res = a.detail === "full" || !BRIEF[name] || out.one_program ? out : BRIEF[name](out, a);
@@ -277,11 +326,12 @@ export function buildServer(data, clock = Date.now) {
     "Every program in The Intelligence Company's suite (live and planned): what it watches, its site and feed, its " +
       "licence, for live programs how fresh its data is in COP's snapshot, and whether its page passed the hub's " +
       "last site check. A program whose newest items are current while one part is weeks old reads partly stale, and " +
-      "not_current names the part. Also space_weather, the space weather status Noisefloor collects for the suite: NOAA's G, " +
+      "not_current names the part. With program, also usual_delay: how many hours each of its sources usually takes to " +
+      "reach COP, and in slow cases, measured over the last 30 days. Also space_weather, the space weather status Noisefloor collects for the suite: NOAA's G, " +
       "R and S scale levels now, NOAA's 3-day forecast (a forecast), the ICAO space weather advisories in force, " +
       "the effect lines and the source credits, or \"no current reading\" with the reason (never quiet).",
     StatusInput,
-    async (a, now) => T.oneProgram(T.suiteStatus(await data.programs(), now, await data.index()), a.program),
+    async (a, now) => T.oneProgram(T.suiteStatus(await data.programs(), now, await data.index()), a.program, a.program ? await delaysOf(data) : null),
   );
   tool(
     "search_items",
@@ -308,7 +358,7 @@ export function buildServer(data, clock = Date.now) {
     async (a, now) => {
       const index = await data.index();
       const row = T.findRow(index, a.id);
-      return T.getItem(index, row ? await data.shard(row.shard) : null, a.id, now, await lanesOf(data));
+      return T.getItem(index, row ? await data.shard(row.shard) : null, a.id, now, await lanesOf(data), await delaysOf(data));
     },
   );
   tool(
@@ -424,6 +474,77 @@ export function buildServer(data, clock = Date.now) {
       return T.namedJoin(await data.index(), docs, a, now);
     },
   );
+  tool(
+    "country_summary",
+    "Country summary",
+    "One country in one call: how many current items each program has for it, the notable ones (what changed in the " +
+      "last days first, then warnings and anomalies), how each layer moved against its own normal where the direction " +
+      "board covers the country, COP's reading of any internet or power outage there, which programs have nothing, and " +
+      "what could not be read or seen. Counts and measurements side by side with links: no score, no narrative and no cause.",
+    CountryInput,
+    async (a, now) => countrySummary(await data.index(), { direction: await data.direction(), triage: await data.triage() }, a, now),
+  );
+  tool(
+    "search",
+    "Search (document form)",
+    "Search COP's current items in plain words and get back documents to cite: id, title and url, at most ten. Each title " +
+      "ends with the program, the date of its data, and whether it is stale or expired. A country or US state named in the query " +
+      "limits the search to it, and a country's summary comes first. When nothing matches every word, the last result says so: that is no finding that " +
+      "nothing happened. Use fetch to read a result. search_items does the same with filters.",
+    SearchDocsInput,
+    async (a, now) => searchDocs(await data.index(), a.query, await dataGaps(data, NEEDS.search(), now), now),
+  );
+  tool(
+    "fetch",
+    "Fetch (document form)",
+    "The full text of one result of search: what the item says, how to read that kind of item, its date, whether it is " +
+      "stale or expired, its sources with publisher and licence, and its measurements. get_item gives the same as fields.",
+    FetchInput,
+    async (a, now) => {
+      const index = await data.index();
+      const gaps = await dataGaps(data, NEEDS.fetch(), now);
+      if (a.id === STATUS_ID) return statusDocument(T.suiteStatus(await data.programs(), now, index), gaps);
+      const country = countryOf(a.id);
+      if (country) return countryDocument(index, { direction: await data.direction(), triage: await data.triage() }, country, gaps, now);
+      const row = T.findRow(index, a.id);
+      return itemDoc(index, row ? await data.shard(row.shard) : null, a.id, gaps, now, await delaysOf(data));
+    },
+  );
+  tool(
+    "claim_evidence",
+    "Evidence for a claim",
+    "What COP holds that bears on a claim: the current items that share its words, place or subject, each with what it " +
+      "measures, its date, publishers and link and why it is listed, then each layer that watches the subject, with how " +
+      "many items it has there and whether it found nothing, is stale or could not see the place. No verdict, score or " +
+      "probability: sharing words with a claim is not support for it, and an item can count against it.",
+    ClaimInput,
+    async (a, now) => {
+      const index = await data.index();
+      return withPublishers(index, claimEvidence(index, a, now), (n) => data.shard(n));
+    },
+  );
+  tool(
+    "check_forecasts",
+    "Check the forecast record",
+    "Check Verdict's record yourself: every resolved forecast with its probability, outcome, evidence and weight, the " +
+      "Brier score worked out again from those rows beside the one Verdict publishes, the steps to do it by hand, and " +
+      "the score under your own outcomes if you disagree with any. detail \"full\" adds each settling rule. Also a " +
+      "test of whether the record could be luck, withheld until 30 independent forecasts have resolved.",
+    CheckInput,
+    async (a, now) => recordKit(await data.verdict(), a, now),
+  );
+  tool(
+    "show_map",
+    "Show on a map",
+    "Draws COP's current items on a world map inside the chat, in an assistant that supports MCP Apps. Use it when the " +
+      "person asks to see something on a map; search_items finds the same items without one and takes the same filters. " +
+      "Each mark shows its program by shape and colour, and opens to the item's date, stale or expired mark and link. " +
+      "Items at one point share a mark with a count, and items with no place are listed under the map. The result " +
+      "lists every item drawn, so it also answers in an assistant that shows no map.",
+    MapInput,
+    async (a, now) => showMap(await data.index(), a, now),
+    MAP_TOOL_META,
+  );
 
   // Prompts: named research recipes (mcp/guide.js), listed in a fixed order.
   for (const p of PROMPTS) {
@@ -435,6 +556,8 @@ export function buildServer(data, clock = Date.now) {
     server.registerResource(r.name, r.uri, { title: r.title, description: r.description, mimeType: r.mimeType },
       async (uri) => ({ contents: [{ uri: uri.href, mimeType: r.mimeType, text: r.text() }] }));
   }
+  // The page show_map draws, for hosts of MCP Apps. The same for every call: it holds no data.
+  server.registerResource("map_view", MAP_URI, mapResource.config, async (uri) => mapResource.read(uri.href));
   server.registerResource(
     "source_health",
     "cop://status/source-health",
@@ -469,7 +592,7 @@ const HELP = `This is COP's MCP server, for AI agents (Model Context Protocol, S
 Add it to an MCP client with this address: ${SITE}/mcp
 Claude Code: claude mcp add --transport http cop ${SITE}/mcp
 
-Thirteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
+Nineteen read-only tools (version ${VERSION}) over COP's current snapshot, its history and Verdict's forecast ledger, four research prompts and four reference resources. Public information only.
 Access is keyless: no API key, account, OAuth or sign-in, for the MCP server and for the JSON files behind it.
 The JSON files are described for other clients in OpenAPI: ${SITE}/openapi.json
 How to connect, example questions and the evaluation: ${SITE}/assistant.html

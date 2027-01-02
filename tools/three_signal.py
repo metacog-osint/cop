@@ -272,6 +272,8 @@ def implied_frequency(rates):
     shares = [(rates["signals"].get(s) or {}).get("would_count_share") for s in SIGNALS]
     if any(x is None for x in shares):
         return None
+    # The shares on file are rounded to three places, so the product uses the whole days behind them.
+    shares = [round(x * rates["days"]) / rates["days"] for x in shares]
     product = 1.0
     for x in shares:
         product *= x
@@ -286,7 +288,8 @@ def frequency_text(f, label):
     if not f:
         return f"{label}: no archived days with every layer current."
     n = f["days"]
-    said = (f"about once in {f['once_in_days']:,} days" if f["once_in_days"] else
+    once = f["once_in_days"]
+    said = (f"about once in {once if not once or once < 100 else round(float(f'{once:.2g}')):,} days" if f["once_in_days"] else
             "on none of them, since at least one signal would never have counted")
     return (f"{label} ({f['from']} to {f['to']}, {n} day{'s' if n != 1 else ''} with every layer current): if the "
             f"four were independent, all four would count on one day {said}; the replay read converged on "

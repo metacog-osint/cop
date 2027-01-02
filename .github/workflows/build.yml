@@ -311,7 +311,10 @@ jobs:
               echo "::warning::lane records: the push failed; this build's lines wait for the next build"; }
           fi
           curl -fsS --max-time 30 -o out/noisefloor-board.json https://noisefloor.theintelligence.company/data/board.json || rm -f out/noisefloor-board.json
-          python tools/lane_log.py --log "$LOG" --direction-log "$DLOG" --outside-check out/noisefloor-board.json --publish site/data --no-append \
+          # Verdict's own counts, repeated on each lane's line. Without the file the line says that they were not read.
+          curl -fsS --max-time 30 -o out/verdict-lanes.json https://verdict.theintelligence.company/data/lanes.json || rm -f out/verdict-lanes.json
+          python tools/lane_log.py --log "$LOG" --direction-log "$DLOG" --outside-check out/noisefloor-board.json \
+            --verdict-lanes out/verdict-lanes.json --publish site/data --no-append \
             || skip "the record could not be written"
           # The log itself on the site, byte for byte the branch's lane-log.jsonl as locked above, so a reader can take it
           # from here without this repository (Verdict's lane record asks this address first).
@@ -417,6 +420,9 @@ jobs:
           done
           python tools/history.py --archive "$IN/snapshots" --ledger "$IN/ledger" --logs "$IN/logs" \
             --publish out/history-new --before "$TODAY" || { warn "the tool failed; serving the copy built $BUILT"; exit 0; }
+          # How late each source usually is (tools/delays.py), from the same closed ledger days; kept in the same archive.
+          python tools/delays.py --ledger "$IN/ledger" --publish out/history-new --before "$TODAY" \
+            || warn "the delay figures failed; the server says they were not built"
           tar -czf out/history.tar.gz -C out/history-new .
           echo "history: rebuilt in $(( $(date +%s) - T0 )) s, $(du -sh out/history-new | cut -f1) on disk, archive $(du -h out/history.tar.gz | cut -f1)"
           rm -rf site/data/history && cp -r out/history-new site/data/history
@@ -462,6 +468,10 @@ jobs:
           else
             echo "direction by month: no log on the site this build"
           fi
+      - name: Sitemap (site/sitemap.xml, every page a search engine may list)
+        run: python tools/sitemap.py site
+      - name: Output guard (stops the deploy if a published file carries a term kept out of output)
+        run: python doctrine/kit/tic.py guard --output site
       - name: Join check (stops the deploy if a refused or unpublished join sits in site/, functions/ or mcp/)
         run: python tools/gate.py --check
       - name: Site file count (warns past 15,000 files; Cloudflare Pages takes 20,000 on the Free plan)
